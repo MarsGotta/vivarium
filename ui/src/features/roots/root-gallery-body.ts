@@ -4,9 +4,9 @@ import { es, fill } from '../../copy/es';
 import type { RootMediaItem } from '../../engine/bindings';
 import { audioRow } from '../../editor/media-audio';
 import { mediaUrl } from '../../engine/media';
-import { fileName } from '../../rules/root-media';
+import { fileName } from '../../rules/roots/root-media';
 import { MediaImage } from '../../shared/media-image';
-import { WorkStore } from '../../state/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 /** What one tile of a root's gallery shows of its file: a thumbnail, a play row for a sound, or a poster with a play mark for a film. */
 @Component({
@@ -17,7 +17,7 @@ import { WorkStore } from '../../state/work.store';
   styleUrl: './root-gallery-body.css',
 })
 export class RootGalleryBody {
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   readonly rootId = input.required<string>();
   readonly item = input.required<RootMediaItem>();
   /** The tile asks to be seen in the viewer. */
@@ -29,7 +29,7 @@ export class RootGalleryBody {
   protected readonly name = computed(() => fileName(this.item().file).replace(/\.[^.]+$/, ''));
   protected readonly label = computed(() => fill(this.copy.open, { file: this.item().caption || this.name() }));
   protected readonly address = computed(() => {
-    const id = this.work.work()?.id;
+    const id = this.openWork.id();
     return id ? mediaUrl(id, this.rootId(), this.item().file) : null;
   });
 

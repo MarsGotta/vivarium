@@ -4,21 +4,23 @@ import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { es } from '@ui/copy/es';
+import { bookCopy } from '@ui/copy/book';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { BookSummary, SpeciesView } from '@engine/bindings';
-import { divisionLevels } from '@ui/rules/divisions';
-import { complete } from '@ui/rules/level-form';
+import { markRefused } from '@ui/rules/publishing/book';
+import { divisionLevels } from '@ui/rules/tree/divisions';
+import { complete } from '@ui/rules/tree/level-form';
 
-import { detailsOf } from '../src/lib/use-new-tree';
-import { useTextMenu, type TextMenuOf } from '../src/review/use-text-menu';
-import { unitCounts } from '../src/model/library';
-import { craftLines, footLine } from '../src/model/check';
-import { LockLine } from '../src/screens/write-parts';
-import { PublishWork } from '../src/screens/publish/PublishWork';
-import { SinceLine } from '../src/screens/publish/SinceLine';
-import { LevelRows } from '../src/screens/tree/level-rows';
-import { TreeSettings } from '../src/screens/TreeSettings';
+import { detailsOf } from '../src/features/library/new-tree/use-new-tree';
+import { useTextMenu, type TextMenuOf } from '../src/features/writing/use-text-menu';
+import { unitCounts } from '../src/features/library/library-model';
+import { craftLines, footLine } from '../src/features/review/check-model';
+import { LockLine } from '../src/features/writing/write-parts';
+import { PublishWork } from '../src/features/publishing/PublishWork';
+import { SinceLine } from '../src/features/publishing/SinceLine';
+import { LevelRows } from '../src/features/library/new-tree/level-rows';
+import { TreeSettings } from '../src/features/library/TreeSettings';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const level = (id: string, singular: string, plural: string) => ({ id, singular, plural, gender: 'masculine' as const, numbered: true });
@@ -36,6 +38,8 @@ const species: SpeciesView = {
   released: 'together',
   goesOut: 'text',
   dash: 'list',
+  narrative: false,
+  choices: [{ id: 'free', name: 'Libre' }, { id: 'long-form-narrative', name: 'Narrativa larga' }],
 } as unknown as SpeciesView;
 
 const book: BookSummary = {
@@ -77,10 +81,10 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({ work: 'guide' }),
 }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockState }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({}) }));
-jest.mock('../src/lib/outputs-folder', () => ({ pickOutputsFolder: async () => null, treeFolder: (title: string) => `/Documents/${title}` }));
-jest.mock('../src/shell/phone', () => ({
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockState }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({}) }));
+jest.mock('../src/features/publishing/outputs-folder', () => ({ pickOutputsFolder: async () => null, treeFolder: (title: string) => `/Documents/${title}` }));
+jest.mock('../src/ui/phone', () => ({
   NavBar: () => null,
   PhoneScreen: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -115,12 +119,13 @@ const press = async (tree: renderer.ReactTestRenderer, id: string) => {
 };
 
 describe('a new tree in Libre', () => {
+  const libre = { id: 'free', ownLevels: true };
   it('E149 · starts divided in nothing more than its texts until she says how, and keeps what she says', () => {
-    const none = detailsOf({ name: 'Pan de casa' } as never, 'free', 'together');
+    const none = detailsOf({ name: 'Pan de casa' } as never, libre, 'together');
     expect(none.levels?.map((one) => one.singular)).toEqual(divisionLevels('solo').map((one) => one.singular));
-    const said = detailsOf({ name: 'Pan de casa', levels: [blocks, topics] } as never, 'free', 'together');
+    const said = detailsOf({ name: 'Pan de casa', levels: [blocks, topics] } as never, libre, 'together');
     expect(said.levels).toEqual([blocks, topics]);
-    expect(detailsOf({ name: 'Pan de casa', levels: [blocks] } as never, 'long-form-narrative', 'serial').levels).toBeUndefined();
+    expect(detailsOf({ name: 'Pan de casa', levels: [blocks] } as never, { id: 'long-form-narrative', ownLevels: false }, 'serial').levels).toBeUndefined();
   });
 
   it('E150 · says when two levels carry one name, and does not let her go on', async () => {
@@ -229,6 +234,41 @@ describe('publishing the whole work', () => {
     expect(mockSpace.saveBook).toHaveBeenCalledWith('guide', expect.stringContaining('"all":false'), `/Documents/${book.title}`);
     expect(words(tree)).toContain('En Archivos › Vivarium › Salidas.');
     jest.useRealTimers();
+  });
+
+  it('says the work could not be read when it cannot be marked as published, and lets her press again', async () => {
+    jest.useFakeTimers();
+    const close = jest.fn();
+    const tree = await draw(<PublishWork work="guide" onClose={close} />);
+    await press(tree, 'book-save');
+    mockSpace.markBookPublished.mockReturnValueOnce({ tag: 'Failed' });
+    await press(tree, 'book-mark');
+    expect(words(tree)).toContain(bookCopy.unread);
+    expect(close).not.toHaveBeenCalled();
+    await press(tree, 'book-mark');
+    expect(close).toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['that the last publication cannot be read, when that record refuses the mark', true, 'Failed', 'No se ha podido leer la última publicación. No se ha marcado como publicada.'],
+    ['that the work changed outside, when it did', false, 'Stale', markRefused('externalEditConflict', false)],
+  ])('says %s', async (_, recordUnread, tag, said) => {
+    jest.useFakeTimers();
+    mockSpace.bookSummary.mockResolvedValueOnce(JSON.stringify({ ...book, publishedOn: null, changed: [], recordUnread }));
+    const tree = await draw(<PublishWork work="guide" onClose={jest.fn()} />);
+    await press(tree, 'book-save');
+    mockSpace.markBookPublished.mockReturnValueOnce({ tag });
+    await press(tree, 'book-mark');
+    expect(words(tree)).toContain(said);
+    expect(words(tree)).not.toContain(bookCopy.unread);
+    jest.useRealTimers();
+  });
+
+  it('E156 · says that the last publication cannot be read, and not that there was none', async () => {
+    mockSpace.bookSummary.mockResolvedValueOnce(JSON.stringify({ ...book, publishedOn: null, changed: [], recordUnread: true }));
+    const tree = await draw(<PublishWork work="guide" onClose={jest.fn()} />);
+    expect(words(tree)).toContain(bookCopy.unreadRecord);
   });
 
   it('E157 · says what she changed since it was published, and offers to see it and publish again', async () => {

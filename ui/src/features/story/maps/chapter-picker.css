@@ -1,0 +1,19 @@
+:host {
+  display: contents;
+}
+
+.trigger {
+  background: var(--vv-raised);
+  box-shadow: inset 0 0 0 1px var(--vv-line-2);
+  cursor: pointer;
+}
+
+.trigger.open {
+  box-shadow: inset 0 0 0 1px var(--vv-moss);
+}
+
+ki-menu {
+  /* Closed, it takes no place in the bar it stands in. */
+  position: absolute;
+  --ki-menu-min-inline-size: 260px;
+}

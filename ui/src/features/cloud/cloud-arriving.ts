@@ -1,7 +1,7 @@
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import type { CloudProgress } from '../../engine/bindings';
-import { arrivingLines } from '../../rules/cloud';
+import { arrivingLines } from '../../rules/cloud/cloud';
 
 /** «Tu voz y tu guía de práctica», then each tree as it arrives; those still waiting share a line. */
 @Component({

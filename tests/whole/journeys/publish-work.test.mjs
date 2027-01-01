@@ -1,7 +1,7 @@
 // A work that comes out together (P27; E154, E156, E157; boards LibrePublicar and PublicarEstados), in the built app: each
 // text is approved, and «Publicar la obra…» saves the whole of it, records that it was published and says what changed.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { launchApp } from '../support/app.mjs';
 import { showText } from '../support/document-views.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { eventually, openBranch, openWork, page } from '../support/ui.mjs';
-import { chooseRow, chooseVersionsTab } from '../support/versions.mjs';
+import { chooseRow, chooseVersionsTab, panelRows } from '../support/versions.mjs';
 
 const POEM = 'orillas/branches/la-orilla.md';
 const NOW = '2026-03-03T10:00:00+01:00';
@@ -82,6 +82,26 @@ test('E154 · E156 · E157 · a poem is approved and never marked as published a
   // The version of that day is read whole.
   await openBranch(browser, 'La orilla');
   await chooseVersionsTab(browser);
-  await chooseRow(browser, 'Publicada el 2026-03-03');
+  // The list says the day as it says days, by the clock of the app: it was published on the day this app is at.
+  const published = (row) => row.primary === 'Publicada hoy';
+  const rows = await eventually(() => panelRows(browser), (found) => found.some(published), { message: 'the versions of the poem' });
+  await chooseRow(browser, rows.find(published).primary);
   await eventually(() => page(browser, 'shownText', 'editor'), (now) => now?.includes('Sola.') && !now.includes('otra vez'), { timeout: 12_000, message: 'the published version is read' });
+  // The mark of a block that is only for her is Vivarium's word, not one of the text.
+  assert.equal(await browser.execute(() => document.querySelector('vv-version-prose').textContent.includes('<!--')), false);
+});
+
+test('E156 · a record of the publication that cannot be read is said, and so is why the work was not marked', async (t) => {
+  const { space, browser } = await start(t);
+  const record = 'orillas/.vivarium/publication.json';
+  mkdirSync(path.dirname(path.join(space, record)), { recursive: true });
+  writeFileSync(path.join(space, record), '{"day":');
+  await openBook(browser);
+  await said(browser, 'No se ha podido leer la última publicación.');
+  await press(browser, 'Guardar en HTML y PDF…');
+  await said(browser, 'HTML y PDF guardados');
+  await press(browser, 'Marcar como publicada');
+  await said(browser, 'No se ha podido leer la última publicación. No se ha marcado como publicada.');
+  assert.ok((await dialog(browser)).includes('HTML y PDF guardados'), 'what was saved is still said');
+  assert.equal(text(space, record), '{"day":');
 });

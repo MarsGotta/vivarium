@@ -2,18 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { NotebookSection } from '../../engine/bindings';
-import { NotebookStore } from '../../state/notebook.store';
+import { NotebookStore } from '../../state/notebook/notebook.store';
 import { NotebookEntryCard } from './notebook-entry';
-import { NotebookLedger } from './notebook-ledger';
 import { NotebookNewEntry } from './notebook-new-entry';
-import { type PartChoice, sectionName } from './notebook-rules';
+import { type PartChoice, sectionName } from '../../rules/notebook/entries';
 import { Waits } from '../../shared/waits';
 
 /** One kind of entry: its name and count, «Nueva entrada», and its entries newest first. */
 @Component({
   selector: 'vv-notebook-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiBadge, KiButton, KiIcon, NotebookEntryCard, NotebookLedger, NotebookNewEntry, Waits],
+  imports: [KiBadge, KiButton, KiIcon, NotebookEntryCard, NotebookNewEntry, Waits],
   templateUrl: './notebook-section.html',
   styleUrl: './notebook-section.css',
 })
@@ -35,6 +34,6 @@ export class NotebookSectionView {
     return total === 1 ? this.copy.count.one : fill(this.copy.count.many, { count: String(total) });
   });
   protected readonly showEmpty = computed(
-    () => !this.section().entries.length && !this.section().ledger.length && this.store.creating() !== this.section().kind,
+    () => !this.section().entries.length && this.store.creating() !== this.section().kind,
   );
 }

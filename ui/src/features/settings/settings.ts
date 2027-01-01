@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { TextMenu } from '../../shared/text-menu';
-import { HeldForms } from '../../state/held-forms';
-import { SpaceStore } from '../../state/space.store';
+import { TextMenu } from '../language';
+import { HeldForms } from '../../state/library/held-forms';
+import { SpaceStore } from '../../state/library/space.store';
 import { AppearanceSettings } from './appearance-settings';
 import { ConnectionsSettings } from './connections-settings';
 import { DictationSettings } from './dictation-settings';

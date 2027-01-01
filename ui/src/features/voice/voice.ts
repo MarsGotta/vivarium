@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input } from '@angular/core';
-import { KiIcon } from '@kimen/angular';
+import { KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { RulesStore } from '../../state/rules.store';
-import { SpaceStore } from '../../state/space.store';
-import { VoiceStore } from '../../state/voice.store';
+import { RulesStore } from '../../state/voice/rules.store';
+import { SpaceStore } from '../../state/library/space.store';
+import { VoiceStore } from '../../state/voice/voice.store';
 import { VoiceEditor } from './voice-editor';
 import { VoiceKindPicker } from './voice-kind';
 import { VoiceOverview } from './voice-overview';
@@ -16,7 +16,7 @@ import { VoiceProposalPage } from './voice-proposal';
 @Component({
   selector: 'vv-voice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon, VoiceEditor, VoiceKindPicker, VoiceOverview, VoiceProposalPage],
+  imports: [KiIcon, KiIconButton, VoiceEditor, VoiceKindPicker, VoiceOverview, VoiceProposalPage],
   templateUrl: './voice.html',
   styleUrl: './voice.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(window:keydown)': 'key($event)' },
@@ -28,6 +28,7 @@ export class VoiceScreen {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly space = inject(SpaceStore);
   protected readonly copy = es.voice;
+  protected readonly upLabel = es.titleBar.back;
   protected readonly rules = inject(RulesStore);
   protected readonly rulesCopy = es.rules;
   protected readonly page = this.voice.page;

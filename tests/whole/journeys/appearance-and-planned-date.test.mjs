@@ -168,8 +168,8 @@ test('look-4 · Settings applies the choice in both windows and persists it in t
     const { browser } = app;
     await waitForLibrary(browser);
     await openSettings(browser);
-    assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('[aria-label="Tema"] button')]
-      .map((button) => [button.textContent.trim(), button.getAttribute('aria-pressed')])),
+    assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-segmented-control[label="Tema"] ki-segment')]
+      .map((segment) => [segment.textContent.trim(), segment.shadowRoot.querySelector('button').getAttribute('aria-checked')])),
     THEMES.map((theme) => [theme, String(theme === 'Como el sistema')]));
 
     await page(browser, 'click', 'Oscuro');
@@ -187,7 +187,7 @@ test('look-4 · Settings applies the choice in both windows and persists it in t
   await waitForAppearance(reopened.browser, 'dark');
   await openSettings(reopened.browser);
   await waitForAppearance(reopened.browser, 'dark');
-  assert.equal(await reopened.browser.execute(() => document.querySelector('[aria-pressed="true"]').textContent.trim()), 'Oscuro');
+  assert.equal(await reopened.browser.execute(() => document.querySelector('ki-segment.chosen').textContent.trim()), 'Oscuro');
 });
 
 test('look-4 · Settings is absent when there is no author space', async (t) => {

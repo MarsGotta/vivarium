@@ -34,7 +34,7 @@ async function app(appearance, work, fill = story, view = 'Descubrimientos') {
 
 const press = (browser, selector) => eventually(() => browser.execute((selector) => {
   const found = document.querySelector(selector);
-  found?.click();
+  (found?.localName === 'ki-segment' ? found.shadowRoot.querySelector('button') : found)?.click();
   return Boolean(found);
 }, selector), Boolean, { message: `${selector} to press` });
 
@@ -54,7 +54,7 @@ const moments = async (context) => {
 };
 
 const route = async (context) => {
-  await press(context.browser, 'vv-who-knows .vv-seg button:nth-child(2)');
+  await press(context.browser, 'vv-who-knows .vv-seg ki-segment:nth-child(2)');
   await eventually(() => context.browser.execute(() => Boolean(document.querySelector('vv-discovery-line'))), Boolean, { message: 'the lines' });
   await measured(context, 'recorrido', ['Quien lee va por delante']);
 };
@@ -80,7 +80,7 @@ for (const appearance of ['light', 'dark']) {
     await press(context.browser, 'vv-discovery-glances button.told');
     await shown(context.browser, 'vv-discovery-trail');
     await measured(context, 'libre', ['Qué aprende quien lee']);
-    await press(context.browser, 'vv-who-knows .vv-seg button:nth-child(2)');
+    await press(context.browser, 'vv-who-knows .vv-seg ki-segment:nth-child(2)');
     await shown(context.browser, 'vv-discovery-line .dot');
     await measured(context, 'libre-recorrido', ['Se nombra antes de explicarse']);
   }, guide));

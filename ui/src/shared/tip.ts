@@ -1,4 +1,4 @@
-import { DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, effect, inject, input } from '@angular/core';
 import { type TipText, tipPlace } from '../rules/tip';
 import { WAIT } from '../rules/waits';
 
@@ -25,6 +25,14 @@ export class Tip {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.hide());
+    effect(() => this.say(this.vvTip()));
+  }
+
+  /** What the thing says changes while its card is open, as a dial's figure does under the arrows: the same card says it. */
+  private say(text: TipText | null): void {
+    if (!this.card) return;
+    if (text) write(this.card, text);
+    else this.hide();
   }
 
   protected point(event: PointerEvent): void {
@@ -66,18 +74,23 @@ export class Tip {
   }
 }
 
-function drawn({ title, body, foot }: TipText): HTMLElement {
+function drawn(text: TipText): HTMLElement {
   const card = document.createElement('div');
   serial += 1;
   card.id = `vv-tip-${serial}`;
   card.className = 'vv-tip vv-tip-card';
   card.setAttribute('role', 'tooltip');
   card.popover = 'manual';
-  for (const [tag, words] of [['b', title], ['p', body], ['footer', foot]] as const) {
-    if (!words) continue;
+  write(card, text);
+  return card;
+}
+
+function write(card: HTMLElement, { title, body, foot }: TipText): void {
+  const lines = ([['b', title], ['p', body], ['footer', foot]] as const).flatMap(([tag, words]) => {
+    if (!words) return [];
     const line = document.createElement(tag);
     line.textContent = words;
-    card.append(line);
-  }
-  return card;
+    return [line];
+  });
+  card.replaceChildren(...lines);
 }

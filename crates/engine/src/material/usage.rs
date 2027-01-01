@@ -1,13 +1,16 @@
 //! Where a thing of the material is used, and taking it out of the work without touching a word of what
 //! uses it.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use vivarium_core::{RootHeader, split};
 
 use super::MaterialUse;
-use crate::error::EngineError;
-use crate::store::{Directory, Store};
+use crate::base::error::EngineError;
+use crate::base::trouble_log::Heeded;
+use crate::material::canon;
+use crate::store::{Directory, Store, remove_empty_dir};
 
 /// The folders of a work whose files are not places that use material.
 const NOT_PLACES: [&str; 3] = ["material", "canon", ".vivarium"];
@@ -114,10 +117,33 @@ fn files_of(work: &Directory, stem: &str, folder: &str) -> Result<Vec<String>, E
 }
 
 fn stem_of(id: &str) -> Result<&str, EngineError> {
-    crate::canon::path_of(id)?;
+    canon::path_of(id)?;
     id.strip_prefix("material/")
         .and_then(|name| name.strip_suffix(".md"))
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))
+}
+
+/// The names of what was taken out, which nothing else is given: those of the things that wait to be taken back, and those that a text
+/// still links to, because what waits stays in the computer where it was taken out.
+pub(super) fn names_left(work: &Directory) -> BTreeSet<String> {
+    let waiting = work.entries(Path::new(REMOVED)).unwrap_or_default();
+    let mut names: BTreeSet<_> = waiting
+        .iter()
+        .map(|(name, _)| name_in(&name.to_string_lossy()))
+        .collect();
+    let mut files = Vec::new();
+    markdown_files(work, Path::new(""), 0, &mut files);
+    for bytes in files.iter().filter_map(|path| work.read(path).ok()) {
+        let text = String::from_utf8_lossy(&bytes);
+        names.extend(text.split("material/").skip(1).map(name_in));
+    }
+    names
+}
+
+/// The name of a thing, its day and its number, that `text` begins with.
+fn name_in(text: &str) -> String {
+    let made_of = |c: &char| c.is_ascii_digit() || *c == '-';
+    text.chars().take_while(made_of).collect()
 }
 
 /// Moves every file of a thing from one folder to another, or none: one that cannot move brings the
@@ -141,6 +167,12 @@ fn shift(
     Ok(())
 }
 
+/// The folder of a thing's files does not stay behind once they are all gone from it.
+fn leave_no_folder(work: &Directory, folder: &str, stem: &str) {
+    let assets = work.path().join(folder).join(format!("{stem}.assets"));
+    remove_empty_dir(&assets).noted("material", "folder-left");
+}
+
 /// Takes a thing out of the work: its files and nothing else. What quotes it or names it as its source keeps
 /// the link as it was written; with nothing to point at, the app shows its words and publishing leaves it out,
 /// and taking the thing back is all it takes to have it again.
@@ -153,7 +185,9 @@ pub(crate) fn remove(store: &mut Store, work: &Directory, id: &str) -> Result<()
     {
         return Err(EngineError::NotFound(id.to_owned()));
     }
-    shift(store, work, &files, "material", REMOVED)
+    shift(store, work, &files, "material", REMOVED)?;
+    leave_no_folder(work, "material", stem);
+    Ok(())
 }
 
 /// Takes back a thing that was just taken out.
@@ -166,5 +200,7 @@ pub(crate) fn restore(store: &mut Store, work: &Directory, id: &str) -> Result<(
         return Err(EngineError::NotFound(id.to_owned()));
     }
     let files = files_of(work, stem, REMOVED)?;
-    shift(store, work, &files, REMOVED, "material")
+    shift(store, work, &files, REMOVED, "material")?;
+    leave_no_folder(work, REMOVED, stem);
+    Ok(())
 }

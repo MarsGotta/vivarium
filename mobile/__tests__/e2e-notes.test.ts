@@ -21,14 +21,14 @@ describe('the notes of a journey', () => {
         return calls.length === 1 ? { tag: 'Done', inner: { json: '{}' } } : { tag: 'Stale' };
       },
     };
-    expect(runSteps(bridge, [step(), step({ id: 'n2', kind: 'resolve' })], '2026-12-15', 'x')).toEqual(['n1: done', 'n2: stale']);
+    expect(runSteps(bridge, [step(), step({ id: 'n2', kind: 'resolve' })])).toEqual(['n1: done', 'n2: stale']);
     expect(calls).toEqual(['r1 note', 'r1 resolve']);
   });
 
   it('finds the first note that waits on the sheet, and passes texts by', () => {
     const text = { path: 'a/b.md', binary: false, hunks: [], hasMac: true, stamp: 's' };
     expect(firstNote([text])).toBeNull();
-    expect(firstNote([text, { ...text, note: { id: 'n1', mine: null, mac: null } }])).toEqual({ path: 'a/b.md', id: 'n1' });
+    expect(firstNote([text, { ...text, note: { id: 'n1', mine: null, mac: null } }])).toEqual({ path: 'a/b.md', id: 'n1', stamp: 's' });
   });
 
   it('reads the steps and her choice from the plan, and nothing that is not one', () => {

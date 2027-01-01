@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vivarium_core::{MediaKind, RootHeader, assets_folder, media_kind, split};
 
-use crate::error::EngineError;
+use crate::base::error::EngineError;
 use crate::store::Directory;
 
 /// What a file of a root's gallery is, which decides how the page shows it.

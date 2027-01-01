@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { ComeIn, PickedFolder } from '../../engine/bindings';
-import { AddTreeStore } from '../../state/add-tree.store';
+import { AddTreeStore } from '../../state/bring-in/add-tree.store';
 
 /** A folder from outside the space: trees live in the space so that their versions are kept, so it comes in copied or moved (EstadosArbol). */
 @Component({
@@ -22,13 +22,13 @@ import { AddTreeStore } from '../../state/add-tree.store';
   `,
   styles: `
     p { margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
-    fieldset { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 0; padding: 0; border: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink); }
+    fieldset { display: flex; flex-direction: column; margin: 12px 0 0; padding: 0; border: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink); }
     legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    label { display: grid; grid-template-columns: 16px 1fr; gap: 0 10px; align-items: start; cursor: pointer; }
-    input { appearance: none; width: 16px; height: 16px; margin: 2px 0 0; box-sizing: border-box; border: 1.5px solid var(--vv-line-2); border-radius: 50%; background: transparent; }
+    label { display: grid; grid-template-columns: 16px 1fr; gap: 0 10px; align-items: start; padding: 6px 0; cursor: pointer; }
+    input { appearance: none; width: 16px; height: 16px; margin: 2px 0 0; box-sizing: border-box; border: 1.5px solid var(--vv-ink-3); border-radius: 50%; background: transparent; }
     input:checked { border: 5px solid var(--vv-moss); }
     input:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
-    small { display: block; font-size: 12px; line-height: 18px; color: var(--vv-ink-3); }
+    small { display: block; font-size: 12px; line-height: 17px; color: var(--vv-ink-3); }
     .reason { margin-top: 12px; }
   `,
 })

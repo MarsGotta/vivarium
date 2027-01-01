@@ -76,6 +76,20 @@ test('style-3 · a comment, a line written another way and every row she did not
   assert.equal(saved, KEPT.replace('- Frase media: 18', '- Frase media: 20'), 'only the changed line changed; the comment, the other row (as «* prohibido :  Gasóleo, brea») and the work section are byte for byte');
 });
 
+const HAND_TYPED = '---\ntype: Style\n---\n\n# Topes\n\n## Todas mis obras\n- Frase media: muchas\n- Dialecto: mexicano\n- Prohibido: brea\n';
+
+test('style-2 · a line typed outside the app that says no cap is told, the others are rows, and it is kept when one of them changes', async (t) => {
+  const space = languageSpace(t, PART, { extra: [VOICE_INDEX, [CAPS, HAND_TYPED]] });
+  const { browser } = await languageApp(t, space);
+  await open(browser, 'Topes y dialecto', 'Todas mis obras');
+  const told = await browser.execute(() => document.querySelector('vv-caps-scope .unread')?.innerText);
+  assert.match(told, /no se aplican[\s\S]*«Frase media: muchas»[\s\S]*«Dialecto: mexicano»/);
+  // The first row is the unread «Frase media», with its words to be corrected; the second is the cap that applies.
+  await typeRow(browser, 0, 1, 0, 'gasóleo');
+  const saved = await eventually(() => read(space, CAPS), (file) => file.includes('- Prohibido: gasóleo'), { message: 'the row saved' });
+  assert.equal(saved, HAND_TYPED.replace('- Prohibido: brea', '- Prohibido: gasóleo'));
+});
+
 const PROPOSAL = '---\ntype: Preferences\n---\n\n# Preferencias\n\n## Diálogo críptico que no se entiende\n- Id: p1\n- Estado: propuesta\n- Escena:\n- Antes: «Eso lo sabes»\n- Después: «Ya sabes lo que pasó con Marc»\n- Desde: 2026-12-09\n- Veces: 1\n- Origen: Cierre de la parte 2\n';
 
 test('prefs-1 and prefs-2 · a proposal made from a correction is a rule only when the author accepts it, with the kind of scene they choose', async (t) => {

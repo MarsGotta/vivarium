@@ -45,7 +45,6 @@ export const templatesCopy = {
     newProperty: 'Propiedad nueva',
     drag: 'Arrastrar',
     name: 'Nombre',
-    holds: 'Qué guarda',
     accepts: 'Qué raíces',
     anyRoot: 'Cualquiera',
     howMany: 'Cuántas',

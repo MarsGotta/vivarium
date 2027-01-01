@@ -8,7 +8,8 @@ import { read, withTeam } from '../support/agent-memory.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { sendChat } from '../support/chat.mjs';
 import { waitForText } from '../support/claude-review.mjs';
-import { eventually, page, typeAtEnd } from '../support/ui.mjs';
+import { wordsIn, writeIn } from '../support/forms.mjs';
+import { eventually, page, type, typeAtEnd } from '../support/ui.mjs';
 
 const NOT_UNDONE = 'no se ha deshecho nada';
 const NORA = 'tidewater/roots/characters/nora-vance.md';
@@ -67,6 +68,17 @@ test('a card with several changes is accepted at once, in order', () =>
     await eventually(() => read(space, NORA), (text) => /value: root\b/.test(text), { message: 'the value on the page' });
   }));
 
+test('a field of a card she empties stays, for her to write it again', () =>
+  withTeam({ review: 'chat-changes' }, async (browser) => {
+    const field = 'vv-chat-changes textarea';
+    await asked(browser);
+    await press(browser, 'Editar');
+    await eventually(() => wordsIn(browser, field), (value) => value !== null, { message: 'the field' });
+    await writeIn(browser, field, '');
+    await writeIn(browser, field, 'La que cuida el faro.');
+    await eventually(() => wordsIn(browser, field), (value) => value === 'La que cuida el faro.', { message: 'her new words' });
+  }));
+
 const asking = (browser) => browser.execute(() => document.querySelector('vv-conflict-dialog') !== null);
 const scenes = (browser) => browser.execute(() => document.querySelectorAll('.ProseMirror .vv-scene-break, .ProseMirror hr').length);
 
@@ -109,7 +121,7 @@ function anotherChapter(space) {
   writeFileSync(join(folder, 'branch.md'), '---\ntype: Branch\nx-vivarium-level: chapter\nx-vivarium-order: 6\n---\n');
 }
 
-test('a card that moves the part she is writing leaves it open where it went', () =>
+test('a card that moves the part she is writing leaves it open where it went, with her caret where it was', () =>
   withTeam({ review: 'chat-changes-move', seed: anotherChapter }, async (browser, space) => {
     await asked(browser);
     await typeAtEnd(browser, -1, ' Antes de aceptar.');
@@ -117,10 +129,10 @@ test('a card that moves the part she is writing leaves it open where it went', (
     const moved = join(space, 'tidewater/branches/ep3-harvest-festival/ch-06-lantern');
     const file = () => readdirSync(moved).filter((name) => name !== 'branch.md');
     await eventually(async () => file(), (names) => names.length === 1, { message: 'the part in its new chapter' });
-    // The card says it is done once what she had open has been read again.
     await waitForText(browser, 'Aceptada', 'panel');
-    await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.text.includes('Antes de aceptar.'), { message: 'the part still open' });
-    await typeAtEnd(browser, -1, ' Y después.');
+    // The text takes her keys again once it has been read where it went.
+    await eventually(() => page(browser, 'editor'), (editor) => editor.text?.includes('Antes de aceptar.') && editor.blocks.at(-1).editable, { message: 'the part still open' });
+    await type(browser, ' Y después.');
     await eventually(async () => readFileSync(join(moved, file()[0]), 'utf8'), (text) => text.includes('Antes de aceptar. Y después.'), { message: 'her words where the part went' });
     assert.equal(await asking(browser), false);
   }));

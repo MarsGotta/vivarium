@@ -1,13 +1,14 @@
 //! Saved text is recorded on the branch that was checked out when it was saved, in a real repository,
 //! without ever moving the author's checked-out branch or touching her index or work tree.
 
-use super::{CheckedOut, Outcome, SavedFile, record_batch};
-use crate::store::Store;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+
+use super::{CheckedOut, Outcome, SavedFile, record_batch};
+use crate::store::{self, Moment, Store};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
@@ -160,16 +161,14 @@ fn both_texts_of_a_file_saved_on_two_branches_are_kept_on_their_own() -> Tested 
     let mut store = Store::default();
     let path = space.file("a.md");
     store
-        .write(&path, b"On main\n", &crate::store::hash(b"First\n"))
+        .write(&path, b"On main\n", &store::hash(b"First\n"))
         .map_err(|_| "the write was refused")?;
     space.git(&["switch", "-q", "-c", "other"])?;
     store
-        .write(&path, b"On other\n", &crate::store::hash(b"On main\n"))
+        .write(&path, b"On other\n", &store::hash(b"On main\n"))
         .map_err(|_| "the write was refused")?;
 
-    let (files, expected) = store
-        .take(crate::store::Moment::Now)
-        .ok_or("nothing waited")?;
+    let (files, expected) = store.take(Moment::Now).ok_or("nothing waited")?;
     assert_eq!(files.len(), 2);
     let (outcome, left_out) = record_batch(&space.0, &files, expected);
 
@@ -364,23 +363,23 @@ fn still_typing_moves_the_pause_and_is_nothing_when_nothing_waits() -> Tested {
     let space = Space::new("typing")?;
     let mut store = Store::default();
     store.typing();
-    assert!(store.take(crate::store::Moment::AfterPause).is_none());
+    assert!(store.take(Moment::AfterPause).is_none());
     let path = space.file("a.md");
     store
-        .write(&path, b"Saved\n", &crate::store::hash(b"First\n"))
+        .write(&path, b"Saved\n", &store::hash(b"First\n"))
         .map_err(|_| "the write was refused")?;
     store.finish_pause();
     // The author has been silent for the whole pause: it is due.
-    assert!(store.take(crate::store::Moment::AfterPause).is_some());
+    assert!(store.take(Moment::AfterPause).is_some());
     store
-        .write(&path, b"Saved again\n", &crate::store::hash(b"Saved\n"))
+        .write(&path, b"Saved again\n", &store::hash(b"Saved\n"))
         .map_err(|_| "the write was refused")?;
     store.finish_pause();
     // She types again before the pause is over: the pause starts again from that keystroke.
     store.typing();
-    assert!(store.take(crate::store::Moment::AfterPause).is_none());
+    assert!(store.take(Moment::AfterPause).is_none());
     assert!(
-        store.take(crate::store::Moment::Now).is_some(),
+        store.take(Moment::Now).is_some(),
         "closing still records at once"
     );
     Ok(())

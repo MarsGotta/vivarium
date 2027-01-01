@@ -3,10 +3,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SearchArea, SearchGroup, SearchResult } from '../../engine/bindings';
-import { type Piece, listKey, piecesOf } from '../../rules/search';
-import { type Face, type FaceWork, areaName, faceOf } from '../../rules/search-faces';
-import { SearchStore } from '../../state/search.store';
-import { WorkStore } from '../../state/work.store';
+import { type Piece, listKey, piecesOf } from '../../rules/search/search';
+import { type Face, type FaceWork, areaName, faceOf } from '../../rules/search/search-faces';
+import { SearchStore } from '../../state/search/search.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 interface Row {
   readonly result: SearchResult;
@@ -34,11 +34,6 @@ interface Section {
   readonly rest: number;
 }
 
-/** A key pressed on a row, which the page reads as it reads the field's. */
-export interface RowKey {
-  readonly event: KeyboardEvent;
-}
-
 /** The results by place, in the order of the work; with hundreds, the branches and the roots folded by group (E89). */
 @Component({
   selector: 'vv-search-results',
@@ -53,7 +48,7 @@ export class SearchResults {
   readonly opened = output<SearchResult>();
   readonly keyed = output<KeyboardEvent>();
   protected readonly store = inject(SearchStore);
-  private readonly open = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly copy = es.search;
 
@@ -79,18 +74,18 @@ export class SearchResults {
   }
 
   private order(): string {
-    return fill(this.copy.byTop, { plural: this.open.work()?.types[0]?.plural ?? '' });
+    return fill(this.copy.byTop, { plural: this.openWork.work()?.types[0]?.plural ?? '' });
   }
 
-  private rows(key: string): readonly Row[] {
+  private rows(key: string, grouped = false): readonly Row[] {
     const work = this.work();
-    return this.store.resultsOf(key).map((result) => ({ result, face: faceOf(result, work), pieces: piecesOf(result.text, result.matches) }));
+    return this.store.resultsOf(key).map((result) => ({ result, face: faceOf(result, work, { grouped }), pieces: piecesOf(result.text, result.matches) }));
   }
 
   private group(area: SearchArea, group: SearchGroup): Group {
     const key = listKey(area, group.id);
     const open = this.store.open().has(key);
-    return { group, key, open, rows: open ? this.rows(key) : [], rest: open ? this.store.restOf(key, group.count) : 0 };
+    return { group, key, open, rows: open ? this.rows(key, true) : [], rest: open ? this.store.restOf(key, group.count) : 0 };
   }
 
   protected press(result: SearchResult, event: Event): void {

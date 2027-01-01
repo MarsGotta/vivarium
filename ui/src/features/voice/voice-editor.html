@@ -1,9 +1,6 @@
 @if (kind(); as kind) {
   <nav [attr.aria-label]="copy.title">
-    <div class="vv-seg" role="group">
-      <button type="button" [attr.aria-pressed]="page().at === 'current'" (click)="seg('current')">{{ copy.current }}</button>
-      <button type="button" [attr.aria-pressed]="page().at === 'ideal'" (click)="seg('ideal')">{{ copy.ideal }}</button>
-    </div>
+    <vv-segments [segments]="voices" [value]="page().at === 'ideal' ? 'ideal' : 'current'" [label]="copy.which" (chosen)="seg($event)" />
     @let at = page();
     @if (at.at === 'current') {
       <ul>
@@ -35,7 +32,7 @@
         </li>
         <li>
           <button type="button" class="vz-li" [attr.aria-current]="at.part === 'passages' ? 'true' : null" (click)="part('passages')">
-            <ki-icon name="bookmark-check" /><span>{{ copy.thisIs }}<small>{{ marked() }}</small></span>
+            <ki-icon name="bookmark-check" /><span>{{ copy.thisIs }}@if (marked(); as said) { <small>{{ said }}</small> }</span>
           </button>
         </li>
       </ul>

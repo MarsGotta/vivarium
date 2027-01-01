@@ -261,3 +261,12 @@ test('copy-8 · retrying after the log becomes writable appends exactly one entr
     copyEntry(entries(after.toString(), 3)[2], PART_2);
   });
 });
+
+test('copy-1 · ⇧⌘C copies with the key that has a C on it, whatever place the layout gives that key', async () => {
+  await session({}, async ({ browser }) => {
+    await see(browser, 'Parte (II)');
+    // Dvorak: the C is where an «I» stands on the layout of the United States.
+    await browser.execute(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyI', metaKey: true, shiftKey: true, bubbles: true, cancelable: true })));
+    await see(browser, SUCCESS);
+  });
+});

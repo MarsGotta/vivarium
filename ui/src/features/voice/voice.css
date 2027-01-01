@@ -8,8 +8,8 @@ button:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
 .crumb-separator { font-size: var(--vv-text-ui); color: var(--vv-ink-3); }
 .crumb-here { font-size: var(--vv-text-ui); color: var(--vv-ink-2); }
 .grow { flex: 1 1 auto; align-self: stretch; }
-.saved { display: inline-flex; align-items: center; gap: 4px; }
-.saved ki-icon { width: 14px; height: 14px; }
+.saved { display: inline-flex; align-items: center; gap: 5px; margin-right: var(--vv-s1); }
+.saved ki-icon { width: 13px; height: 13px; }
 main { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; border-top: 1px solid var(--vv-line); background: var(--vv-paper); box-sizing: border-box; }
 main::-webkit-scrollbar { display: none; }
 main.editing { overflow: hidden; display: flex; flex-direction: column; }

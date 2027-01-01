@@ -2,25 +2,28 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, signal 
 import { es, fill } from '../../copy/es';
 import type { PresenceScope, TogetherPart, TogetherScene } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { chaptersOf, episodeDots, type Presence, sceneTally, spokenList } from '../../rules/connections';
-import { approvedWord } from '../../rules/phrases';
-import { RootStore } from '../../state/root.store';
-import { PresenceCheck } from '../presence';
+import { chapterHolding, chaptersOf, episodeDots, type Presence, sceneTally, spokenList } from '../../rules/roots/connections';
+import { firmWord } from '../../rules/phrases';
+import { RootStore } from '../../state/roots/root.store';
+import { PresenceStore } from '../../state/story/presence.store';
+import { PresenceCheck } from '../team';
 import { type SaidChoice } from './root-scene-detail';
 import { TogetherList } from './root-together-list';
 import { type LatestScene, TogetherLatest } from './root-together-latest';
-import { WorkStore } from '../../state/work.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { CentreStore } from '../../state/shell/centre.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { Wait } from '../../shared/wait';
 
 /**
  * The three latest scenes together, newest first, each from a different chapter while there are enough chapters (fix pass S44): three
  * rows that read the same say less than three moments of the story.
  */
-function latestThree(newest: readonly LatestScene[], parents: ReadonlyMap<string, string>): LatestScene[] {
+function latestThree(newest: readonly LatestScene[], holders: ReadonlyMap<string, string>): LatestScene[] {
   const chosen: LatestScene[] = [];
   const chapters = new Set<string>();
   for (const row of newest) {
-    const chapter = parents.get(row.part.branchId) ?? row.part.branchId;
+    const chapter = holders.get(row.part.branchId) ?? row.part.branchId;
     if (chosen.length < 3 && !chapters.has(chapter)) {
       chosen.push(row);
       chapters.add(chapter);
@@ -41,14 +44,17 @@ function latestThree(newest: readonly LatestScene[], parents: ReadonlyMap<string
 })
 export class RootTogether {
   private readonly work = inject(WorkStore);
+  private readonly centre = inject(CentreStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.together;
-  protected readonly stripLabel = computed(() => (this.work.work()?.installments === false ? this.copy.stripLabelTogether : this.copy.stripLabel));
+  protected readonly stripLabel = computed(() => (this.openWork.work()?.installments === false ? this.copy.stripLabelTogether : this.copy.stripLabel));
   private readonly engine = inject(Engine);
   protected readonly roots = inject(RootStore);
+  private readonly presence = inject(PresenceStore);
   /** Asked only for a relationship, once its work and root are open. */
   protected readonly report = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       const view = this.roots.view();
       return work && view && !view.summary.malformed && this.roots.type()?.relation
         ? { work, root: view.summary.id, revision: view.revision } : undefined;
@@ -71,24 +77,24 @@ export class RootTogether {
   protected readonly failed = signal(false);
   /** The complete list of scenes, each with its menu: the detail the strip and the latest three lead to. */
   protected readonly all = signal(false);
-  private readonly nodes = computed(() => this.work.work()?.nodes ?? []);
+  private readonly nodes = computed(() => this.openWork.work()?.nodes ?? []);
   protected readonly episodes = computed(() => episodeDots(this.nodes(), new Set((this.data()?.parts ?? []).map((part) => part.branchId))));
   protected readonly latest = computed<LatestScene[]>(() => {
     const nodes = new Map(this.nodes().map((node) => [node.id, node] as const));
     const rows = (this.data()?.parts ?? []).flatMap((part) => part.scenes.map((scene) => ({
-      key: `${part.branchId}-${scene.number}`, part, scene, published: nodes.get(part.branchId)?.firm === true, approved: approvedWord(nodes.get(part.branchId)),
+      key: `${part.branchId}-${scene.number}`, part, scene, published: nodes.get(part.branchId)?.firm === true, word: firmWord(nodes.get(part.branchId)),
     })));
     const counted = rows.filter((row) => !row.scene.setAside).reverse();
     // The scenes of the chapters the strip draws come first; a plan's or an eve's only when the chapters hold fewer than three.
     const chapters = new Set(chaptersOf(this.nodes()).map((chapter) => chapter.id));
-    const inChapters = counted.filter((row) => chapters.has(this.parents().get(row.part.branchId) ?? ''));
-    return latestThree(inChapters.length >= 3 ? inChapters : counted, this.parents());
+    const holders = new Map(this.nodes().map((node) => [node.id, chapterHolding(chapters, node) ?? node.parentId ?? ''] as const));
+    const inChapters = counted.filter((row) => chapters.has(holders.get(row.part.branchId) ?? ''));
+    return latestThree(inChapters.length >= 3 ? inChapters : counted, holders);
   });
-  private readonly parents = computed(() => new Map(this.nodes().map((node) => [node.id, node.parentId ?? ''] as const)));
   /** How many episodes the canon keeps: the scenes of before, which the link names by them (fix pass S44). */
   private readonly canon = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       return work && this.shown() ? { work } : undefined;
     },
     loader: ({ params }) => this.engine.canonDocuments(params.work),
@@ -157,11 +163,11 @@ export class RootTogether {
 
   /** What the author chose in a scene's menu is written in the scene's marker, and the scenes are read again. */
   protected async said(part: TogetherPart, scene: TogetherScene, choice: SaidChoice): Promise<void> {
-    const workId = this.work.work()?.id;
+    const workId = this.openWork.id();
     if (!workId) return;
     this.failed.set(false);
     try {
-      await this.engine.setScenePresence(workId, { branchId: part.branchId, scene: scene.number - 1 }, choice.member, choice.said);
+      await this.presence.say(workId, { branchId: part.branchId, scene: scene.number - 1 }, choice.member, choice.said);
       this.report.reload();
     } catch {
       this.failed.set(true);
@@ -176,7 +182,7 @@ export class RootTogether {
   protected openCanon(): void {
     const first = this.data()?.members[0];
     const view = this.roots.view();
-    if (first) this.work.showInCanon(first.id, first.name);
-    else if (view) this.work.showInCanon(view.summary.id, view.summary.name);
+    const who = first ?? view?.summary;
+    if (who) void this.centre.goTo({ kind: 'view', view: 'canon', lines: { root: who.id, name: who.name } });
   }
 }

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiButton, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { Waits } from '../../shared/waits';
 
 /** The final report: what was made, what stayed as drafts and what needs the author's hand. */

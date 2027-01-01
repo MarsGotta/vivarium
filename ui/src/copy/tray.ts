@@ -55,7 +55,6 @@ export const trayCopy = {
     action: 'Preparar el equipo',
     about: 'El equipo leerá tu AGENTS.md, tu voz y tu práctica y te propondrá su identidad y cómo trabaja contigo.',
     running: 'Preparando…',
-    runningLabel: 'Preparando el equipo',
     done: 'El equipo ha dejado propuestas en «Por revisar»: su identidad y cómo trabaja contigo. Nada cambia hasta que las aceptes.',
     doneNone: 'El equipo no ha dejado propuestas. Puedes volver a intentarlo cuando quieras.',
     failed: 'El equipo no ha podido prepararse: la conversación se paró antes de responder. En el chat de tu obra se dice por qué. No ha cambiado nada.',
@@ -66,14 +65,12 @@ export const trayCopy = {
     question: 'Prepara el equipo con lo que ya he escrito: mi AGENTS.md, mi voz y mi práctica.',
   },
   rootContext: {
-    label: 'Contexto del equipo',
     menuLabel: 'Contexto del equipo',
     always: 'Siempre',
     detected: 'Cuando se menciona',
     never: 'Nunca',
     hints: { always: 'Va en cada turno', get detected() { return say('Solo si [=unit:el|la] {=unit} lo nombra'); }, never: 'No se envía nunca' },
     chip: { always: 'Contexto: siempre', never: 'Contexto: nunca' },
-    failed: 'No se ha podido cambiar el contexto de la raíz.',
   },
-  trayWords: ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'],
+  countWords: ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce'],
 } as const;

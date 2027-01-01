@@ -1,5 +1,8 @@
-// Two devices and their copy, always a bare repository in a temporary folder: never a server, never the network.
-import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+// Two devices and their copy, always a bare repository in a temporary folder, and a server of this computer that lets nobody in: never the
+// network.
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
@@ -27,6 +30,38 @@ export function bareCopy(t) {
   const dir = folderFor(t, 'copy');
   git(dir, 'init', '-q', '--bare', '-b', 'main');
   return dir;
+}
+
+/** A copy that takes the first upload only once `go` is called, or after two minutes. */
+export function slowCopy(t) {
+  const copy = bareCopy(t);
+  const [hold, hook] = [path.join(copy, 'hold'), path.join(copy, 'hooks', 'pre-receive')];
+  writeFileSync(hold, '');
+  writeFileSync(hook, '#!/bin/sh\nn=0\nwhile [ -e hold ] && [ $n -lt 480 ]; do /bin/sleep 0.25; n=$((n+1)); done\n');
+  chmodSync(hook, 0o755);
+  return { copy, go: () => rmSync(hold, { force: true }) };
+}
+
+/** A copy that speaks https on this computer and lets nobody in, and what it was told to get in with. */
+export async function refusing(t) {
+  const folder = folderFor(t, 'refusing');
+  const [key, cert] = [path.join(folder, 'key.pem'), path.join(folder, 'cert.pem')];
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1'], { stdio: 'ignore' });
+  const told = [];
+  const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (request, response) => {
+    if (request.headers.authorization) told.push(Buffer.from(request.headers.authorization.split(' ')[1], 'base64').toString());
+    response.writeHead(401, { 'www-authenticate': 'Basic realm="copy"' });
+    response.end();
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  return { address: `https://127.0.0.1:${server.address().port}/copy.git`, cert, told };
+}
+
+/** The cleanups of one launch of a design test, which runs the app itself: `t` takes them, and `run` does them. */
+export function cleanups() {
+  const after = [];
+  return { t: { after: (run) => after.push(run) }, run: async () => { for (const each of after) await each(); } };
 }
 
 /** What the window shows, in one line. */
@@ -87,10 +122,10 @@ export async function device(t, { name = 'Mac', space, env = {}, appearance } = 
   return { ...app, space: folder };
 }
 
-/** A second device, which brings the space from the copy as the author does: from the Welcome. */
-export async function bring(t, address, name = 'iPhone') {
+/** A second device, which asks the copy for the space as the author does: from the Welcome. */
+export async function askFor(t, address, { name = 'iPhone', env = {} } = {}) {
   const folder = folderFor(t, 'brought');
-  const app = await launchApp(undefined, { env: { VIVARIUM_DEBUG_DEVICE: name, VIVARIUM_DEBUG_PICK_FOLDER: folder } });
+  const app = await launchApp(undefined, { env: { VIVARIUM_DEBUG_DEVICE: name, VIVARIUM_DEBUG_PICK_FOLDER: folder, ...env } });
   t.after(() => app.close());
   const { browser } = app;
   await welcome(browser);
@@ -102,9 +137,15 @@ export async function bring(t, address, name = 'iPhone') {
   await click(browser, 'Cambiar…');
   await says(browser, folder.split('/').at(-1));
   await click(browser, 'Traer mi espacio');
-  await click(browser, 'Ir a la Biblioteca');
-  await eventually(() => readdirSync(folder), (names) => names.includes('tidewater'), { message: 'the trees in the new folder' });
   return { ...app, space: folder };
+}
+
+/** The same until its tree is there. She goes in as soon as she can, which may be before. */
+export async function bring(t, address) {
+  const app = await askFor(t, address);
+  await click(app.browser, 'Ir a la Biblioteca');
+  await eventually(() => existsSync(path.join(app.space, 'tidewater', 'index.md')), Boolean, { message: 'the tree in the new folder' });
+  return app;
 }
 
 /** The first device connected to a new copy, and a second one that brought it. Both stand on the page. */
@@ -116,14 +157,20 @@ export async function twoDevices(t, { appearance } = {}) {
   await says(mac.browser, 'Al día');
   const phone = await bring(t, copy);
   await openPage(phone.browser);
+  await says(phone.browser, 'Al día');
   return { copy, mac, phone };
 }
 
-/** «Poner al día» on a device with something new, and until the copy holds it: «Al día» is already said before the upload. */
+/**
+ * «Poner al día» on a device with something new, and until the copy holds its version: «Al día» is already said before the upload,
+ * and the other device may send one of its own meanwhile.
+ */
 export async function send(device, copy) {
-  const before = git(copy, 'rev-parse', 'main');
+  const versions = () => git(copy, 'rev-list', 'main');
+  const before = versions();
   await click(device.browser, 'Poner al día');
-  await eventually(() => git(copy, 'rev-parse', 'main'), (now) => now !== before, { message: 'the copy taking it' });
+  const own = () => git(device.space, 'rev-parse', 'HEAD').trim();
+  await eventually(own, (version) => !before.includes(version) && versions().includes(version), { message: 'the copy taking it' });
 }
 
 /** «Poner al día», and until it is done. */

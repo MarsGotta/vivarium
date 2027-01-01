@@ -4,7 +4,7 @@
 
 mod index;
 mod log;
-mod net;
+pub(crate) mod net;
 mod objects;
 mod refs;
 
@@ -13,8 +13,7 @@ use std::path::Path;
 use git2::{Oid, Repository, RepositoryOpenFlags, Signature, Time};
 
 use super::git::Writing;
-
-pub(super) use net::talk;
+use crate::base::trouble_log::{Level, Line, note};
 
 /// The repository at `root` itself, never one around it.
 fn open(root: &Path) -> Option<Repository> {
@@ -59,7 +58,110 @@ fn line(text: impl std::fmt::Display) -> Vec<u8> {
     format!("{text}\n").into_bytes()
 }
 
-/// Answers a git command about the space at `root`: what git would print, or none where git would refuse.
+/// The options each command is asked with, the only ones answered here. One that ends in a space takes its value from the next
+/// argument, and one that ends in `=` has it with it.
+const UNDERSTOOD: &[(&str, &[&str])] = &[
+    ("cat-file", &["--batch-check", "-e"]),
+    ("check-ignore", &["--stdin", "-z"]),
+    ("commit-tree", &["-F ", "-m ", "-p "]),
+    ("config", &["--get", "--list", "--remove-section"]),
+    (
+        "diff-tree",
+        &["--diff-filter=R", "--name-status", "-M", "-r", "-z"],
+    ),
+    (
+        "for-each-ref",
+        &["--format=%(refname)%00%(committerdate:unix)%00%(contents:subject)"],
+    ),
+    (
+        "hash-object",
+        &["--no-filters", "--stdin", "--stdin-paths", "-w"],
+    ),
+    (
+        "log",
+        &[
+            "--date=format-local:%Y-%m-%d",
+            "--date=raw",
+            "--diff-filter=D",
+            "--diff-filter=R",
+            "--fixed-strings",
+            "--format=",
+            "--full-history",
+            "--grep ",
+            "--grep=",
+            "--merges",
+            "--name-only",
+            "--name-status",
+            "--no-abbrev",
+            "--no-merges",
+            "--no-renames",
+            "--no-show-signature",
+            "--raw",
+            "--reverse",
+            "--topo-order",
+            "-1",
+            "-M",
+            "-M30%",
+            "-m",
+            "-n ",
+            "-z",
+        ],
+    ),
+    (
+        "ls-files",
+        &["--debug", "--exclude-standard", "--stage", "-co", "-z"],
+    ),
+    ("ls-tree", &["--full-tree", "--name-only", "-l", "-r", "-z"]),
+    ("merge-base", &["--is-ancestor"]),
+    ("mktree", &[]),
+    ("read-tree", &["--empty", "--no-sparse-checkout"]),
+    (
+        "rev-list",
+        &[
+            "--count",
+            "--first-parent",
+            "--missing=print",
+            "--no-merges",
+            "--objects",
+            "--reverse",
+        ],
+    ),
+    (
+        "rev-parse",
+        &["--quiet", "--show-object-format", "--verify"],
+    ),
+    ("symbolic-ref", &["--quiet"]),
+    ("update-index", &["--index-info", "-z"]),
+    ("update-ref", &["-d"]),
+    ("write-tree", &[]),
+];
+
+/// What would be passed over: the first option of a command that is not answered here, or the command itself.
+fn not_understood<'a>(command: &str, args: &[&'a str]) -> Option<&'a str> {
+    let Some((_, known)) = UNDERSTOOD.iter().find(|(name, _)| *name == command) else {
+        return Some("command");
+    };
+    let mut args = args.iter().copied();
+    while let Some(arg) = args.next() {
+        if known
+            .iter()
+            .any(|option| option.strip_suffix(' ') == Some(arg))
+        {
+            args.next();
+        } else if arg.starts_with('-') && !known.iter().any(|option| is(option, arg)) {
+            return arg.split('=').next();
+        }
+    }
+    None
+}
+
+/// Whether an argument is this option.
+fn is(option: &str, arg: &str) -> bool {
+    option == arg || (option.ends_with('=') && arg.starts_with(option))
+}
+
+/// Answers a git command about the space at `root`: what git would print, or none where git would refuse. What is not answered
+/// here is refused and noted: an option passed over would make it the answer to another question.
 pub(super) fn run(
     root: &Path,
     args: &[&str],
@@ -77,6 +179,10 @@ pub(super) fn run(
         Some(at) => (&args[..at], &args[at + 1..]),
         None => (args, paths),
     };
+    if let Some(option) = not_understood(command, args) {
+        note(Level::Error, Line::named("git", command).code(option));
+        return None;
+    }
     let asked = Asked {
         repo: open(root)?,
         root,

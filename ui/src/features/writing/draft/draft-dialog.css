@@ -1,0 +1,17 @@
+:host {
+  display: contents;
+}
+
+/* The same dialog as Publicar: a serif title, 24 of padding and 18 of radius. */
+ki-dialog {
+  --ki-dialog-min-width: 528px;
+  --ki-dialog-max-width: 528px;
+}
+
+ki-dialog::part(heading) {
+  text-align: start;
+}
+
+ki-textarea {
+  margin-bottom: 16px;
+}

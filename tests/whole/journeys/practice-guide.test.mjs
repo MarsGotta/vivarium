@@ -1,7 +1,7 @@
 // gdd:practice-guide-1, practice-guide-2, practice-guide-3, practice-guide-4, practice-guide-5, practice-guide-6, practice-guide-7 — The practice guide and its
 // log: documents of the author space, opened from the foot of the navigator, saved as the author pauses.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -9,6 +9,7 @@ import { launchApp } from '../support/app.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, typeAtEnd, chooseFromSpaceMenu, showsPhrase, waitForLibrary } from '../support/ui.mjs';
 import { showText } from '../support/document-views.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const GUIDE = 'practice/narrative-guide.md';
 const LOG = 'practice/practice-log.md';
@@ -112,3 +113,42 @@ test('practice-guide-7 · «Biblioteca» from the guide saves what was just type
   assert.equal(await authorPageShown(browser), false, 'no page of the author space is left over the library');
   assert.ok(readFileSync(path.join(space, GUIDE), 'utf8').includes('Antes de irme.'), 'what was typed in the guide is saved');
 }));
+
+test('practice-guide-8 · while the log is on its way nothing can be typed in the guide it takes the place of, and it can once it is there', () => withPart2(async ({ browser, space }) => {
+  const writable = () => browser.execute(() => document.querySelector('vv-practice .ProseMirror')?.isContentEditable ?? null);
+  await chooseFromSpaceMenu(browser, 'Guía de práctica');
+  await page(browser, 'click', 'Crear la guía', null);
+  await eventually(() => existsSync(path.join(space, GUIDE)), Boolean, { message: 'the guide created' });
+  writeFileSync(path.join(space, LOG), '# Bitácora de práctica\n\n## 2026-12-10\n\nSubtexto: dos escenas.\n');
+  await back(browser);
+  await eventually(() => page(browser, 'rows'), (rows) => rows.length > 0, { message: 'the work again' });
+  await chooseFromSpaceMenu(browser, 'Guía de práctica');
+  await showText(browser);
+  await eventually(writable, Boolean, { message: 'the guide to edit' });
+  await writeInGuide(browser, ' Antes de cambiar.');
+  await slow(browser, 'open_space_document', 3_000);
+  await page(browser, 'click', 'Abrir la bitácora de práctica', null);
+  await eventually(() => answersHeld(browser), (held) => held === 1, { message: 'the log on its way' });
+  assert.equal(await writable(), false, 'the guide is on screen, and closed');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.blocks?.some((block) => block.text.includes('Subtexto: dos escenas.')), { message: 'the log' });
+  await eventually(writable, Boolean, { message: 'the log can be written' });
+  assert.ok(readFileSync(path.join(space, GUIDE), 'utf8').includes('Antes de cambiar.'), 'what was typed before is in the guide');
+}));
+
+test('practice-guide-4 · opened from the library, its bar has «Atrás», as every page of the author space', async () => {
+  const space = makeSpace();
+  mkdirSync(path.join(space, 'practice'), { recursive: true });
+  writeFileSync(path.join(space, GUIDE), '# Guía de práctica\n\nAhora: subtexto en el diálogo.\n');
+  const app = await launchApp(space);
+  try {
+    await waitForLibrary(app.browser);
+    await eventually(() => page(app.browser, 'find', 'Guía de práctica', 'library'), (hits) => hits.length > 0, { message: 'the way to the guide' });
+    await page(app.browser, 'click', 'Guía de práctica', 'library');
+    await eventually(() => app.browser.execute(() => Boolean(document.querySelector('vv-practice .bar ki-icon-button'))), Boolean, { message: '«Atrás» in its bar' });
+    await app.browser.execute(() => document.querySelector('vv-practice .bar ki-icon-button').click());
+    await eventually(() => app.browser.execute(() => !document.querySelector('vv-practice') && Boolean(document.querySelector('vv-library'))), Boolean, { message: 'the library again' });
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});

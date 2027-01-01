@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { fileCount } from '../../rules/bring-in';
-import { MigrationStore } from '../../state/migration.store';
+import { fileCount } from '../../rules/bring-in/bring-in';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 
 const ICONS = ['book-marked', 'file-text', 'audio-lines', 'circle-alert'] as const;
 

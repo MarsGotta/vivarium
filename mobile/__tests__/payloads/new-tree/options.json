@@ -2,6 +2,7 @@
   "drafts": [],
   "kits": [
     {
+      "dash": "dialogue",
       "defaultForm": "serial",
       "description": "Novela y ficción por entregas",
       "forms": [
@@ -20,6 +21,7 @@
       "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
       "name": "Narrativa larga",
       "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, un personaje o una pregunta me vale.",
+      "ownLevels": false,
       "rootTypes": [
         {
           "avatar": null,
@@ -31,6 +33,7 @@
               "hint": "Qué edad tiene y dónde está en su vida",
               "key": "x-vivarium-age",
               "label": "Edad y curso",
+              "property": "Edad",
               "references": [],
               "separator": null,
               "structured": false
@@ -42,6 +45,7 @@
               "hint": "Qué papel tiene en la historia",
               "key": "x-vivarium-role",
               "label": "Papel",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -53,6 +57,7 @@
               "hint": "Cómo se reconoce",
               "key": "x-vivarium-appearance",
               "label": "Aspecto",
+              "property": "Cómo es",
               "references": [],
               "separator": null,
               "structured": false
@@ -64,6 +69,7 @@
               "hint": "Lo que persigue y lo que evita",
               "key": "x-vivarium-desire",
               "label": "Qué quiere",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -75,6 +81,7 @@
               "hint": "Lo que calla, y a quién",
               "key": "x-vivarium-hides",
               "label": "Qué esconde",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -94,6 +101,7 @@
               "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
               "key": "x-vivarium-alias-used-by",
               "label": "Apodos que solo usan algunos",
+              "property": "Apodos que solo usan algunos",
               "references": [
                 "root",
                 "branch"
@@ -110,6 +118,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -139,6 +148,7 @@
               "hint": "Las raíces que forman la relación",
               "key": "x-vivarium-between",
               "label": "Entre",
+              "property": "Entre",
               "references": [
                 "root"
               ],
@@ -152,6 +162,7 @@
               "hint": "Cómo se tratan",
               "key": "x-vivarium-label",
               "label": "Etiqueta",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -165,6 +176,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -194,6 +206,7 @@
               "hint": "Barrio, ciudad, a cuánto de los demás lugares",
               "key": "x-vivarium-location",
               "label": "Dónde está",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -205,6 +218,7 @@
               "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
               "key": "x-vivarium-atmosphere",
               "label": "Cómo se siente estar ahí",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -216,6 +230,7 @@
               "hint": "Enlaza los personajes que suelen estar",
               "key": "x-vivarium-visitors",
               "label": "Quién va",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -227,6 +242,7 @@
               "hint": "Escenas y hechos, con la rama de la que salen",
               "key": "x-vivarium-events-here",
               "label": "Qué ha pasado aquí",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -240,6 +256,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -273,6 +290,7 @@
               "hint": "Cómo es y qué lo distingue",
               "key": "x-vivarium-appearance",
               "label": "Aspecto",
+              "property": "Cómo es",
               "references": [],
               "separator": null,
               "structured": false
@@ -284,6 +302,7 @@
               "hint": "Quién lo tiene o lo guarda",
               "key": "x-vivarium-owner",
               "label": "De quién es",
+              "property": "Quién lo tiene",
               "references": [],
               "separator": null,
               "structured": false
@@ -295,6 +314,7 @@
               "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -308,13 +328,14 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
             }
           ],
           "folder": "objects",
-          "icon": "bookmark",
+          "icon": "package",
           "id": "Object",
           "label": "Objeto",
           "linkLabels": [
@@ -332,7 +353,7 @@
           "relationMember": false
         },
         {
-          "avatar": "key-round",
+          "avatar": "lock",
           "fields": [
             {
               "columnLabels": [
@@ -347,6 +368,7 @@
               "hint": "Quién lo sabe y desde dónde",
               "key": "x-vivarium-known-by",
               "label": "Quién lo sabe",
+              "property": "Quién lo sabe",
               "references": [
                 "root",
                 "branch"
@@ -361,6 +383,7 @@
               "hint": "Quién aún no lo sabe",
               "key": "x-vivarium-unknown-by",
               "label": "Quién no",
+              "property": "Quién lo sabe",
               "references": [
                 "root"
               ],
@@ -376,13 +399,14 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
             }
           ],
           "folder": "secrets",
-          "icon": "key-round",
+          "icon": "lock",
           "id": "Secret",
           "label": "Secreto",
           "linkLabels": [],
@@ -405,6 +429,7 @@
               "hint": "Lo que la historia deja abierto y tendrá que cerrar",
               "key": "x-vivarium-opened",
               "label": "Qué abre",
+              "property": "Qué promete",
               "references": [],
               "separator": null,
               "structured": false
@@ -416,6 +441,7 @@
               "hint": "En qué momento o escena se abre",
               "key": "x-vivarium-planted",
               "label": "Dónde se planta",
+              "property": "Se planta",
               "references": [],
               "separator": null,
               "structured": false
@@ -427,6 +453,7 @@
               "hint": "Cómo piensas resolverlo",
               "key": "x-vivarium-closes",
               "label": "Cómo debería cerrarse",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -438,6 +465,7 @@
               "hint": "abierto, cerrado (o cumplido) o abandonado",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -451,13 +479,14 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
             }
           ],
           "folder": "threads",
-          "icon": "spool",
+          "icon": "git-branch",
           "id": "Thread",
           "label": "Hilo",
           "linkLabels": [],
@@ -480,6 +509,7 @@
               "hint": "En la escaleta o en el plan: lo que promete que la historia moverá",
               "key": "x-vivarium-announced",
               "label": "Dónde se anuncia",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -491,6 +521,7 @@
               "hint": "abierto, cerrado o abandonado",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -504,6 +535,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -533,6 +565,7 @@
               "hint": "Los personajes que lo forman. Enlázalos",
               "key": "x-vivarium-members",
               "label": "Quiénes son",
+              "property": "Quién está",
               "references": [],
               "separator": null,
               "structured": false
@@ -544,6 +577,7 @@
               "hint": "Lo que comparten o lo que los junta",
               "key": "x-vivarium-binds",
               "label": "Qué los une",
+              "property": "Qué les une",
               "references": [],
               "separator": null,
               "structured": false
@@ -557,6 +591,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -565,14 +600,14 @@
           "folder": "groups",
           "icon": "users",
           "id": "Group",
-          "label": "Grupo",
+          "label": "Colectivo",
           "linkLabels": [],
           "mapHidden": false,
           "mapStyle": "dashed",
           "metricsRank": null,
           "navigatorGroup": null,
-          "plural": "Grupos",
-          "proseHint": "Escribe lo que importa de este grupo…",
+          "plural": "Colectivos",
+          "proseHint": "Escribe lo que importa de este colectivo…",
           "relation": false,
           "relationMember": false
         },
@@ -586,6 +621,7 @@
               "hint": "De qué habla cada vez que vuelve",
               "key": "x-vivarium-meaning",
               "label": "Qué carga",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -597,6 +633,7 @@
               "hint": "Las escenas o partes donde aparece. Enlázalas",
               "key": "x-vivarium-returns",
               "label": "Dónde vuelve",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -610,6 +647,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -639,6 +677,7 @@
               "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»",
               "key": "x-vivarium-when",
               "label": "Cuándo",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -650,6 +689,7 @@
               "hint": "Dónde ocurre",
               "key": "x-vivarium-where",
               "label": "Dónde",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -663,6 +703,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -692,6 +733,7 @@
               "hint": "El día en que lo decidiste, como 2026-12-12",
               "key": "x-vivarium-decided-on",
               "label": "Cuándo",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -703,6 +745,7 @@
               "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
               "key": "x-vivarium-decided-by",
               "label": "Quién lo decidió",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -714,6 +757,7 @@
               "hint": "La versión que vale desde ahora, en una frase",
               "key": "x-vivarium-decision",
               "label": "Qué se decidió",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -725,6 +769,7 @@
               "hint": "La versión anterior, que ya no se cuenta",
               "key": "x-vivarium-replaces",
               "label": "Qué sustituye",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -736,6 +781,7 @@
               "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
               "key": "x-vivarium-retired-phrases",
               "label": "Frases retiradas",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -747,6 +793,7 @@
               "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -760,6 +807,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -789,6 +837,7 @@
               "hint": "De dónde viene",
               "key": "x-vivarium-origin",
               "label": "Origen",
+              "property": "De dónde sale",
               "references": [],
               "separator": null,
               "structured": false
@@ -800,6 +849,7 @@
               "hint": "Para qué sirve en la obra",
               "key": "x-vivarium-relevance",
               "label": "Qué aporta",
+              "property": "Para qué te sirve",
               "references": [],
               "separator": null,
               "structured": false
@@ -813,13 +863,14 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
             }
           ],
           "folder": "references",
-          "icon": "quote",
+          "icon": "book-open",
           "id": "Reference",
           "label": "Referencia",
           "linkLabels": [],
@@ -832,9 +883,11 @@
           "relation": false,
           "relationMember": false
         }
-      ]
+      ],
+      "zeed": []
     },
     {
+      "dash": "dialogue",
       "defaultForm": "collection",
       "description": "Poemas sueltos y colecciones de poemas",
       "forms": [
@@ -853,6 +906,7 @@
       "introduction": "Un árbol es tu obra entera: sus ramas son los poemas y sus raíces, todo lo que vuelve en ellos. Tres datos y a conversar.",
       "name": "Poemario",
       "openingQuestion": "Cuéntame qué quieres decir. No hace falta que esté claro: con una imagen, un verso suelto o una emoción me vale.",
+      "ownLevels": false,
       "rootTypes": [
         {
           "avatar": null,
@@ -864,6 +918,7 @@
               "hint": "De qué habla cada vez que vuelve",
               "key": "x-vivarium-meaning",
               "label": "Qué carga",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -875,6 +930,7 @@
               "hint": "Los poemas donde aparece. Enlázalos",
               "key": "x-vivarium-returns",
               "label": "Dónde vuelve",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -888,6 +944,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -917,6 +974,7 @@
               "hint": "La imagen tal como la ves: color, textura, gesto",
               "key": "x-vivarium-sense",
               "label": "Qué se ve o se oye",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -928,6 +986,7 @@
               "hint": "Lo que siente quien la lee",
               "key": "x-vivarium-feeling",
               "label": "Qué despierta",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -939,6 +998,7 @@
               "hint": "Los poemas que la usan. Enlázalos",
               "key": "x-vivarium-poems",
               "label": "Dónde aparece",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -952,6 +1012,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -981,6 +1042,7 @@
               "hint": "Barrio, ciudad, a cuánto de los demás lugares",
               "key": "x-vivarium-location",
               "label": "Dónde está",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -992,6 +1054,7 @@
               "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
               "key": "x-vivarium-atmosphere",
               "label": "Cómo se siente estar ahí",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1003,6 +1066,7 @@
               "hint": "Los poemas que lo nombran. Enlázalos",
               "key": "x-vivarium-poems",
               "label": "Dónde aparece",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1016,6 +1080,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1049,6 +1114,7 @@
               "hint": "A quién habla, de quién habla, quién falta",
               "key": "x-vivarium-role",
               "label": "Quién es para el poema",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1060,6 +1126,7 @@
               "hint": "Tú, ella, un apodo, un silencio",
               "key": "x-vivarium-address",
               "label": "Cómo la nombras",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1071,6 +1138,7 @@
               "hint": "Los poemas que la nombran. Enlázalos",
               "key": "x-vivarium-poems",
               "label": "Dónde aparece",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1084,6 +1152,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1113,6 +1182,7 @@
               "hint": "El día en que lo decidiste, como 2026-12-12",
               "key": "x-vivarium-decided-on",
               "label": "Cuándo",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1124,6 +1194,7 @@
               "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
               "key": "x-vivarium-decided-by",
               "label": "Quién lo decidió",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1135,6 +1206,7 @@
               "hint": "La versión que vale desde ahora, en una frase",
               "key": "x-vivarium-decision",
               "label": "Qué se decidió",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1146,6 +1218,7 @@
               "hint": "La versión anterior, que ya no se cuenta",
               "key": "x-vivarium-replaces",
               "label": "Qué sustituye",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1157,6 +1230,7 @@
               "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
               "key": "x-vivarium-retired-phrases",
               "label": "Frases retiradas",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1168,6 +1242,7 @@
               "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1181,6 +1256,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1200,9 +1276,11 @@
           "relation": false,
           "relationMember": false
         }
-      ]
+      ],
+      "zeed": []
     },
     {
+      "dash": "dialogue",
       "defaultForm": "collection",
       "description": "Cuentos, relatos, cartas y prosa poética",
       "forms": [
@@ -1221,6 +1299,7 @@
       "introduction": "Un árbol es tu obra entera: sus ramas son los textos y sus raíces, todo lo que sabes de ellos. Tres datos y a conversar.",
       "name": "Texto breve",
       "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, una voz o una pregunta me vale.",
+      "ownLevels": false,
       "rootTypes": [
         {
           "avatar": null,
@@ -1232,6 +1311,7 @@
               "hint": "Qué papel tiene en la historia",
               "key": "x-vivarium-role",
               "label": "Papel",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1243,6 +1323,7 @@
               "hint": "Cómo se reconoce",
               "key": "x-vivarium-appearance",
               "label": "Aspecto",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1254,6 +1335,7 @@
               "hint": "Lo que persigue y lo que evita",
               "key": "x-vivarium-desire",
               "label": "Qué quiere",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1267,6 +1349,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1296,6 +1379,7 @@
               "hint": "Barrio, ciudad, a cuánto de los demás lugares",
               "key": "x-vivarium-location",
               "label": "Dónde está",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1307,6 +1391,7 @@
               "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
               "key": "x-vivarium-atmosphere",
               "label": "Cómo se siente estar ahí",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1318,6 +1403,7 @@
               "hint": "Enlaza los personajes que suelen estar",
               "key": "x-vivarium-visitors",
               "label": "Quién va",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1329,6 +1415,7 @@
               "hint": "Escenas y hechos, con la rama de la que salen",
               "key": "x-vivarium-events-here",
               "label": "Qué ha pasado aquí",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1342,6 +1429,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1375,6 +1463,7 @@
               "hint": "Cómo es y qué lo distingue",
               "key": "x-vivarium-appearance",
               "label": "Aspecto",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1386,6 +1475,7 @@
               "hint": "Quién lo tiene o lo guarda",
               "key": "x-vivarium-owner",
               "label": "De quién es",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1397,6 +1487,7 @@
               "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1410,6 +1501,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1443,6 +1535,7 @@
               "hint": "Las raíces que forman la relación",
               "key": "x-vivarium-between",
               "label": "Entre",
+              "property": null,
               "references": [
                 "root"
               ],
@@ -1456,6 +1549,7 @@
               "hint": "Cómo se tratan",
               "key": "x-vivarium-label",
               "label": "Etiqueta",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1469,6 +1563,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1498,6 +1593,7 @@
               "hint": "El día en que lo decidiste, como 2026-12-12",
               "key": "x-vivarium-decided-on",
               "label": "Cuándo",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1509,6 +1605,7 @@
               "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
               "key": "x-vivarium-decided-by",
               "label": "Quién lo decidió",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1520,6 +1617,7 @@
               "hint": "La versión que vale desde ahora, en una frase",
               "key": "x-vivarium-decision",
               "label": "Qué se decidió",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1531,6 +1629,7 @@
               "hint": "La versión anterior, que ya no se cuenta",
               "key": "x-vivarium-replaces",
               "label": "Qué sustituye",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1542,6 +1641,7 @@
               "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
               "key": "x-vivarium-retired-phrases",
               "label": "Frases retiradas",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1553,6 +1653,7 @@
               "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
               "key": "x-vivarium-state",
               "label": "Estado",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": false
@@ -1566,6 +1667,7 @@
               "hint": "De dónde sale este dato",
               "key": "sources",
               "label": "Fuente",
+              "property": null,
               "references": [],
               "separator": null,
               "structured": true
@@ -1585,6 +1687,198 @@
           "relation": false,
           "relationMember": false
         }
+      ],
+      "zeed": []
+    },
+    {
+      "dash": "list",
+      "defaultForm": "together",
+      "description": "Cualquier texto, a tu manera",
+      "forms": [
+        {
+          "description": "Una guía, un ensayo, un poemario",
+          "id": "together",
+          "label": "Todo junto, cuando esté"
+        },
+        {
+          "description": "Cada texto sale por su cuenta",
+          "id": "installments",
+          "label": "Por entregas"
+        }
+      ],
+      "id": "free",
+      "introduction": "Un árbol es tu obra entera: sus ramas son lo que escribes y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
+      "name": "Libre",
+      "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una idea o una pregunta me vale.",
+      "ownLevels": true,
+      "rootTypes": [
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Las raíces que forman la relación",
+              "key": "x-vivarium-between",
+              "label": "Entre",
+              "property": null,
+              "references": [
+                "root"
+              ],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Cómo se tratan",
+              "key": "x-vivarium-label",
+              "label": "Etiqueta",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "relationships",
+          "icon": "link-2",
+          "id": "Relationship",
+          "label": "Relación",
+          "linkLabels": [],
+          "mapHidden": false,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Relaciones",
+          "proseHint": "Escribe lo que importa de esta relación…",
+          "relation": true,
+          "relationMember": false
+        },
+        {
+          "avatar": null,
+          "fields": [
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "El día en que lo decidiste, como 2026-12-12",
+              "key": "x-vivarium-decided-on",
+              "label": "Cuándo",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "Tú, quien escribe contigo o quien aprobó el cambio",
+              "key": "x-vivarium-decided-by",
+              "label": "Quién lo decidió",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión que vale desde ahora, en una frase",
+              "key": "x-vivarium-decision",
+              "label": "Qué se decidió",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "La versión anterior, que ya no se cuenta",
+              "key": "x-vivarium-replaces",
+              "label": "Qué sustituye",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": true,
+              "hint": "Cómo se contaba lo anterior, con tus palabras; Vivarium las busca en la obra",
+              "key": "x-vivarium-retired-phrases",
+              "label": "Frases retiradas",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": true
+            },
+            {
+              "columnLabels": [],
+              "columns": [],
+              "editable": false,
+              "hint": "decidida o retirada: una decisión retirada deja de vigilarse",
+              "key": "x-vivarium-state",
+              "label": "Estado",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": false
+            },
+            {
+              "columnLabels": [],
+              "columns": [
+                "resource"
+              ],
+              "editable": false,
+              "hint": "De dónde sale este dato",
+              "key": "sources",
+              "label": "Fuente",
+              "property": null,
+              "references": [],
+              "separator": null,
+              "structured": true
+            }
+          ],
+          "folder": "decisions",
+          "icon": "signpost",
+          "id": "Decision",
+          "label": "Decisión",
+          "linkLabels": [],
+          "mapHidden": true,
+          "mapStyle": "plain",
+          "metricsRank": null,
+          "navigatorGroup": null,
+          "plural": "Decisiones",
+          "proseHint": "Escribe por qué lo decidiste y qué cambia en el texto…",
+          "relation": false,
+          "relationMember": false
+        }
+      ],
+      "zeed": [
+        "De qué va",
+        "Para quién",
+        "Qué se lleva quien lo lea"
       ]
     }
   ],

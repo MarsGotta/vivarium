@@ -226,6 +226,12 @@ export function pageHelpers() {
       if (!target || !(contains(el, target) || contains(target, el))) {
         throw new Error(`${describe(el)} is covered by ${describe(target)}`);
       }
+      // A segment answers to the button inside it: its words are not in that button's own tree.
+      if (target.localName === 'ki-segment') target = target.shadowRoot.querySelector('button');
+      // A Kimen button that is available again tells the button inside it a frame later: a click before that is lost.
+      let kimen = target;
+      while (kimen && !/^ki-(icon-)?button$/.test(kimen.localName)) kimen = up(kimen);
+      if (kimen && !kimen.disabled && kimen.shadowRoot?.querySelector('button')?.disabled) throw new Error(`${describe(el)} does not take a click yet`);
       const base = { bubbles: true, composed: true, cancelable: true, clientX: x, clientY: y, button: 0, view: window };
       const pointer = { ...base, pointerId: 1, pointerType: 'mouse', isPrimary: true };
       target.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
@@ -276,6 +282,33 @@ export function pageHelpers() {
       const nodes = rowTexts(row);
       H.clickElement(nodes.length ? nodes[0].parentElement : row);
       return H.rows()[index].label;
+    },
+    /** Finds the `nth` row under `label` and presses it at once: a list read in one call may be another by the next. */
+    clickRowNamed(label, nth) {
+      const index = H.rows().flatMap((row, at) => (row.label === label ? [at] : []))[nth];
+      if (index === undefined) return false;
+      H.clickRowAt(index);
+      return true;
+    },
+    /** Finds the row `label` inside the row `parent` and presses it at once, for a tree that may still be growing. */
+    clickRowInside(parent, label) {
+      const rows = H.rows();
+      const at = rows.findIndex((row) => row.label === parent);
+      if (at === -1) return false;
+      for (let i = at + 1; i < rows.length && rows[i].x > rows[at].x; i++) {
+        if (rows[i].label !== label) continue;
+        H.clickRowAt(i);
+        return true;
+      }
+      return false;
+    },
+    /** Presses the first row that is folded, and says which; null once none is. */
+    unfoldNext() {
+      const rows = H.rows();
+      const at = rows.findIndex((row) => row.expanded === 'false');
+      if (at === -1) return null;
+      H.clickRowAt(at);
+      return { at, label: rows[at].label };
     },
     editor() {
       const main = region('editor');
@@ -483,22 +516,24 @@ export function finishAnimations() {
 const SOURCE = `(${pageHelpers.toString()})()`;
 const FINISH = `(${finishAnimations.toString()})();`;
 
+/** How long a wait goes on before it takes the app for hung. */
+const HUNG_MS = 30_000;
+
 /** Runs one page helper in the app and returns its result. */
 const run = (browser, name, args) =>
   browser.execute(`${FINISH} const H = ${SOURCE}; return H[${JSON.stringify(name)}].apply(null, arguments);`, ...args);
 
-// A click that finds nothing to press (or finds it covered) throws before it touches the page, so it is safe to
-// try again: the screen was between two states (a menu opening, a list drawn again after a file event), which
+// A click that finds nothing to press (or finds it covered, or not available yet) throws before it touches the page, so it is
+// safe to try again: the screen was between two states (a menu opening, a list drawn again after a file event), which
 // under load can last longer than the gap between the check that saw the control and the click on it.
-const NOT_YET = /nothing on screen reads|\bno \w+ on screen|is covered by/;
-const CLICK_PATIENCE_MS = 8000;
+const NOT_YET = /nothing on screen reads|\bno \w+ on screen|is covered by|does not take a click yet/;
 
 /** Like `page`, but a click that finds nothing throws at once: for a caller that takes the failure as its answer. */
 export const pageOnce = (browser, name, ...args) => run(browser, name, args);
 
 export async function page(browser, name, ...args) {
   if (name !== 'click') return run(browser, name, args);
-  const giveUpAt = Date.now() + CLICK_PATIENCE_MS;
+  const giveUpAt = Date.now() + HUNG_MS;
   for (;;) {
     try {
       return await run(browser, name, args);
@@ -510,12 +545,13 @@ export async function page(browser, name, ...args) {
 }
 
 /**
- * Polls `read()` until `ok(value)` holds; fails with `message` and the last value after `timeout` ms. The wait is for a
- * state, never for a speed: the default only guards against a hang, and is long enough for a machine that runs
- * several apps at once.
+ * Polls `read()` until `ok(value)` holds; fails with `message` and the last value once it takes the app for hung. The wait is
+ * for a state, never for a speed: on a Mac that runs several apps at once a fact that takes a moment can take many seconds,
+ * so a `timeout` may ask to wait longer than HUNG_MS, never less.
  */
-export async function eventually(read, ok, { timeout = 30_000, interval = 200, message = 'condition' } = {}) {
-  const deadline = Date.now() + timeout;
+export async function eventually(read, ok, { timeout = HUNG_MS, interval = 200, message = 'condition' } = {}) {
+  const limit = Math.max(timeout, HUNG_MS);
+  const deadline = Date.now() + limit;
   let value;
   let error;
   while (Date.now() < deadline) {
@@ -528,7 +564,18 @@ export async function eventually(read, ok, { timeout = 30_000, interval = 200, m
     }
     await sleep(interval);
   }
-  throw new Error(`${message} did not happen within ${timeout} ms; last seen: ${error ? error.message : JSON.stringify(value)}`);
+  throw new Error(`${message} did not happen within ${limit} ms; last seen: ${error ? error.message : JSON.stringify(value)}`);
+}
+
+export const cycleCloseGone = (browser) => browser.execute(() => document.querySelector('vv-cycle-close') === null);
+
+/**
+ * «Ahora no» on the close of a cycle, which may still be on its way to the screen: pressed once, and the close leaves. A close
+ * that was never there is not one that left.
+ */
+export async function dismissCycleClose(browser) {
+  await page(browser, 'click', 'Ahora no');
+  await eventually(() => cycleCloseGone(browser), Boolean, { interval: 50, message: '«Ahora no» taking the close off the screen' });
 }
 
 /** The library is on screen when it lists the work. */
@@ -544,19 +591,13 @@ export async function waitForLibrary(browser, work = 'Tidewater') {
 export async function openWork(browser, work = 'Tidewater') {
   await waitForLibrary(browser, work);
   await page(browser, 'click', work, 'library');
-  return eventually(() => page(browser, 'rows'), (rows) => rows.length > 0, { timeout: 15_000, message: `the navigator of "${work}"` });
+  return eventually(() => page(browser, 'rows'), (rows) => rows.length > 0, { message: `the navigator of "${work}"` });
 }
 
 /** Opens a branch from the navigator and waits until the editor shows it under its label. */
 export async function openBranch(browser, label, nth = 0) {
-  const rows = await eventually(() => page(browser, 'rows'), (now) => now.filter((r) => r.label === label).length > nth, {
-    timeout: 5000,
-    message: `the navigator showing a row "${label}"`,
-  });
-  const matches = rows.map((r, i) => [r, i]).filter(([r]) => r.label === label);
-  await page(browser, 'clickRowAt', matches[nth][1]);
+  await eventually(() => page(browser, 'clickRowNamed', label, nth), Boolean, { message: `the navigator showing a row "${label}"` });
   return eventually(() => page(browser, 'editor'), (e) => e.exists && e.title === label, {
-    timeout: 10_000,
     message: `the editor showing "${label}"`,
   });
 }
@@ -579,7 +620,7 @@ export async function chooseFromSpaceMenu(browser, entry) {
     menu?.click();
     return Boolean(menu);
   }), Boolean, { message: 'the author space menu at the foot of the lateral' });
-  await eventually(() => pageOnce(browser, 'click', entry).then(() => true, () => false), Boolean, { message: `the «${entry}» entry of the space menu`, timeout: 5000 });
+  await eventually(() => pageOnce(browser, 'click', entry).then(() => true, () => false), Boolean, { message: `the «${entry}» entry of the space menu` });
 }
 
 /** The tab of the lateral each page of the Cuaderno is found in. */
@@ -693,7 +734,9 @@ export async function selectWordSteady(browser, index, word) {
 
 /** Places the caret at the end of block `index` (negative from the end) and types `text`. */
 export async function typeAtEnd(browser, index, text, options) {
-  await page(browser, 'caret', index, 'end');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.blocks.some((block) => block.editable), { message: 'a text that can be typed in' });
+  // A text that takes another place leaves the screen for a moment, which may be now.
+  await eventually(() => page(browser, 'caret', index, 'end').then(() => true), Boolean, { message: 'the caret in the text' });
   await sleep(100);
   return type(browser, text, options);
 }
@@ -714,24 +757,21 @@ export function showsPhrase(words, phrase) {
 
 /** Expands every collapsed row of the navigator once, as the author would, and returns the rows. */
 export async function expandAll(browser) {
-  for (let round = 0; round < 8; round++) {
-    const rows = await page(browser, 'rows');
-    const collapsed = rows.findIndex((r) => r.expanded === 'false');
-    if (collapsed === -1) return rows;
-    await page(browser, 'clickRowAt', collapsed);
-    await eventually(() => page(browser, 'rows'), (now) => now[collapsed] && now[collapsed].expanded !== 'false', {
-      timeout: 5000,
-      message: `row "${rows[collapsed].label}" expanding`,
+  // Far more than any fixture has: what is left folded after these is a row that does not unfold.
+  for (let round = 0; round < 100; round++) {
+    const pressed = await page(browser, 'unfoldNext');
+    if (!pressed) return page(browser, 'rows');
+    await eventually(() => page(browser, 'rows'), (now) => now[pressed.at] && now[pressed.at].expanded !== 'false', {
+      message: `row "${pressed.label}" expanding`,
     });
   }
-  return page(browser, 'rows');
+  throw new Error('rows of the navigator stay folded');
 }
 
 /** Clicks row `index` and waits until the editor shows a branch under that row's label. */
 export async function openRow(browser, index) {
   const label = await page(browser, 'clickRowAt', index);
   return eventually(() => page(browser, 'editor'), (e) => e.exists && e.title === label, {
-    timeout: 10_000,
     message: `the editor showing row ${index} ("${label}")`,
   });
 }
@@ -758,7 +798,6 @@ export async function addPartToChapter5(browser) {
   await openRow(browser, part2.index);
   await page(browser, 'click', 'Añadir rama', 'navigator');
   await eventually(() => page(browser, 'find', 'Nueva parte en el capítulo 5', null), (hits) => hits.length > 0, {
-    timeout: 5000,
     message: 'the menu of «Añadir rama» offering "Nueva parte en el capítulo 5"',
   });
   await page(browser, 'click', 'Nueva parte en el capítulo 5', null);

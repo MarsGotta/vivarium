@@ -1,0 +1,39 @@
+<aside class="edge" [attr.aria-label]="copy.label" [attr.aria-busy]="busy()">
+  <div class="head">
+    <p class="vv-eyebrow">{{ kindLabel() }}</p>
+    <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+  </div>
+  <div class="ends">
+    @for (end of endMarks(); track $index) {
+      <span class="vv-ini" [class.thing]="end.thing" [attr.aria-hidden]="true">@if (end.icon) {<ki-icon [name]="end.icon" />} @else {{{ end.ini }}}</span>
+    }
+    <span class="root-title">{{ title() }}</span>
+  </div>
+  @if (data()) {
+    @if (archived(); as gone) {
+      <div class="block" role="status">
+        <span class="origin">{{ copy.archiveHelp }}</span>
+        <ki-button variant="secondary" size="sm" [waits]="busy()" (click)="restore()">{{ gone.name }}: {{ copy.restore }}</ki-button>
+      </div>
+    }
+    @for (origin of origins(); track $index) {
+      <vv-map-edge-origin [attr.data-stands-for]="edge().edge.from + ' ' + edge().edge.to + ' ' + origin.kind + ' ' + origin.rootId" [origin]="origin" [sentence]="sentence(origin)" [labelText]="labelValue(origin)" [fields]="rows(origin)"
+        [openLabel]="openLabel(origin)" [busy]="busy()" [ends]="ends()" [options]="options(origin)"
+        (typed)="label.set($event)" (saveLabel)="saveLabel(origin)" (open)="openRoot.emit(origin.rootId)" (remove)="remove(origin)"
+        (hide)="hide(origin)" (suggest)="suggest(origin)" (dismiss)="dismiss(origin)" (endChanged)="saveEnd(origin, $event)" />
+    }
+    @if (relationOrigin(); as origin) {
+      <div class="relation-actions">
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="archive(origin)">{{ copy.archive }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="askDelete(origin)">{{ copy.delete }}…</ki-button>
+      </div>
+    }
+    @if (problem(); as said) {
+      <span class="vv-meta" role="status">{{ said }}</span>
+    }
+  } @else if (detail.error()) {
+    <span class="vv-meta" role="status">{{ copy.failed }}</span>
+  } @else {
+    <vv-wait [label]="copy.loading" (retry)="detail.reload()" />
+  }
+</aside>

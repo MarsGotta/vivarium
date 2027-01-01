@@ -1,4 +1,5 @@
-import { AiClient, type AiSpace, type LinkParts } from '../src/model/ai-client';
+import { AiClient, type AiSpace } from '../src/features/team/ai-client';
+import { type LinkParts } from '../src/features/phone/link';
 import {
   conversationRows,
   decideCall,
@@ -10,8 +11,8 @@ import {
   standingLine,
   standingOf,
   turnView,
-} from '../src/model/ai';
-import { sync } from '../src/model/copy';
+} from '../src/features/team/ai';
+import { sync } from '../src/copy/copy';
 import type { ChatProposal, ChatTurn, Conversation, DraftState } from '@engine/bindings';
 
 const proposal = (over: Partial<ChatProposal> = {}): ChatProposal => ({
@@ -157,6 +158,10 @@ describe('the queue', () => {
     expect(client.queue()).toHaveLength(0);
     expect(log.filter((line) => line.startsWith('enqueue'))).toHaveLength(1);
   });
+  it('says at once that what she asked could not be kept, while it is still hers', () => {
+    const full = new AiClient({ ...fakeSpace([], async () => ''), aiEnqueue: () => { throw new Error('the queue is full'); } }, async () => [link]);
+    expect(() => full.submit('{}', 'b')).toThrow('the queue is full');
+  });
   it('tries the next address only when the Mac does not answer, and never queues twice', async () => {
     const tried: string[] = [];
     const space = fakeSpace([], async () => JSON.stringify({ sent: [], waiting: 0, busy: false }));
@@ -190,7 +195,7 @@ describe('the queue', () => {
 
 describe('what waits while the Mac is in use', () => {
   it('says so, and goes on waiting', () => {
-    const item = { id: 'r', at: 'x', workId: 'w', branchId: 'b', kind: 'chat', text: 'x', state: 'waiting', reason: 'busy: a run is under way' } as const;
+    const item = { id: 'r', at: 'x', workId: 'w', branchId: 'b', kind: 'chat', text: 'x', state: 'waiting', reason: 'busy: a run is under way', call: { type: 'stop', workId: 'w', conversationId: 'c' } } as const;
     expect(queueState(item)).toBe('Tu Mac está ocupado. Se enviará en cuanto pueda.');
     expect(queueState({ ...item, reason: 'otherSpace' })).toBe('Tu Mac tiene abierto otro espacio.');
     expect(queueState({ ...item, reason: 'noVersions' })).toBe(sync.problems.noVersions);

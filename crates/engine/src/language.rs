@@ -1,6 +1,17 @@
 //! The author space's spelling preferences and the words accepted in a work.
 
-use std::{cell::OnceCell, collections::HashSet, ops::Range, path::Path, sync::Arc};
+pub(crate) mod api;
+pub(crate) mod dictation;
+pub(crate) mod event;
+pub(crate) mod listen;
+pub(crate) mod slips;
+pub(crate) mod word_look_up;
+
+use std::cell::OnceCell;
+use std::collections::HashSet;
+use std::ops::Range;
+use std::path::Path;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -9,12 +20,10 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 use vivarium_core::TextOffsets;
 
-use crate::{
-    EngineError,
-    payload::NormKind,
-    roots::RootNames,
-    store::{self, Store},
-};
+use crate::base::error::EngineError;
+use crate::roots::RootNames;
+use crate::store::{self, Store, read_setting, write_setting};
+use crate::text::payload::NormKind;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize, TS)]
 #[serde(default, rename_all = "camelCase")]
@@ -247,24 +256,26 @@ fn distance(a: &str, b: &str) -> usize {
 }
 
 /// The tracked crutch words and phrases of the author space, in the order the author chose.
-pub(crate) fn crutch_words(
-    root: &Path,
-    store: &mut Store,
-    next: Option<Vec<String>>,
-) -> Result<Vec<String>, EngineError> {
-    let (_lock, mut file) = store::review::space_settings(root)?;
-    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
-    let mut craft = data
-        .get("craft")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let current: Vec<String> = craft
+pub(crate) fn crutch_words(root: &Path) -> Result<Vec<String>, EngineError> {
+    Ok(craft(root)?
         .get("crutchWords")
         .cloned()
         .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_default();
-    let Some(next) = next else { return Ok(current) };
+        .unwrap_or_default())
+}
+
+/// What the space keeps of the craft, the crutch words among it.
+fn craft(root: &Path) -> Result<Map<String, Value>, EngineError> {
+    Ok(read_setting(root, "craft")?.unwrap_or_default())
+}
+
+/// Keeps the crutch words she tracks, without blanks or repeats, and gives them as kept.
+pub(crate) fn keep_crutch_words(
+    root: &Path,
+    store: &mut Store,
+    next: Vec<String>,
+) -> Result<Vec<String>, EngineError> {
+    let current = crutch_words(root)?;
     let mut cleaned: Vec<String> = Vec::new();
     for entry in next {
         let entry = entry.unicode_words().collect::<Vec<_>>().join(" ");
@@ -279,9 +290,9 @@ pub(crate) fn crutch_words(
         }
     }
     if cleaned != current {
+        let mut craft = craft(root)?;
         craft.insert("crutchWords".into(), serde_json::json!(cleaned));
-        data.insert("craft".into(), Value::Object(craft));
-        file.save(store, &data)?;
+        write_setting(root, store, "craft", Some(&craft))?;
     }
     Ok(cleaned)
 }
@@ -328,12 +339,6 @@ impl SpellingContext {
     #[must_use]
     pub fn enabled(&self) -> bool {
         self.enabled
-    }
-
-    /// The same words, asked whether or not the author wants to see the underlines.
-    pub(crate) fn asked(mut self) -> Self {
-        self.enabled = true;
-        self
     }
 
     /// Identifies the accepted vocabulary shared by every paragraph in the reply.
@@ -443,18 +448,8 @@ pub(crate) fn settings(
     store: &mut Store,
     edit: Option<SpellingEdit>,
 ) -> Result<SpellingSettings, EngineError> {
-    let (_lock, mut file) = store::review::space_settings(root)?;
-    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
-    let mut fields = data
-        .get("spelling")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let mut norm = data
-        .get("norm")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
+    let mut fields: Map<String, Value> = read_setting(root, "spelling")?.unwrap_or_default();
+    let mut norm: Map<String, Value> = read_setting(root, "norm")?.unwrap_or_default();
     let mut current = serde_json::from_value::<SpellingSettings>(Value::Object(fields.clone()))
         .map_err(std::io::Error::other)?;
     current.norm_disabled = norm
@@ -467,12 +462,11 @@ pub(crate) fn settings(
     if next != current {
         fields.insert("enabled".into(), Value::Bool(next.enabled));
         fields.insert("words".into(), serde_json::json!(next.words));
-        data.insert("spelling".into(), Value::Object(fields));
+        write_setting(root, store, "spelling", Some(&fields))?;
         if next.norm_disabled != current.norm_disabled {
             norm.insert("disabled".into(), serde_json::json!(next.norm_disabled));
-            data.insert("norm".into(), Value::Object(norm));
+            write_setting(root, store, "norm", Some(&norm))?;
         }
-        file.save(store, &data)?;
     }
     Ok(next)
 }
@@ -488,24 +482,13 @@ pub(crate) fn replace(
     if &current == next {
         return Ok(current);
     }
-    let (_lock, mut file) = store::review::space_settings(root)?;
-    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
-    let mut fields = data
-        .get("spelling")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
+    let mut fields: Map<String, Value> = read_setting(root, "spelling")?.unwrap_or_default();
     fields.insert("enabled".into(), Value::Bool(next.enabled));
     fields.insert("words".into(), serde_json::json!(next.words));
-    data.insert("spelling".into(), Value::Object(fields));
-    let mut norm = data
-        .get("norm")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
+    write_setting(root, store, "spelling", Some(&fields))?;
+    let mut norm: Map<String, Value> = read_setting(root, "norm")?.unwrap_or_default();
     norm.insert("disabled".into(), serde_json::json!(next.norm_disabled));
-    data.insert("norm".into(), Value::Object(norm));
-    file.save(store, &data)?;
+    write_setting(root, store, "norm", Some(&norm))?;
     Ok(next.clone())
 }
 
@@ -606,9 +589,9 @@ mod tests {
         let space = tempfile::tempdir()?;
         let mut store = Store::default();
         let wanted = guesses(&["mirar", " de   repente ", "Mirar", "...", "todavía"]);
-        let saved = crutch_words(space.path(), &mut store, Some(wanted))?;
+        let saved = keep_crutch_words(space.path(), &mut store, wanted)?;
         assert_eq!(saved, ["mirar", "de repente", "todavía"]);
-        assert_eq!(crutch_words(space.path(), &mut store, None)?, saved);
+        assert_eq!(crutch_words(space.path())?, saved);
         let file: Value =
             serde_json::from_slice(&std::fs::read(space.path().join(".vivarium/space.json"))?)?;
         assert_eq!(file["craft"]["crutchWords"], serde_json::json!(saved));

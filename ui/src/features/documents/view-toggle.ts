@@ -1,23 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { DocumentMode } from '../../state/document-views.store';
-import type { OutlineMode } from '../../state/outline-views.store';
+import type { DocumentMode } from '../../state/documents/document-views.store';
+import type { OutlineMode } from '../../state/documents/outline-views.store';
+import { Segments, type Segment } from '../../shared/segments';
 
 /** How a document is seen: its view, one of the outline's two views, or its text. */
 export type DocumentLook = DocumentMode | OutlineMode;
 
-interface Choice {
-  readonly look: DocumentLook;
-  readonly icon: string;
-  readonly label: string;
-}
-
-const TEXT: Choice = { look: 'text', icon: 'text', label: es.docViews.text };
-const DOCUMENT: readonly Choice[] = [{ look: 'view', icon: 'layout-dashboard', label: es.docViews.view }, TEXT];
-const OUTLINE: readonly Choice[] = [
-  { look: 'recorrido', icon: 'route', label: es.outlineViews.recorrido },
-  { look: 'tablero', icon: 'columns-3', label: es.outlineViews.tablero },
+const TEXT: Segment<DocumentLook> = { value: 'text', icon: 'text', label: es.docViews.text };
+const DOCUMENT: readonly Segment<DocumentLook>[] = [{ value: 'view', icon: 'layout-dashboard', label: es.docViews.view }, TEXT];
+const OUTLINE: readonly Segment<DocumentLook>[] = [
+  { value: 'recorrido', icon: 'route', label: es.outlineViews.recorrido },
+  { value: 'tablero', icon: 'columns-3', label: es.outlineViews.tablero },
   TEXT,
 ];
 
@@ -28,18 +22,14 @@ const OUTLINE: readonly Choice[] = [
 @Component({
   selector: 'vv-view-toggle',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [Segments],
   template: `
-    <div class="vv-seg" role="group" [class.three]="outline()" [attr.aria-label]="outline() ? copy.outlineToggle : copy.toggle">
-      @for (choice of choices(); track choice.look) {
-        <button type="button" [attr.aria-pressed]="look() === choice.look" (click)="changed.emit(choice.look)"><ki-icon [name]="choice.icon" aria-hidden="true" />{{ choice.label }}</button>
-      }
-    </div>
+    <vv-segments [class.three]="outline()" [segments]="choices()" [value]="look()" [label]="outline() ? copy.outlineToggle : copy.toggle" (chosen)="changed.emit($event)" />
   `,
   styles: `
     :host { display: block; flex: none; }
-    .vv-seg { width: 168px; }
-    .vv-seg.three { width: 264px; }
+    vv-segments { width: 172px; }
+    vv-segments.three { width: 268px; }
   `,
 })
 export class ViewToggle {

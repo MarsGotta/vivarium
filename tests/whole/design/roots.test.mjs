@@ -47,6 +47,12 @@ const wholeMenu = async ({ browser }) => {
   assert.ok(menu.left >= 0, `the menu starts inside the window (left ${menu.left})`);
   assert.ok(menu.right <= 1440, `the menu ends inside the window (right ${menu.right})`);
   assert.equal(menu.label, 'Nueva raíz');
+  // EstadosNavegador: the heading in its own case, not in the capitals of the heading it hangs from, and «Nuevo grupo» with its icon.
+  assert.deepEqual(await browser.execute(() => {
+    const label = getComputedStyle(document.querySelector('.root-menu .vv-menu-label'));
+    const group = [...document.querySelectorAll('.root-menu .vv-mi')].find((item) => item.textContent.trim() === 'Nuevo grupo');
+    return { case: label.textTransform, spacing: label.letterSpacing, icon: group?.querySelector('ki-icon')?.getAttribute('name') ?? null };
+  }), { case: 'none', spacing: 'normal', icon: 'folder-plus' });
 };
 
 /** RaizSecreto gives a secret a head and a list of fields of its own; the app heads every root as Raiz draws a person. */

@@ -7,7 +7,7 @@ import { tokens as progress } from '@kimen/react-native/theme/onmars/ki-progress
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { Metrics } from '../src/screens/Metrics';
+import { Metrics } from '../src/features/story/metrics/Metrics';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import mockMetrics from './payloads/metrics-tidewater.json';
 import status from './payloads/space-status.json';
@@ -29,7 +29,7 @@ const EARLY = {
 };
 const mockSpace = {
   workMetrics: () => JSON.stringify(mockPayload),
-  species: () => JSON.stringify(mockSpecies ? { id: mockSpecies, own: true } : { id: 'long-form-narrative', own: false }),
+  species: () => JSON.stringify(mockSpecies ? { id: mockSpecies, own: true, narrative: false } : { id: 'long-form-narrative', own: false, narrative: true }),
   discoveries: () => JSON.stringify(mockEarly ? EARLY : { parts: [], secrets: [], looks: [] }),
   documentView: () => JSON.stringify({ view: null }),
   rootMentions: () =>
@@ -38,7 +38,7 @@ const mockSpace = {
   createNote: (...args: unknown[]) => (mockNotes.push(args), done({})),
 };
 
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockWork], views: { [mockWork.id]: mockView } }, current: mockWork }),
 }));
 jest.mock('expo-router', () => ({
@@ -120,6 +120,7 @@ describe('Métricas, «La historia» on the iPhone', () => {
     const part = tree.root.findAll((node) => String(node.props.testID).startsWith('route-part-') && node.props.onPress)[0]!;
     press(tree, part.props.testID as string);
     expect(words(tree)).toContain('Aquí sale');
+    expect(words(tree)).toMatch(/Estado(Publicada|Borrador|Aprobada|Programada)/);
     expect(has(tree, 'cell-read')).toBe(true);
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -232,6 +233,7 @@ describe('Métricas on the iPad', () => {
     const column = tree.root.findAll((node) => String(node.props.testID).startsWith('column-') && node.props.onPress)[0]!;
     press(tree, column.props.testID as string);
     expect(words(tree)).toContain('Salen');
+    expect(words(tree)).toMatch(/Estado(Publicada|Borrador|Aprobada|Programada)/);
     expect(has(tree, 'column-open')).toBe(true);
   });
 });

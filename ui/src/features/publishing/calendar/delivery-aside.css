@@ -1,0 +1,14 @@
+:host { display: contents; }
+
+.soft { color: var(--vv-ink-2); }
+.named { display: block; width: 100%; padding: 8px 0; }
+.named b { font-weight: 600; }
+.named small { display: block; color: var(--vv-ink-3); font-size: 12px; line-height: 17px; }
+.loose, .done { padding-top: 16px; border-top: 1px solid var(--vv-line); }
+.put .named { padding: 10px 0; border-top: 1px solid var(--vv-line); }
+
+/* Everything is out: an icon over the words, as every calm state of the calendar (EntregasEstados). */
+.done { display: flex; flex-direction: column; gap: 8px; }
+.done ki-icon { width: 20px; height: 20px; color: var(--vv-ink-3); }
+.done b { font-size: 15px; font-weight: 600; }
+.way { margin-top: 6px; }

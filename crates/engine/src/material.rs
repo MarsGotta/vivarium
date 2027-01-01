@@ -2,20 +2,22 @@
 //! with its picture or file beside it. Every write goes through the store; what a file or a web page holds
 //! is untrusted and is only ever kept as words.
 
+pub(crate) mod api;
+pub(crate) mod canon;
 mod usage;
 mod web;
 
-use crate::trouble_log::Heeded;
+pub(crate) use usage::{remove, restore, usage};
+pub(crate) use web::{Fetched, Page, fetch, openable};
+
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use ts_rs::{Config, TS};
 use vivarium_core::material::{self, Block, Kind, Thing};
 
-pub(crate) use usage::{remove, restore, usage};
-pub(crate) use web::{Fetched, Page, fetch, openable};
-
-use crate::error::EngineError;
+use crate::base::error::EngineError;
+use crate::base::trouble_log::Heeded;
 use crate::store::{self, Directory, Store};
 
 /// Whether a path names a thing of the material as Vivarium names them: `…/material/<day>-<n>.md`. A link to
@@ -244,11 +246,13 @@ pub(crate) fn preview(
     })
 }
 
-/// A name in `material/` that nothing holds: the day and a number, never a title or a file's name.
+/// A name in `material/` that nothing holds or still says: the day and a number, never a title or a file's name.
 fn free_stem(work: &Directory, day: &str) -> Result<String, EngineError> {
+    let left = usage::names_left(work);
     for number in 1..10_000 {
         let stem = format!("{day}-{number}");
-        let taken = work.has_name(&folder().join(format!("{stem}.md")))?
+        let taken = left.contains(&stem)
+            || work.has_name(&folder().join(format!("{stem}.md")))?
             || work.has_name(&folder().join(format!("{stem}.assets")))?;
         if !taken {
             return Ok(stem);
@@ -446,7 +450,7 @@ pub(crate) fn keep_again(
     page: Page,
     day: &str,
 ) -> Result<(), EngineError> {
-    let path = crate::canon::path_of(id)?;
+    let path = canon::path_of(id)?;
     let current = work.read(&path)?;
     let held = std::str::from_utf8(&current).map_err(|_| unreadable(id))?;
     let link = material::facts(held).origin.ok_or_else(|| unreadable(id))?;
@@ -468,7 +472,7 @@ pub(crate) fn underline(
     line: &str,
     on: bool,
 ) -> Result<(), EngineError> {
-    let path = crate::canon::path_of(id)?;
+    let path = canon::path_of(id)?;
     let current = work.read(&path)?;
     let text = std::str::from_utf8(&current).map_err(|_| unreadable(id))?;
     let changed = material::underline(text, line, on);

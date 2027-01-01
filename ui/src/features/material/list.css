@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* The episodes of the canon (Canon): a heading per season, one row each with how much says who speaks. */
+.list {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--vv-s4) 10px;
+}
+
+.list > .vv-eyebrow {
+  margin: 0;
+  padding: 0 var(--vv-s2) 6px;
+}
+
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 var(--vv-s3);
+  padding: 0;
+  list-style: none;
+}
+
+.document {
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--vv-text-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The open episode is marked as the navigator marks its selected row: a button's own reset must not undo it. */
+.document:hover { background: var(--vv-sunk); }
+.document[aria-current='page'] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
+.document:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: -2px; }
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proposed {
+  display: block;
+  padding: 0 var(--vv-s2);
+  color: var(--vv-moss-ink);
+}
+
+.import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--vv-s2);
+  margin-top: auto;
+}
+
+.import p {
+  margin: 0 var(--vv-s2);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.import ki-button {
+  white-space: nowrap;
+}

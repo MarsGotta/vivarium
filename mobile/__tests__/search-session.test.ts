@@ -1,7 +1,7 @@
 // E98 with E86, E91, E92 and E97 on a touch screen: what the phone's search holds, by the same rules as the Mac's.
 import type { SearchReport, SearchResult } from '@engine/bindings';
 
-import { SearchSession, type SearchPorts } from '../src/model/search';
+import { SearchSession, type SearchPorts } from '../src/features/search/search-model';
 
 const result = (ordinal: number, text = 'Nora left the radio on.'): SearchResult =>
   ({

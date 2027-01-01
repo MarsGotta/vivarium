@@ -1,6 +1,7 @@
 /* The Tono's Vista, as DocTono draws it: every measure below is the board's, in the editor's column of 1040. */
 vv-doc-tone-view {
   display: block;
+  container: view / inline-size;
 }
 
 vv-doc-tone-view .bar {
@@ -157,6 +158,7 @@ vv-doc-tone-view .dn-track s {
 vv-doc-tone-view .dn-ends {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   font-size: calc(11px * var(--vv-text-scale, 1));
   color: var(--vv-ink-3);
 }
@@ -337,4 +339,15 @@ vv-doc-tone-view .dn-list li span {
 
 vv-doc-tone-view .failed {
   margin: 6px 0 0;
+}
+
+/* With large words, or little room for them, one thing under the other: the measure is in the words' own size. */
+@container view (max-width: 40em) {
+  vv-doc-tone-view :is(.dn-top, .dn-dials, .dn-yn) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  vv-doc-tone-view .dn-heads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

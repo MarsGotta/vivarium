@@ -3,10 +3,10 @@ import { KiButton, KiIcon, KiMenu, KiMenuItem, KiSegment, KiSegmentedControl } f
 import { es, fill } from '../../../copy/es';
 import type { DiscoveryAhead } from '../../../engine/bindings';
 import { Engine } from '../../../engine/engine.service';
-import { latest, referenceTo, resolvePath } from '../../../rules/properties';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { WorkStore } from '../../../state/work.store';
+import { latest, referenceTo, resolvePath } from '../../../rules/roots/properties';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
+import { RootCatalogueStore } from '../../../state/roots/root-catalogue.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { SinceMenu } from './since-menu';
 
 const READER = 'reader';
@@ -57,18 +57,18 @@ let menus = 0;
 export class KnowsEditor {
   readonly row = input.required<RootRow>();
   private readonly page = inject(RootPageStore);
-  private readonly roots = inject(RootStore);
+  private readonly rootList = inject(RootCatalogueStore);
   protected readonly copy = es.rootPage.properties;
   protected readonly words = es.rootPage.since;
   protected readonly states = STATES;
   protected readonly anchor = `vv-knows-${(menus += 1)}`;
   private readonly pending = signal<string | null>(null);
   private readonly engine = inject(Engine);
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   /** Read again each time the file moves on. */
   private readonly found = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       return work ? { work, revision: this.page.data()?.revision } : undefined;
     },
     loader: ({ params }) => this.engine.discoveries(params.work),
@@ -78,7 +78,7 @@ export class KnowsEditor {
     return { who: value.who ?? '', name: this.nameOf(value.who ?? ''), state: value.words[0] ?? 'not-yet', since: value.since, index: one.now.index };
   }));
   private readonly members = computed(() => {
-    const kinds = this.roots.catalogue.hasValue() ? this.roots.catalogue.value().types : [];
+    const kinds = this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value().types : [];
     return this.page.catalogue().filter((root) => root.id !== this.page.rootId() && !root.deprecated
       && kinds.find((kind) => kind.id === root.typeId)?.relationMember === true && !kinds.find((kind) => kind.id === root.typeId)?.relation);
   });

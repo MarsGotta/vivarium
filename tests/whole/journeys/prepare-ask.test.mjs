@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { PrepareAsk } from '../../../ui/src/features/memory/prepare-ask.ts';
+import { PrepareAsk } from '../../../ui/src/features/team/memory/prepare-ask.ts';
 
 /** A main window that answers when the test says so. */
 function mainWindow() {

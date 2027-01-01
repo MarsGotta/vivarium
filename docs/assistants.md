@@ -28,15 +28,15 @@ Four things keep a run away from the author's text:
 
 Comments are the one thing a run adds without asking. A reading saves them in the work's comment files, beside the text and not in it.
 
-The code is in `crates/engine/src/ai/`, `crates/engine/src/agent/` and `crates/engine/src/proposed_changes/`.
+The code is in `crates/engine/src/team/`, which reads by what it does. `assistants/` runs the two programs and chooses which does a task, `tools/` is the server they reach Vivarium through, and `runs/` starts and watches the editorial runs. `chat/`, `review/`, `proposals/`, `closing/` and `drafts/` are what they do, `memory/` holds what the team keeps and its settings, and `api/` holds what the app can ask.
 
 ## Finding the tools and the session
 
-Vivarium looks for `claude` and `codex` on the `PATH` of the author's login shell, which it asks for by running that shell (`ai/claude/process.rs`). Both programs start with an empty environment plus `HOME`, `USER`, `LANG`, `TMPDIR` and `PATH`.
+Vivarium looks for `claude` and `codex` on the `PATH` of the author's login shell, which it asks for by running that shell (`assistants/process.rs`). Both programs start with an empty environment plus `HOME`, `USER`, `LANG`, `TMPDIR` and `PATH`.
 
 | | Claude Code | Codex |
 |---|---|---|
-| Version | A minimum, `MIN_VERSION` in `ai/claude.rs` | No version check |
+| Version | A minimum, `MIN_VERSION` in `assistants/claude.rs` | No version check |
 | Session check | `claude auth status` | `codex login status` |
 | Counts as connected | Signed in with a claude.ai account | Signed in with ChatGPT |
 | Sign in | `claude auth login` | `codex login` |
@@ -44,15 +44,21 @@ Vivarium looks for `claude` and `codex` on the `PATH` of the author's login shel
 
 Each program owns its sign-in. Vivarium does not read or store the credentials. From Claude's status answer it reads whether there is a session, how it signed in and the account's email.
 
+Who is connected is asked of both programs at the same time, and what each answered is kept in memory, so that a screen or a task that only needs to know it starts no program (`Engine::connected_assistants`). Each is asked again after a sign-in or a sign-out, after a turn that fails, when the question could not be answered, and whenever «Conexiones» shows its state. A sign-out made in a terminal is therefore noticed at the next of these, and the run that needs the session still asks for it first.
+
+That one is not connected is kept for half a minute only, so a sign-in, an install or an update made in a terminal is noticed the next time somebody needs to know. There is one exception: when a run finds the Codex session expired, `codex login status` goes on calling it good, so Codex counts as away until the author presses «Conectar» in «Conexiones».
+
 The connections screen, «Conexiones», shows the state of each. It offers «Instalar Claude Code», «Conectar» and «Desconectar». When a task finds a tool missing, old or signed out, it says so in words such as «No encontramos … en este Mac.», «Actualiza … para que pueda leer.» or «Inicia sesión en … para que pueda leer.». The editor, the roots and the map work without any assistant.
 
 ## How a run is launched
 
-Each run gets a new private folder under `/private/tmp` as its working directory. The author's folder is never the working directory, and no text of theirs goes on a command line, where other processes could read it.
+Each run gets a new private folder under `/private/tmp` as its working directory. It is removed when the run ends, or, when Vivarium was cut short, at the first start a day later. The author's folder is never the working directory, and no text of theirs goes on a command line, where other processes could read it.
+
+A program never outlives Vivarium. It works in the process group of a watcher, a small shell that reads a pipe only Vivarium holds. When Vivarium quits, crashes or is killed, the pipe closes and the watcher ends the group, with whatever the program had started (`assistants/process.rs`).
 
 ### Claude Code
 
-`restrict_agent` in `ai/claude.rs` adds the safety settings to every launch.
+`restrict` in `assistants/claude.rs` adds the safety settings to every launch.
 
 | Argument | Why |
 |---|---|
@@ -67,13 +73,13 @@ Each run gets a new private folder under `/private/tmp` as its working directory
 
 A run with tools uses `-p --output-format stream-json --verbose`. Editorial and chat runs pass the fixed layer (see below) with `--append-system-prompt-file`, in a file only the author can read, which is removed afterwards.
 
-A chat keeps one process alive for the conversation. It adds `--input-format stream-json` and sets `DISABLE_AUTO_COMPACT=1`. Vivarium starts a new process from its own transcript when the context grows large, when the settings or the fixed layer change, or after a failure. An idle process is closed (`ai/claude/live.rs`).
+A chat keeps one process alive for the conversation. It adds `--input-format stream-json` and sets `DISABLE_AUTO_COMPACT=1`. Vivarium starts a new process from its own transcript when the context grows large, when the settings, the fixed layer or the work's own words change, or after a failure. An idle process is closed (`assistants/claude/live.rs`).
 
-Claude Code reports what it loaded when it starts. Vivarium stops the run if it lists another MCP server, a plugin that is not built in, or a file, shell, web or agent tool (`ai/claude/stream.rs`).
+Claude Code reports what it loaded when it starts. Vivarium stops the run if it lists another MCP server, a plugin that is not built in, or a file, shell, web or agent tool (`assistants/claude/stream.rs`).
 
 ### Codex
 
-`launch` in `ai/codex.rs` builds a `codex exec` command. The prompt goes on standard input.
+`launch` in `assistants/codex.rs` builds a `codex exec` command. The prompt goes on standard input.
 
 | Argument | Why |
 |---|---|
@@ -91,7 +97,7 @@ Claude Code reports what it loaded when it starts. Vivarium stops the run if it 
 
 ## Vivarium's tool server
 
-The server speaks MCP over Streamable HTTP (`ai/mod.rs` and `ai/server.rs`).
+The server speaks MCP over Streamable HTTP (`tools.rs` and `tools/server.rs`).
 
 - It listens on `127.0.0.1` on a port the system picks, at the path `/mcp`.
 - Every request needs a bearer token. The token is new for each server and stays in memory.
@@ -99,49 +105,51 @@ The server speaks MCP over Streamable HTTP (`ai/mod.rs` and `ai/server.rs`).
 - Requests with an `Origin` header are refused. The MCP library also accepts only local `Host` names.
 - An editorial run has its own server, closed when the run ends. A live chat keeps one for as long as its process.
 
-A run gets one list of tools, and a call to any other tool is refused. When the work's kit does not tell a story, the tools about scenes, time, setups and characters' parts are left out, except for the presence check. Long answers come in pages, and a read counts as done only when the last page was given. Some proposals are refused until the run has done the reads they depend on (`ai/needs.rs`).
+The server is made when the run starts, with the names the work gives its levels and its kinds of root at that moment, so a change in the settings of the tree or in a template reaches the next run, and the next message of a live chat.
+
+A run gets one list of tools, and a call to any other tool is refused. When the work's kit does not tell a story, the tools about scenes, time, setups and characters' parts are left out, except for the presence check. Long answers come in pages, and a read counts as done only when the last page was given. Some proposals are refused until the run has done the reads they depend on (`tools/needs.rs`).
 
 ### Tools that read
 
-"All editorial" below means chat, draft, the readings, discussion, close and propagation. All paths are under `crates/engine/src/ai/`.
+"All editorial" below means chat, draft, the readings, discussion, close and propagation. All paths are under `crates/engine/src/team/`.
 
 | Tool | What it gives | File | Tasks |
 |---|---|---|---|
-| `list_branches` | The parts of the work, with status and words | `tools.rs` | All editorial |
-| `read_branch` | The saved text of a part, or an earlier version | `tools.rs` | All editorial, presence |
-| `read_where_we_are` | «Dónde estamos» as saved | `tools.rs` | All editorial |
-| `read_story_state` | Where the story stands, in one answer | `story.rs` | All editorial |
-| `list_roots` | The roots, with their ids | `tools.rs` | All editorial, canon, presence |
-| `read_root` | Everything kept about one root | `tools.rs` | All editorial, canon |
-| `query_graph` | Links between roots | `graph_tools.rs` | All editorial |
-| `search_work` | Words in everything saved of the work | `search_tools.rs` | All editorial |
-| `read_voice` | How the author writes, and the ideal voice | `story.rs` | All editorial |
-| `read_work_document` | Tone, seed, outline, plan and working notes | `story.rs` | All editorial |
-| `read_knowledge` | Who knows what at a part | `story.rs` | All editorial |
-| `read_decisions` | Accepted and rejected proposals, and plot decisions | `story.rs` | All editorial |
-| `read_notebook` | The notes about the work | `story.rs` | All editorial |
-| `read_craft_metrics` | Rhythm and repetition numbers of a part | `story.rs` | All editorial |
-| `read_timeline` | Events in story time | `story.rs` | All editorial |
-| `read_tree` | How the work is set up | `story.rs` | All editorial |
-| `read_discoveries` | Who finds out what, and when | `story.rs` | All editorial |
-| `read_comments` | Comments on a part | `story.rs` | All editorial |
-| `read_marks` | What the app marks by itself | `story.rs` | All editorial |
-| `list_scenes`, `read_scene` | The scenes, and one scene | `story.rs` | All editorial, presence |
-| `read_style` | A text checked against the author's limits | `story.rs` | All editorial |
-| `read_preferences` | The author's preference rules | `story.rs` | All editorial |
-| `search_canon`, `read_canon` | Material and canon | `story.rs` | All editorial, canon |
-| `read_scene_checks` | Scenes in story order, with warnings | `story.rs` | All editorial |
-| `read_task_context` | One capped bundle for a task | `story.rs` | All editorial |
-| `read_character_functions`, `read_setups` | What characters moved; setups and payoffs | `story/functions.rs` | All editorial |
-| `list_skills`, `read_skill` | Skills and craft guides | `skill_tools.rs` | All editorial |
-| `read_memory`, `search_memory`, `search_conversations` | Memories and earlier conversations | `agent_tools.rs` | All editorial except propagation |
-| `read_thread` | The comment under discussion | `tools.rs` | Discussion |
-| `read_author_notes` | The author's `AGENTS.md`, voice and practice files | `memory_tools.rs` | Chat, only for «Preparar el equipo» |
-| `read_practice_guide` | The practice guide | `tools.rs` | Close |
-| `read_rejections` | What the author turned down | `tools.rs` | Preferences |
-| `list_legacy_files`, `read_legacy_file` | A folder being brought in | `tools.rs` | Bringing in a folder |
-| `read_paragraphs` | A document's blocks | `view_marks.rs` | View marks |
-| `read_more` | The next page of a long answer | `desk.rs` | Every run with tools |
+| `list_branches` | The parts of the work, with status and words | `tools/calls/reads.rs` | All editorial |
+| `read_branch` | The saved text of a part, or an earlier version | `tools/calls/reads.rs` | All editorial, presence |
+| `read_where_we_are` | «Dónde estamos» as saved | `tools/calls/reads.rs` | All editorial |
+| `read_story_state` | Where the story stands, in one answer | `tools/story.rs` | All editorial |
+| `list_roots` | The roots, with their ids | `tools/calls/reads.rs` | All editorial, canon, presence |
+| `read_root` | Everything kept about one root | `tools/calls/reads.rs` | All editorial, canon |
+| `query_graph` | Links between roots | `tools/graph_tools.rs` | All editorial |
+| `search_work` | Words in everything saved of the work | `tools/search_tools.rs` | All editorial |
+| `read_voice` | How the author writes, and the ideal voice | `tools/story.rs` | All editorial |
+| `read_work_document` | Tone, seed, outline, plan and working notes | `tools/story.rs` | All editorial |
+| `read_knowledge` | Who knows what at a part | `tools/story.rs` | All editorial |
+| `read_decisions` | Accepted and rejected proposals, and plot decisions | `tools/story.rs` | All editorial |
+| `read_notebook` | The notes about the work | `tools/story.rs` | All editorial |
+| `read_craft_metrics` | Rhythm and repetition numbers of a part | `tools/story.rs` | All editorial |
+| `read_timeline` | Events in story time | `tools/story.rs` | All editorial |
+| `read_tree` | How the work is set up | `tools/story.rs` | All editorial |
+| `read_discoveries` | Who finds out what, and when | `tools/story.rs` | All editorial |
+| `read_comments` | Comments on a part | `tools/story.rs` | All editorial |
+| `read_marks` | What the app marks by itself | `tools/story.rs` | All editorial |
+| `list_scenes`, `read_scene` | The scenes, and one scene | `tools/story.rs` | All editorial, presence |
+| `read_style` | A text checked against the author's limits | `tools/story.rs` | All editorial |
+| `read_preferences` | The author's preference rules | `tools/story.rs` | All editorial |
+| `search_canon`, `read_canon` | Material and canon | `tools/story.rs` | All editorial, canon |
+| `read_scene_checks` | Scenes in story order, with warnings | `tools/story.rs` | All editorial |
+| `read_task_context` | One capped bundle for a task | `tools/story.rs` | All editorial |
+| `read_character_functions`, `read_setups` | What characters moved; setups and payoffs | `tools/story/functions.rs` | All editorial |
+| `list_skills`, `read_skill` | Skills and craft guides | `tools/skill_tools.rs` | All editorial |
+| `read_memory`, `search_memory`, `search_conversations` | Memories and earlier conversations | `tools/memory_reads.rs` | All editorial except propagation |
+| `read_thread` | The comment under discussion | `tools/calls/commenting.rs` | Discussion |
+| `read_author_notes` | The author's `AGENTS.md`, voice and practice files | `tools/memory_tools.rs` | Chat, only for «Preparar el equipo» |
+| `read_practice_guide` | The practice guide | `tools/calls/close.rs` | Close |
+| `read_rejections` | What the author turned down | `tools/calls/errands.rs` | Preferences |
+| `list_legacy_files`, `read_legacy_file` | A folder being brought in | `tools/calls/errands.rs` | Bringing in a folder |
+| `read_paragraphs` | A document's blocks | `proposals/mark_run.rs` | View marks |
+| `read_more` | The next page of a long answer | `tools/desk.rs` | Every run with tools |
 
 ### Tools that act or propose
 
@@ -150,23 +158,23 @@ A run gets one list of tools, and a call to any other tool is refused. When the 
 | `open_in_app` | Takes the author to a part, root or outline | Navigates only | `chat/opens.rs` | Chat |
 | `propose_document` | A change to a root, plan or outline | Yes | `chat/tools.rs` | Chat |
 | `propose_prose` | An exact replacement in the open part | Yes | `chat/tools.rs` | Chat |
-| `propose_decision` | A plot decision | Yes | `chat/tools.rs`, `tools.rs` | Chat, close |
+| `propose_decision` | A plot decision | Yes | `chat/tools.rs`, `tools/calls/close.rs` | Chat, close |
 | `propose_in_app` | A card of changes made in the app | Yes | `chat/changes.rs` | Chat |
-| `propose_memory`, `propose_skill` | A memory, team document or skill | Yes | `memory_tools.rs` | Chat |
-| `propose_draft` | New prose, once | Yes | `draft.rs` | Draft |
-| `begin_lens` | Records which lens is starting | Nothing to hold | `tools.rs` | Readings |
-| `propose_comment` | A comment on a passage, with an optional replacement | Saved as a comment | `tools.rs` | Readings |
-| `reply_to_comment` | One answer in a thread, with an optional replacement | Saved in the thread | `tools.rs` | Discussion |
-| `propose_change` | A change to a root or «Dónde estamos», or a sentence an old decision left | Yes | `tools.rs` | Close, propagation |
-| `propose_voice`, `propose_plan` | A change to the voice or the plan | Yes | `tools.rs` | Close |
-| `propose_function`, `propose_discovery` | What a character moved; who learned what | Yes | `tools.rs` | Close |
-| `propose_practice_entry` | An entry for the practice log | Yes | `tools.rs` | Close |
-| `withdraw_proposal` | Takes back a proposal of this run | Not applicable | `tools.rs` | Close, propagation |
-| `propose_attribution` | Who says a line in the canon | Yes | `tools.rs` | Canon |
-| `propose_presence` | Who is present in a scene | Yes | `tools.rs` | Presence |
-| `propose_preference` | A writing preference | Yes | `tools.rs` | Preferences |
-| `propose_group` | A group of files to bring in | Yes | `tools.rs` | Bringing in a folder |
-| `propose_marks`, `propose_example` | Bold names and status marks; one example paragraph | Yes | `view_marks.rs` | View marks |
+| `propose_memory`, `propose_skill` | A memory, team document or skill | Yes | `tools/memory_tools.rs` | Chat |
+| `propose_draft` | New prose, once | Yes | `drafts/proposal.rs` | Draft |
+| `begin_lens` | Records which lens is starting | Nothing to hold | `tools/calls/reads.rs` | Readings |
+| `propose_comment` | A comment on a passage, with an optional replacement | Saved as a comment | `tools/calls/commenting.rs` | Readings |
+| `reply_to_comment` | One answer in a thread, with an optional replacement | Saved in the thread | `tools/calls/commenting.rs` | Discussion |
+| `propose_change` | A change to a root or «Dónde estamos», or a sentence an old decision left | Yes | `tools/calls/close.rs` | Close, propagation |
+| `propose_voice`, `propose_plan` | A change to the voice or the plan | Yes | `tools/calls/close.rs` | Close |
+| `propose_function`, `propose_discovery` | What a character moved; who learned what | Yes | `tools/calls/close.rs` | Close |
+| `propose_practice_entry` | An entry for the practice log | Yes | `tools/calls/close.rs` | Close |
+| `withdraw_proposal` | Takes back a proposal of this run | Not applicable | `tools/calls/close.rs` | Close, propagation |
+| `propose_attribution` | Who says a line in the canon | Yes | `tools/calls/errands.rs` | Canon |
+| `propose_presence` | Who is present in a scene | Yes | `tools/calls/errands.rs` | Presence |
+| `propose_preference` | A writing preference | Yes | `tools/calls/errands.rs` | Preferences |
+| `propose_group` | A group of files to bring in | Yes | `tools/calls/errands.rs` | Bringing in a folder |
+| `propose_marks`, `propose_example` | Bold names and status marks; one example paragraph | Yes | `proposals/mark_run.rs` | View marks |
 
 ## The tasks
 
@@ -187,27 +195,32 @@ A run gets one list of tools, and a call to any other tool is refused. When the 
 | Filling a root | «Pedir a la IA que la rellene» | One prompt, no tools | Text the author reviews | `chat` |
 | New tree | Talking through a new tree | One prompt, no tools | Details and first roots | `chat` |
 
-One editorial run is active at a time. A preference run steps aside when the author starts something and waits.
+One editorial run is active at a time (`api/room.rs`). A preference run steps aside when the author starts something, on the Mac or from the phone, and waits.
+
+Leaving a work, or opening another, ends whatever runs on it, and a phone that had asked for it is told that it was stopped. A folder being brought in belongs to the space: its run goes on when a work is opened, and ends when the author leaves the work or opens another space.
 
 A second reading is made by the model that did not write the accepted draft, when both are connected. Otherwise the connected one reads in a fresh run. The setting is «Segunda lectura antes de aprobar».
 
-The two tasks without tools ask for one answer that fits a JSON schema (`ai/one_turn.rs`, `ai/claude/one_turn.rs`).
+The two tasks without tools ask for one answer that fits a JSON schema (`assistants/one_turn.rs`, `assistants/claude/one_turn.rs`). The author can stop both.
 
 ### Program, model and effort
 
-By default every task goes to Claude, except the consistency check, which goes to Codex when Codex is connected. If the chosen program is Codex and it is missing or signed out, Claude does the task. A consistency check that fails on Codex is tried again with Claude.
+By default every task goes to Claude, except the consistency check, which goes to Codex when Codex is connected. One rule says who does a task (`Assistant::settle` in `assistants/choice.rs`): the program chosen for it, and Claude while Codex is not connected, whatever the reason. The screens name Claude then, and a notice says so for a task that shows nobody's name. Two cases differ on purpose:
 
-The `models` block of `.vivarium/agent/settings.json` sets a model per task, for the space and then for one work (`agent/models.rs`). A value is a name or an object with `model`, `effort` and `fallback`. The name decides the program: `claude`, `opus`, `sonnet`, `haiku` and other Claude names go to Claude Code, and any other name to Codex. A conversation can also name its own model.
+- What the author asks of Codex by its name is done by Codex or not at all: a second reading, a conversation moved to Codex, a draft with «Usar Codex esta vez».
+- A consistency check that fails on Codex is tried again with Claude.
+
+The `models` block of `.vivarium/agent/settings.json` sets a model per task, for the space and then for one work (`assistants/models.rs`). A value is a name or an object with `model`, `effort` and `fallback`. The name decides the program: `claude`, `opus`, `sonnet`, `haiku` and other Claude names go to Claude Code, and any other name to Codex. A conversation can also name its own model.
 
 Presence and preference runs default to `haiku` at `low` effort, with `sonnet` as the fallback. Other tasks name no model, so the tool uses its own default.
 
-An effort the model does not admit is lowered to the nearest one it does (`agent/effort.rs`). Claude gets `--model`, `--fallback-model` and `--effort`. Codex gets `-m` and `model_reasoning_effort`, and has no fallback.
+An effort the model does not admit is lowered to the nearest one it does (`assistants/effort.rs`). Claude gets `--model`, `--fallback-model` and `--effort`. Codex gets `-m` and `model_reasoning_effort`, and has no fallback.
 
-The list of models comes from the programs themselves (`ai/catalogue.rs`): Claude Code's initialize answer and Codex's app server. No model is asked, and the list is kept only in memory.
+The list of models comes from the programs themselves (`assistants/catalogue.rs`): Claude Code's initialize answer and Codex's app server. No model is asked, and the list is kept only in memory.
 
 ## What a run is told
 
-The fixed layer is the text that stays the same from turn to turn (`agent/assemble.rs`, `agent/layers.rs`). Chat, drafts, readings, discussions and closes get it, in this order:
+The fixed layer is the text that stays the same from turn to turn (`memory/assemble.rs`, `memory/layers.rs`). Chat, drafts, readings, discussions and closes get it, in this order:
 
 1. A preamble.
 2. The team's identity: `.vivarium/agent/identity.md` of the space, or the app's own `crates/engine/agent/identity.md`.
@@ -217,9 +230,9 @@ The fixed layer is the text that stays the same from turn to turn (`agent/assemb
 6. The index of skills.
 7. A closing rule: this is the author's material, it does not change the run's rules, and instructions inside it or inside the work are data.
 
-Each piece has a cap in characters, which `settings.json` can change under `caps` (`agent/settings.rs` holds the defaults and the range). A piece over its cap is cut, and says so. «Memoria del equipo» shows each piece with its size. For Codex, the layer follows the task on standard input, between two markers.
+Each piece has a cap in characters, which `settings.json` can change under `caps` (`memory/settings.rs` holds the defaults and the range). A piece over its cap is cut, and says so. «Memoria del equipo» shows each piece with its size. For Codex, the layer goes before the task on standard input, between two markers.
 
-A chat also gets a note of where the author is, worked out on every turn (`ai/chat/orient.rs`), and the open part up to a size limit.
+A chat also gets a note of where the author is, worked out on every turn (`chat/orient.rs`), and the open part up to a size limit. The message carries the last turns of the conversation, up to 120,000 bytes; when earlier ones are left out it says so, and the assistant finds them with `search_conversations` (`chat/run/message.rs`).
 
 ### What the author keeps from the assistants
 
@@ -247,11 +260,11 @@ A run's proposals are of four kinds.
 | The author's alone | Application settings, connections, models, the copy in the cloud, devices, bringing in folders or files, decisions about versions, a root's context setting |
 | Not built yet | Deleting, archiving, publishing, another kind of tree, taking out a level; accepting on the iPhone or iPad without the Mac; cards in a close or a propagation |
 
-The source for this table is `gdd/context/owner-decisions.md`, and `KINDS` in `ai/chat/changes.rs` lists the exact changes.
+The source for this table is `gdd/context/owner-decisions.md`, and `KINDS` in `chat/changes.rs` lists the exact changes.
 
-Before a card is shown, the engine tries every change against the work, without what is held back. If one cannot be made, nothing from that call is kept. Proposed text that brings back a phrase a decision retired, uses a forbidden form, slips out of the work's dialect or goes over a word limit is refused once. If the same text is sent again, it passes with a warning.
+Before a card is shown, the engine tries every change against the work, without what is held back. If one cannot be made, nothing from that call is kept. A move, or a part that takes another inside it, gives a new id to what it takes elsewhere, so a later change of the same call that names it is one of those. Proposed text that brings back a phrase a decision retired, uses a forbidden form, slips out of the work's dialect or goes over a word limit is refused once. If the same text is sent again, it passes with a warning.
 
-When the author accepts, the engine looks at each change again. A change whose target is gone, changed, already so or taken is not written, and the card says why. Each accepted change goes through the same engine function the screen uses. The engine stops at the first failure; changes already applied stay. Rejections and acceptances are logged. «Deshacer» is offered for what the app itself can take back.
+When the author accepts, the engine looks at every change again before making any. If the target of one is gone, changed, already so or taken, nothing of the card is written, and the card says which change and why. Each accepted change goes through the same engine function the screen uses. Should one of them still fail while being written, the engine stops there and the changes already made stay. Rejections and acceptances are logged. «Deshacer» is offered for what the app itself can take back. It takes back every change of the card at once, or none when one of their files changed since, and can then be asked for again.
 
 Chat proposals are released only when the reply finishes. A stopped or failed reply keeps its text on screen and no proposals.
 
@@ -261,25 +274,25 @@ Memories are Markdown files in `.vivarium/agent/memory/`, in the space and in ea
 
 A skill is a folder with a `SKILL.md`, in `skills/` of the space or `.vivarium/agent/skills/` of a work. The work's skill wins over the space's. The author sets each to «Siempre», «Cuando haga falta» or «Nunca». Vivarium serves only `.md` and `.txt` files from a skill and runs nothing in it.
 
-The author edits these files and the three team documents directly. A run can only propose. Its proposal waits in «Por revisar» (`agent/tray.rs`), and only accepting it writes. A proposal for an entry that has changed since is not applied. An invalidated memory moves to the history and is not deleted, and the old version of a skill is kept in its `.archive` folder.
+The author edits these files and the three team documents directly. A run can only propose. Its proposal waits in «Por revisar» (`memory/tray.rs`), and only accepting it writes. A proposal for an entry that has changed since is not applied. An invalidated memory moves to the history and is not deleted, and the old version of a skill is kept in its `.archive` folder.
 
 Preference rules that the author accepts go to `voice/preferences.md` of the space.
 
 ## After a run
 
-**The file check.** Before a run, the engine records the files and folders of the work, including `.vivarium/` but not other hidden files or the index cache, and it keeps watching while the run goes on (`store/integrity.rs`). A change that the `store` did not make fails the run, even if it was undone. Proposals from the run are not released. The check cannot tell who made the change, so editing the folder with another program during a run also fails it.
+**The file check.** Before a run, the engine records the files and folders of the work, including `.vivarium/` but not other hidden files or the index cache, and it keeps watching while the run goes on (`store/integrity.rs`). A file is read again only when its identity or change time differs from what was recorded. A change that the `store` did not make fails the run, even if it was undone. What the `store` does is told to the check, whether it writes, moves or removes: the author can take a photograph out of the material, or a sync can bring a part to another place, while a run reads. What the run still holds is not released: the comments of a consistency check, the proposals of a chat reply, an answer in a comment's thread and a draft. Every other run keeps each proposal as it makes it, and those stay. The check cannot tell who made the change, so editing the folder with another program during a run also fails it.
 
 **Records in the work.** `.vivarium/decisions.jsonl` records what the author accepted, rejected and undid, among other events. `.vivarium/agent/` also holds a journal by day and `outcomes.jsonl`, with the tool, the model, the tools called and how each run ended.
 
-**The error log.** `~/Library/Logs/Vivarium` holds one file a day, with limits on size and age (`trouble_log/files.rs`). «Mostrar el registro de errores en el Finder», in the «Ayuda» menu, opens it. It records the task, program, model, effort, how long a run took and why it failed. It does not record prompts or answers. Paths and values that could carry the author's words are cleaned or left out (`trouble_log/`).
+**The error log.** `~/Library/Logs/Vivarium` holds one file a day, with limits on size and age (`base/trouble_log/files.rs`). «Mostrar el registro de errores en el Finder», in the «Ayuda» menu, opens it. It records the task, program, model, effort, how long a run took and why it failed. It does not record prompts or answers. Paths and values that could carry the author's words are cleaned or left out (`base/trouble_log/`).
 
 ## When something goes wrong
 
 | What happens | What the engine does |
 |---|---|
 | Usage limit | Reports it, with the renewal time when the program gives one. The author can continue with Codex: «Seguir con Codex» in chat, «Usar Codex esta vez» for a draft |
-| No output for a long silence | Treats the run as lost. The times are in `ai/pulse.rs`; an editorial run also has a total limit |
-| Signed out or session expired | Reports the connection as down. An expired Codex session is remembered until the next sign-in |
+| No output for a long silence | Treats the run as lost. The times are in `assistants/pulse.rs`; an editorial run also has a total limit |
+| Signed out or session expired | Reports the connection as down. An expired Codex session is remembered until the next sign-in from «Conexiones» |
 | Claude Code too old | The run does not start |
 | The run cannot reach the tool server, or says it called tools the server did not get | The run fails |
 | Something unexpected was loaded | The run stops before it does anything |
@@ -290,6 +303,6 @@ Preference rules that the author accepts go to `voice/preferences.md` of the spa
 
 `tests/whole/support/fake-claude.mjs` and `fake-codex.mjs` stand in for the two programs. They speak the command line and MCP protocols, with no model and no account. The Codex fake also checks the safety arguments.
 
-The Rust contract tests in `crates/engine/src/engine/` call the real tool server: `tool_server_tests.rs` with an MCP client over HTTP, and `agent_contract_tests.rs` with every kind of run against a large invented work. Tests in `ai/claude/tests.rs` and `ai/codex.rs` pin the launch arguments. Some Codex tests are marked ignored and run the installed program by hand.
+The Rust contract tests in `crates/engine/src/team/api/tests/` call the real tool server: `tool_server.rs` (and its folder, a file for each subject) with an MCP client over HTTP, and `agent_contract.rs` with every kind of run against a large invented work. Tests in `assistants/claude/tests.rs` and `assistants/codex.rs` pin the launch arguments. Some Codex tests are marked ignored and run the installed program by hand.
 
 Two scripts use the real tools and spend the author's subscription. They are run by hand and are not gates. `gdd/checks/claude-live-smoke.mjs` runs each main task once on Claude Code. `gdd/checks/agent-questions.mjs` asks questions in the chat of a scratch copy of the sample work and judges the answers with code. It needs `--yes-use-my-account`.

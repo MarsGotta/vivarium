@@ -1,5 +1,5 @@
 // What «Insertar» offers (P20), over the desktop's own rules.
-import { isScreenBlock, phoneMenu, PHONE_WITHOUT, type PhoneInsert } from '../src/model/insert';
+import { isScreenBlock, phoneMenu, PHONE_WITHOUT, type PhoneInsert } from '../src/features/writing/insert-model';
 
 const part: PhoneInsert = { group: 'Para la historia', leaf: { noun: 'parte', gender: 'feminine' }, scenes: true, draft: true, connected: true };
 const ids = (at: PhoneInsert, query = '') => phoneMenu(query, at).sections.flatMap((section) => section.rows.map((row) => row.id));

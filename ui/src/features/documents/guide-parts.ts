@@ -1,32 +1,52 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { GuideChecklistView, GuideItemView, GuideView } from '../../engine/bindings';
-import { viewDay } from '../../rules/document-views';
-import { practisedSince, quoteParagraph, settledLine, settledRange, workedLine } from '../../rules/tone-guide';
-import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
-import { PracticeStore } from '../../state/practice.store';
+import type { GuideChecklistView, GuideItemView, GuideMarkView, GuideView } from '../../engine/bindings';
+import { viewDay } from '../../rules/documents/document-views';
+import { markTip, practisedSince, quoteParagraph, settledLine, settledRange, workedLine } from '../../rules/documents/tone-guide';
+import { Tip } from '../../shared/tip';
+import { PARAGRAPH_HOST } from '../../state/writing/paragraph-host';
+import type { NewParagraph } from '../../rules/documents/new-paragraph';
+import { PracticeStore } from '../../state/voice/practice.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
 import { InPlace } from './in-place';
 import { Waits } from '../../shared/waits';
 
 const year = (): number => new Date().getFullYear();
 
-/** The squares of the last parts the practice log has, oldest first: full where it names what is practised. */
+/** The squares of the last parts the practice log has, oldest first: full where it names what is practised. Pointing at one, or
+ *  arriving at it with the arrows, says which part it is and whether it was worked on (ComoSeUsa). */
 @Component({
   selector: 'vv-guide-trace',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Tip],
+  host: { '(keydown)': 'keys($event)' },
   template: `
-    <div class="dg-sq" [attr.aria-label]="line()">
-      @for (on of trace(); track $index) {
-        <i [attr.data-on]="on ? '' : null"></i>
+    <div class="dg-sq" role="group" [attr.aria-label]="line()">
+      @for (mark of marks(); track $index; let last = $last) {
+        <i role="img" [attr.tabindex]="last ? 0 : -1" [attr.data-on]="mark.worked ? '' : null" [attr.aria-label]="mark.label" [vvTip]="mark.tip"></i>
       }
     </div>
   `,
   styles: `:host { display: contents; }`,
 })
 export class GuideTrace {
-  readonly trace = input.required<readonly boolean[]>();
+  readonly trace = input.required<readonly GuideMarkView[]>();
   protected readonly line = computed(() => workedLine(this.trace()) ?? '');
+  protected readonly marks = computed(() => this.trace().map((mark) => {
+    const tip = markTip(mark, year());
+    return { worked: mark.worked, tip, label: [tip.title, tip.foot].join(es.titleBar.crumbSeparator) };
+  }));
+
+  /** Tab arrives at the newest; ← and → pass from one square to the next. */
+  protected keys(event: KeyboardEvent): void {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const here = event.target as HTMLElement;
+    const all = [...(here.parentElement?.querySelectorAll('i') ?? [])];
+    all[all.indexOf(here) + step]?.focus();
+  }
 }
 
 /**
@@ -50,8 +70,8 @@ export class GuideTrace {
         }
         @if (item.not || item.so) {
           <div class="dg-ex">
-            <div><span><ki-icon name="x" aria-hidden="true" />{{ copy.not }}</span>{{ item.not ?? '' }}</div>
-            <div><span class="so"><ki-icon name="check" aria-hidden="true" />{{ copy.so }}</span>{{ item.so ?? '' }}</div>
+            <div [vvInPlace]="item.not?.blockId ?? ''"><span><ki-icon name="x" aria-hidden="true" />{{ copy.not }}</span>{{ item.not?.text ?? '' }}</div>
+            <div [vvInPlace]="item.so?.blockId ?? ''"><span class="so"><ki-icon name="check" aria-hidden="true" />{{ copy.so }}</span>{{ item.so?.text ?? '' }}</div>
           </div>
         }
         @if (asking()) {
@@ -132,7 +152,7 @@ export class GuideSecond {
         <p class="dg-q">{{ quote.quote }}</p>
       }
       @if (pending(); as fresh) {
-        <div class="dg-q" [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="pending.set(null)"></div>
+        <div class="dg-q" data-line [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="pending.set(null)"></div>
       }
       <span class="who">@if (who(); as who) {<span>{{ who }} · </span>}<a href="" (click)="add($event)">{{ copy.addQuote }}</a></span>
     </figure>
@@ -217,10 +237,10 @@ export class GuideChecklist {
   template: `
     <ol class="dg-hist">
       @for (item of guide().now; track item.blockId) {
-        <li [vvInPlace]="item.blockId"><i></i><div>{{ item.title }}<small>{{ copy.inProgress }}</small></div><span class="vv-meta">{{ since(item) }}</span></li>
+        <li data-line [vvInPlace]="item.blockId"><i data-stays></i><div>{{ item.title }}<small>{{ copy.inProgress }}</small></div><span class="vv-meta">{{ since(item) }}</span></li>
       }
       @for (item of guide().settled; track item.blockId) {
-        <li [vvInPlace]="item.blockId"><i data-done></i><div>{{ item.title }}<small>{{ state(item) }}</small></div><span class="vv-meta">{{ range(item) }}</span></li>
+        <li data-line [vvInPlace]="item.blockId"><i data-stays data-done></i><div>{{ item.title }}<small>{{ state(item, names()) }}</small></div><span class="vv-meta">{{ range(item) }}</span></li>
       }
     </ol>
   `,
@@ -230,6 +250,10 @@ export class GuideHistory {
   readonly guide = input.required<GuideView>();
   protected readonly copy = es.guideView;
   protected readonly state = settledLine;
+  private readonly catalogue = inject(RootCatalogueStore).catalogue;
+  /** What the roots of the open work are called, whose capital stays inside a line; none with no work open. */
+  protected readonly names = computed(() =>
+    this.catalogue.hasValue() ? this.catalogue.value().roots.flatMap((root) => [root.name, ...root.aliases]) : []);
   protected readonly range = settledRange;
 
   protected since(item: GuideItemView): string {

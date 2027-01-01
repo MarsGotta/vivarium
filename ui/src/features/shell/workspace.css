@@ -1,0 +1,174 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* The artboard's own layout: a 52-point title bar, a row of three regions, a 32-point status bar. */
+.workspace {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+
+/* The row takes what the title bar and the status bar leave: 816 points in the 900-point window of the
+   drawing, and less in a smaller one, where each region scrolls inside itself. The status bar is never
+   pushed out of the window. The line between the title bar and the regions is drawn over the regions'
+   first point, so that it takes no height from them. */
+.row {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  /* Five fixed zones (PropModelo): the lateral and the panel keep their own widths, and the centre takes what is left,
+     never more, so that no view can push the frame. The two handles stand on the lines between them and take no width. */
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'lateral lateral-edge centre panel-edge panel';
+}
+
+.row > vv-column-handle[column='navigator'] {
+  grid-area: lateral-edge;
+}
+
+.row > vv-column-handle[column='panel'] {
+  grid-area: panel-edge;
+}
+
+.row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: var(--vv-line);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.row > vv-panel[hidden] {
+  display: none;
+}
+
+/* The writing's own place, and the place of the views: the same centre column, one of them at a time. */
+.centre,
+.views {
+  grid-area: centre;
+  /* Holds the dictation notice, which stands inside the text, as the design draws it. */
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The same column again, for the notice that stands over it: the text under it takes every click the notice does not. */
+.outside {
+  grid-area: centre;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.outside[hidden] {
+  display: none;
+}
+
+.outside > * {
+  pointer-events: auto;
+}
+
+/* The strip of a search stands over the head of the centre, which gives it its room (BuscarAbierto). */
+.row > .strip {
+  grid-area: centre;
+  align-self: start;
+  position: relative;
+  z-index: 2;
+}
+
+.row.searching > .centre,
+.row.searching > .views {
+  padding-top: 40px;
+}
+
+.centre[hidden],
+.views[hidden] {
+  display: none;
+}
+
+.workspace > [hidden],
+.row > vv-navigator[hidden] {
+  display: none;
+}
+
+.focus-mode {
+  background: var(--vv-paper);
+}
+
+.focus-mode .row::before {
+  display: none;
+}
+
+/* With the card at the foot of a narrow window, the text takes the room of the hint. */
+.focus-mode:has(vv-focus-assistant.foot) .focus-bottom {
+  display: none;
+}
+
+/* While she types they nearly go out, and come back when the mouse moves. */
+.focus-top,
+.focus-bottom {
+  transition: opacity 200ms ease-out;
+}
+
+.focus-mode.quiet :is(.focus-top, .focus-bottom) {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-top,
+  .focus-bottom {
+    transition: none;
+  }
+}
+
+.focus-top {
+  position: relative;
+  height: var(--vv-focus-title-height);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.focus-top .vv-controls-slot {
+  position: absolute;
+  left: var(--vv-focus-title-inset);
+  margin: 0;
+}
+
+/* The drawing centres the title between its traffic lights and the exit icon, 10px right of the window's middle. */
+.focus-top .focus-title {
+  margin-inline-start: 20px;
+}
+
+.focus-top ki-icon-button {
+  position: absolute;
+  right: var(--vv-s4);
+  opacity: 0.55;
+}
+
+.focus-bottom {
+  height: var(--vv-s10);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vv-s2);
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink-3);
+}
+
+/* A view takes the whole centre: the lateral stays at its own width beside it. */
+.views > vv-canon {
+  flex: 1 1 0;
+  min-width: 0;
+}

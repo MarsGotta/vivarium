@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiButton, KiDialog, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { AddTreeStore } from '../../state/add-tree.store';
+import { AddTreeStore } from '../../state/bring-in/add-tree.store';
 import { Waits } from '../../shared/waits';
 import { FolderOffers } from './folder-offers';
 import { OutsideFolder } from './outside-folder';
@@ -20,7 +20,6 @@ export class AddTree {
   readonly newTree = output();
   protected readonly adding = inject(AddTreeStore);
   protected readonly copy = es.library.add;
-  protected readonly startNew = es.library.newTree;
   protected readonly none = computed(() => this.adding.offers()?.length === 0 && !this.adding.notice());
   protected readonly heading = computed(() => {
     const picked = this.adding.outside();

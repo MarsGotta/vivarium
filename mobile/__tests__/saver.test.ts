@@ -1,5 +1,5 @@
-import { PartSaver, type Saved, type SaverPorts } from '../src/model/saver';
-import type { BlockEdit } from '../src/model/blocks';
+import { PartSaver, type Saved, type SaverPorts } from '../src/features/writing/saver';
+import type { BlockEdit } from '../src/platform/blocks';
 
 /** A clock the test turns by hand, in the shape the desktop's scheduler asks for. */
 function clock() {
@@ -42,10 +42,10 @@ function setup(outcomes: Saved[]) {
     acknowledge: () => log.push('acknowledged'),
     changed: () => log.push('changed'),
   };
-  return { saver: new PartSaver(ports, 'rev-0', time.timers), time, saves, log };
+  return { saver: new PartSaver(ports, 'rev-0', time.timers), time, saves, log, ports };
 }
 
-const saved = (revision: string): Saved => ({ result: 'saved', revision, readingMinutes: 6, words: 1240, modifiedAt: 1 });
+const saved = (revision: string): Saved => ({ result: 'saved', revision, readingMinutes: 6 });
 
 describe('saving the part as the desktop does', () => {
   it('says «Guardado» until the first edit and «Sin guardar» until the save says so', async () => {
@@ -59,7 +59,7 @@ describe('saving the part as the desktop does', () => {
     expect(saves).toEqual([{ edits: EDITS, revision: 'rev-0', keepMine: false }]);
     expect(saver.state).toBe('saved');
     expect(saver.revision).toBe('rev-1');
-    expect(saver.reading).toEqual({ words: 1240, readingMinutes: 6 });
+    expect(saver.readingMinutes).toBe(6);
   });
 
   it('is saving from the moment it asks for the text until the file has it', async () => {
@@ -121,6 +121,55 @@ describe('saving the part as the desktop does', () => {
     await time.advance(2000);
     expect(saves).toHaveLength(2);
     expect(saver.state).toBe('saved');
+  });
+
+  it('tries a save that failed again by itself, without haste, until one goes through', async () => {
+    const full: Saved = { result: 'failed', detail: 'disk full' };
+    const { saver, time, saves } = setup([full, full, saved('rev-1')]);
+    saver.edited();
+    await time.advance(2000);
+    expect(saver.refusal).toBe('failed');
+    await time.advance(4000);
+    expect(saves).toHaveLength(1);
+    await time.advance(1000);
+    expect(saves).toHaveLength(2);
+    expect(saver.refusal).toBe('failed');
+    await time.advance(5000);
+    expect([saver.state, saver.refusal]).toEqual(['saved', null]);
+    await time.advance(60_000);
+    expect(saves).toHaveLength(3);
+  });
+
+  it('tries nothing more once the screen is gone', async () => {
+    const { saver, time, saves } = setup([{ result: 'failed', detail: 'disk full' }, saved('rev-1')]);
+    saver.edited();
+    await time.advance(2000);
+    saver.stop();
+    await time.advance(60_000);
+    expect(saves).toHaveLength(1);
+  });
+
+  it('asks the page again when it could not say its text', async () => {
+    const { saver, time, saves, ports } = setup([saved('rev-1')]);
+    ports.edits = () => Promise.reject(new Error('the page was closed'));
+    saver.edited();
+    await time.advance(2000);
+    expect([saver.state, saver.refusal]).toEqual(['unsaved', 'failed']);
+    ports.edits = async () => EDITS;
+    await time.advance(5000);
+    expect(saves).toHaveLength(1);
+    expect(saver.state).toBe('saved');
+  });
+
+  it('waits for her when the part is locked, and saves once she opens it again', async () => {
+    const { saver, time, saves } = setup([{ result: 'locked' }, saved('rev-1')]);
+    saver.edited();
+    await time.advance(2000);
+    expect([saver.state, saver.refusal]).toEqual(['unsaved', 'locked']);
+    await time.advance(60_000);
+    expect(saves).toHaveLength(1);
+    await saver.flush();
+    expect([saver.state, saver.refusal]).toEqual(['saved', null]);
   });
 
   it('saves at once when the part is about to go away', async () => {

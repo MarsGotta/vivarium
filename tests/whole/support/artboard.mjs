@@ -110,12 +110,19 @@ function expandControls(root, vals) {
   }
 }
 
+const params = new URL(location.href).searchParams;
+/** What the test asks of the board: its own properties and the state a press would leave it in; a dark twin hands them on. */
+const asked = { name: params.get('name').replace(/^Oscuro/, ''), props: JSON.parse(params.get('props')), state: JSON.parse(params.get('state')) };
+
 async function instantiate(name, props) {
   const { xdc, script } = await artboard(name);
   let vals = {};
   if (script) {
     const Component = new Function('DCLogic', script.textContent + '\\n;return Component;')(DCLogic);
-    vals = new Component(props).renderVals() ?? {};
+    const own = name === asked.name;
+    const component = new Component(own ? { ...props, ...asked.props } : props);
+    if (own) component.state = { ...component.state, ...asked.state };
+    vals = component.renderVals() ?? {};
   }
   const holder = document.createElement('div');
   for (const child of [...xdc.childNodes]) {
@@ -146,8 +153,7 @@ async function instantiate(name, props) {
 }
 
 window.__artboard = (async () => {
-  const name = new URL(location.href).searchParams.get('name');
-  const content = await instantiate(name, {});
+  const content = await instantiate(params.get('name'), {});
   document.body.append(...content.childNodes);
   const glyphs = [...new Set([...document.querySelectorAll('ki-icon[name]')].map((e) => e.getAttribute('name')))];
   const missingGlyphs = [];
@@ -188,20 +194,20 @@ async function serve(route, blocked) {
 
 /**
  * Opens WebKit once; `render(name)` gives a Playwright page showing that artboard at 1440×900 (or the
- * size asked for). Call `close()` when done.
+ * size asked for), as it opens or with the `props` and the `state` given. Call `close()` when done.
  */
 export async function artboardRenderer() {
   const browser = await webkit.launch();
   const pages = [];
   return {
-    async render(name, { width = 1440, height = 900 } = {}) {
+    async render(name, { width = 1440, height = 900, props = {}, state = {} } = {}) {
       const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
       const blocked = [];
       await context.route('**/*', (route) => serve(route, blocked));
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e)));
-      await page.goto(`${ORIGIN}/render.html?name=${encodeURIComponent(name)}`);
+      await page.goto(`${ORIGIN}/render.html?${new URLSearchParams({ name, props: JSON.stringify(props), state: JSON.stringify(state) })}`);
       const result = await page.evaluate('window.__artboard');
       if (result.undefinedTags.length) {
         throw new Error(`@kimen/elements 0.10.0 does not define ${result.undefinedTags.join(', ')} used by ${name}`);

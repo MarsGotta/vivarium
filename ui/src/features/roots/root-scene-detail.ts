@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TogetherMember, TogetherPart, TogetherScene } from '../../engine/bindings';
-import { sceneLabelOf } from '../../rules/together';
+import { sceneLabelOf } from '../../rules/roots/together';
 
 /** What the author says about one of the two in a scene: they are there, they are not, or the text decides again. */
 export interface SaidChoice {
@@ -27,7 +27,7 @@ interface Who {
 }
 
 /**
- * The detail of one scene of a relationship (PropRelacion's rows lead to it): what names it, where it is, who tells it, who is in it
+ * The detail of one scene of a relationship (Relacion's rows lead to it): what names it, where it is, who tells it, who is in it
  * and why, and the correction of who is there, scene by scene. What she says is written in the scene's marker by the caller; the
  * text itself is never touched.
  */

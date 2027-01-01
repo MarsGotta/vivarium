@@ -8,9 +8,9 @@ import { checkContrast } from '../support/contrast.mjs';
 import { goToReview } from '../support/claude-review.mjs';
 import { makeReviewSpace } from '../support/review-comments.mjs';
 import { boards } from '../support/same-words.mjs';
-import { goToSection, installCodex, loadedModels, openSection, press } from '../support/settings.mjs';
+import { goToSection, healthRowsSeen, installCodex, loadedModels, openSection, press } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 /** The cells draw each panel's heading smaller than the whole screen, Ajustes.dc.html, draws its own. */
 const HEADING = 'Ajustes.dc.html, the whole screen, draws the heading of a section at the larger size';
@@ -35,6 +35,25 @@ const settings = async (appearance, work) => {
   }
 };
 
+/** The glyph of the section that is open, which the words do not colour. */
+const chosenIcon = {
+  app: { icon: 'nav .vv-row[aria-current="page"] ki-icon' },
+  drawn: { icon: '.vv-row[aria-current="page"] ki-icon' },
+  read: ({ icon }, { css }) => ({ 'the icon of the chosen section': css(icon, 'color') }),
+};
+
+/** The row of «Pulir mi voz»: the rule above it, and its switch, small, at the end of the line. */
+const polishRow = {
+  app: { row: '.line:has(ki-switch)', toggle: 'ki-switch', track: 'ki-switch >>> [part="track"]' },
+  drawn: { row: '.st-line:has(ki-switch)', toggle: 'ki-switch', track: 'ki-switch >>> [part="track"]' },
+  read: ({ row, toggle, track }, { box, css }) => ({
+    'the rule above the row': css(row, 'borderTopWidth'),
+    'the height of the row': box(row).height,
+    'from the switch to the end of the row': box(row).right - box(toggle).right,
+    'the width of the switch': box(track).width,
+  }),
+};
+
 const section = async (browser, name, sentence) => {
   await goToSection(browser, name, sentence);
 };
@@ -50,12 +69,12 @@ boards('settings-1, settings-4, settings-5 · Ajustes', settings, [
     await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-health-settings ki-list ki-list-item ki-status[slot="start"]'))),
       Boolean, { message: 'the health checks as list items with a leading status' });
     await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
-    await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the live health rows' });
+    await healthRowsSeen(browser);
     await eventually(() => browser.execute(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect.getTiming().iterations === Infinity)),
       Boolean, { message: 'the rows faded in' });
     await checkContrast(browser, 'Modelos y salud', ['Ajustes', 'Modelos y salud', 'Qué modelo hace cada tarea', 'Chat', 'Claude',
       'Salud del proyecto', 'Se mira sin IA. Nunca impide escribir.']);
-    }, board: 'Ajustes', within: 'body', least: 6,
+    }, board: 'Ajustes', within: 'body', least: 6, measures: chosenIcon,
     // The board draws one select for each task, labelled with its name; the app, a row for each with its model and its effort.
     // The selects and the rows are left to their journeys; the rest of the window is compared.
     without: '.task', drawnWithout: 'ki-select',
@@ -72,7 +91,7 @@ boards('settings-1, settings-4, settings-5 · Ajustes', settings, [
     // The artboard draws the theme that matches its own appearance.
     const theme = appearance === 'dark' ? 'Oscuro' : 'Claro';
     await press(browser, 'Tema', theme);
-    await eventually(() => browser.execute((name) => document.querySelector('[aria-label="Tema"] [aria-pressed="true"]').textContent.trim() === name, theme),
+    await eventually(() => browser.execute((name) => document.querySelector('ki-segmented-control[label="Tema"] .chosen')?.textContent.trim() === name, theme),
       Boolean, { message: 'the theme chosen' });
     await checkContrast(browser, 'Apariencia', ['Apariencia', 'Tema', 'Letra del texto', 'Ancho del texto', 'Tamaño', 'Literata', 'Estrecho']);
   // The board draws three sizes; since 27 December the author moves a slider in their place, which since 29 December moves the whole app.
@@ -88,6 +107,10 @@ boards('settings-1, settings-4, settings-5 · Ajustes', settings, [
     'the Carpeta line shows «Mostrar en el Finder»');
     await checkContrast(browser, 'Espacio de autoría', ['Carpeta', 'Mostrar en el Finder', 'Cambiar de espacio', 'Elegir otra carpeta…', 'Todo es Markdown']);
   }, board: 'AjustesSecciones', cell: 'Espacio de autoría', within: 'vv-space-settings', drawnWithout: '.vv-eyebrow', ignoring: SMALLER, but: { 'Espacio de autoría': HEADING }, least: 7 },
+  { go: ({ browser }) => section(browser, 'Voz', 'Pulir mi voz'),
+    board: 'AjustesSecciones', cell: 'Voz', within: 'vv-voice-settings', drawnWithout: '.vv-eyebrow', ignoring: SMALLER, but: { 'Voz': HEADING }, least: 4, measures: polishRow,
+    must: ['Al cerrar un ciclo, la IA propone acercar tu voz actual a la ideal, siempre con pasajes tuyos. Tú decides cada cambio.',
+      'Tu voz se edita en su propia página', 'Abrir Tu voz'] },
 ]);
 
 boards('settings-6 · the usage-limit notice', (appearance, work) => withConsistency({ appearance, failure: 'limit-craft' }, (browser) => work({ browser })), [

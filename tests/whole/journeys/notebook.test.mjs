@@ -66,6 +66,28 @@ test('E73 · a revision shows before and after, takes its reason where it is, an
   await eventually(() => browser.execute(() => document.querySelector('vv-decision-new textarea')?.value ?? ''), (value) => value === '5 (II): la espera', { message: 'written, waiting for «Guardar»' });
 }));
 
+test('E73 · «Convertir en decisión» adds to a decision she had half written, and takes none of it away', () => inNotebook(async ({ browser, space }) => {
+  writeFileSync(path.join(space, WORK, 'notebook/revisions/la-espera.md'), '---\ntype: Revision\ntitle: "5 (II): la espera"\nx-vivarium-date: "2026-12-12"\nx-vivarium-about: "branches/ep3-harvest-festival/ch-05-iris/part-2.md"\nx-vivarium-before: "Iris esperaba."\nx-vivarium-after: "El muelle olía a sal."\n---\n\n');
+  await openNotebook(browser, 'Decisiones');
+  await writeDecision(browser, 'La barca se hunde en febrero.', false);
+  await openNotebook(browser, 'Revisiones');
+  await openRow(browser, '5 (II): la espera');
+  await page(browser, 'click', 'Convertir en decisión', 'editor');
+  await eventually(() => pageTitle(browser), (title) => title === 'Decisiones', { message: 'the page of the decisions' });
+  await eventually(() => browser.execute(() => document.querySelector('vv-decision-new textarea')?.value ?? ''), (value) => value === 'La barca se hunde en febrero.\n5 (II): la espera', { message: 'both, waiting for «Guardar»' });
+}));
+
+test('E73 · «Ver las dos versiones» goes to the part with its versions in the panel, which opens for them when it was folded', () => inNotebook(async ({ browser, space }) => {
+  writeFileSync(path.join(space, WORK, 'notebook/revisions/la-espera.md'), '---\ntype: Revision\ntitle: "5 (II): la espera"\nx-vivarium-date: "2026-12-12"\nx-vivarium-about: "branches/ep3-harvest-festival/ch-05-iris/part-2.md"\nx-vivarium-before: "Iris esperaba."\nx-vivarium-after: "El muelle olía a sal."\n---\n\n');
+  await openBranch(browser, 'Parte (II)');
+  await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
+  await openNotebook(browser, 'Revisiones');
+  await openRow(browser, '5 (II): la espera');
+  await eventually(() => detail(browser), (words) => words.includes('El muelle olía a sal'), { message: 'the revision at the right' });
+  await page(browser, 'click', 'Ver las dos versiones', 'editor');
+  await eventually(() => page(browser, 'find', 'Versiones de esta rama', 'panel'), (hits) => hits.length > 0, { message: 'the versions in the panel' });
+}));
+
 test('E73 · a decision written at the top is a file of the notebook; «Deshacer» takes it back', () => inNotebook(async ({ browser, space }) => {
   const before = authorFiles(space);
   await openNotebook(browser);
@@ -77,7 +99,9 @@ test('E73 · a decision written at the top is a file of the notebook; «Deshacer
   await eventually(() => pageRows(browser), (list) => list.some((row) => row.startsWith('La barca se hunde')), { message: 'its row' });
   await page(browser, 'click', 'Deshacer', null);
   await eventually(made, (files) => files.length === 0, { message: 'the file gone again' });
-  assert.equal(snapshotDiff(before, authorFiles(space)).replace(/^added .*\/$/gm, '').trim(), '');
+  // The file taken back has a hidden name of its own for an instant before it is gone.
+  const left = () => snapshotDiff(before, authorFiles(space)).replace(/^added .*\/$/gm, '').trim();
+  await eventually(left, (diff) => diff === '', { message: 'nothing left of it' });
 }));
 
 test('notebook-3 · decisions are not roots: the list of Raíces and the table of metrics leave them out', () => inNotebook(async ({ browser }) => {
@@ -281,11 +305,16 @@ test('notebook-10 · closing the form of a decision puts the keyboard back on th
 }));
 
 // Bug review item 6: a notebook entry in the places of a decision opens as the entry, and a refusal is never swallowed.
+// E114: it is read at the right of the page of its kind, with its row marked, also when it is one of the older ones.
 test('notebook-11 · a notebook entry listed under «Dónde sigue contándose lo anterior» opens when pressed', async () => {
   const space = notebookSpace();
   const file = path.join(space, 'tidewater/notebook/revisions/ensayo.md');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, '---\ntype: Revision\ntitle: Ensayo del muelle\nx-vivarium-date: "2026-12-09"\n---\n\nNora contaba las barcas amarradas en el muelle.\n');
+  // As many newer ones as the page draws before it offers the older, so that this one is among those it keeps back.
+  for (let day = 10; day < 30; day += 1) {
+    writeFileSync(path.join(path.dirname(file), `marea-${day}.md`), `---\ntype: Revision\ntitle: Marea del ${day}\nx-vivarium-date: "2026-12-${day}"\n---\n\nOtra pleamar.\n`);
+  }
   git(space, 'add', '-A');
   git(space, 'commit', '-q', '-m', 'An entry that still tells the old phrase');
   let app;
@@ -298,8 +327,11 @@ test('notebook-11 · a notebook entry listed under «Dónde sigue contándose lo
     await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-decision-places .place-name')].map((item) => item.textContent.trim())),
       (names) => names.some((name) => /Ensayo/i.test(name)), { message: 'the entry among the places', timeout: 20_000 });
     await browser.execute(() => [...document.querySelectorAll('vv-decision-places .place-name')].find((item) => /Ensayo/i.test(item.textContent)).click());
-    await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-notebook-entry [data-entry]')].map((head) => head.getAttribute('data-entry'))),
-      (ids) => ids.some((id) => /ensayo/.test(id ?? '')), { message: 'the entry opened' });
+    await eventually(() => pageTitle(browser), (title) => title === 'Revisiones', { message: 'the page of its kind' });
+    await eventually(() => detail(browser), (said) => said.includes('Ensayo del muelle'), { message: 'the entry read at the right' });
+    const marked = () => browser.execute(() => [...document.querySelectorAll('main .rows .head[aria-current="true"] b')].map((title) => title.textContent.trim()));
+    await eventually(marked, (titles) => titles.join() === 'Ensayo del muelle', { message: 'its row marked in the list' });
+    assert.equal(await browser.execute(() => Boolean(document.querySelector('main vv-notebook-entry'))), false, 'read, not in its form');
   } finally {
     await app?.close();
     removeSpace(space);
@@ -404,14 +436,30 @@ test('E114 · a decision that cannot be written is said over the page, and her w
   }
 }));
 
-test('E114 · while the notebook is on its way Decisiones waits under its heading, in the drawn gaps', () => inNotebook(async ({ browser }) => {
-  await slow(browser, 'notebook', 3000);
-  await page(browser, 'click', 'Cuaderno', 'navigator');
-  await page(browser, 'click', 'Decisiones', 'navigator');
-  const waiting = () => browser.execute(() => ({ title: document.querySelector('main h1')?.textContent.trim() ?? '', gaps: document.querySelectorAll('main vv-wait .vv-sk').length }));
-  await eventually(waiting, (seen) => seen.title === 'Decisiones' && seen.gaps > 0, { message: 'the wait', timeout: 2500 });
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page'))), Boolean, { message: 'the page', timeout: 8000 });
-}));
+for (const [section, page_] of [['Decisiones', 'vv-decisions-page'], ['Revisiones', 'vv-revisions-page']]) {
+  test(`E114 · while the notebook is on its way ${section} waits under its own heading, in the drawn gaps, and nothing of it moves when the list comes`, () => inNotebook(async ({ browser }) => {
+    await slow(browser, 'notebook', 3000);
+    await page(browser, 'click', 'Cuaderno', 'navigator');
+    await page(browser, 'click', section, 'navigator');
+    const heading = () => browser.execute(() => {
+      const pane = document.querySelector('vv-notebook-pane');
+      const [title, lead] = ['h1', 'h1 + p'].map((selector) => pane?.querySelector(selector));
+      const at = ({ left, top }) => [Math.round(left), Math.round(top)];
+      const gaps = [...pane?.querySelectorAll('vv-wait .vv-sk') ?? []];
+      return {
+        said: [title?.previousElementSibling?.textContent.trim() ?? '', title?.textContent.trim() ?? '', lead?.textContent.trim() ?? ''],
+        places: title && lead ? [at(title.getBoundingClientRect()), at(lead.getBoundingClientRect())] : [],
+        // The board: a box where a new entry is written, and five entries of two lines.
+        gaps: gaps.map((gap) => Math.round(gap.getBoundingClientRect().height)),
+      };
+    });
+    const waiting = await eventually(heading, (seen) => seen.said[1] === section && seen.gaps.length > 0, { message: 'the wait', timeout: 2500 });
+    assert.deepEqual(waiting.gaps, [44, ...Array(5).fill([14, 11]).flat()]);
+    await eventually(() => browser.execute((page_) => Boolean(document.querySelector(page_)), page_), Boolean, { message: 'the page', timeout: 8000 });
+    const { said, places } = await heading();
+    assert.deepEqual([waiting.said, waiting.places], [said, places]);
+  }));
+}
 
 test('E114 · a long title is read whole while it is edited at the right, and Enter adds no line', () => inNotebook(async ({ browser }) => {
   await openNotebook(browser);

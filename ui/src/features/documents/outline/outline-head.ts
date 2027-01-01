@@ -2,23 +2,22 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiProgress } from '@kimen/angular';
 import { agree, es, fill } from '../../../copy/es';
 import type { OutlineSegment, OutlineView } from '../../../engine/bindings';
-import { capitalized, documentName, unitsDone } from '../../../rules/outline-views';
+import { capitalized, documentName, unitsDone } from '../../../rules/documents/outline-views';
 import { type Hint, HowToButton, HowToLine } from '../../../shared/how-to';
-import { WorkStore } from '../../../state/work.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { InPlace } from '../in-place';
 
-/** The work in one sentence, its title in italic and its roots drawn as mentions; each stretch in an element of its own. */
+/** The work in one sentence, its title in italic; each stretch in an element of its own. */
 @Component({
   selector: 'vv-outline-sentence',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@for (segment of segments(); track $index) {@switch (kind(segment)) {@case ('root') {<span class="vv-mention">{{ segment.text }}</span>} @case ('italic') {<i>{{ segment.text }}</i>} @case ('bold') {<b>{{ segment.text }}</b>} @default {<span>{{ segment.text }}</span>}}}`,
+  template: `@for (segment of segments(); track $index) {@switch (kind(segment)) {@case ('italic') {<i>{{ segment.text }}</i>} @case ('bold') {<b>{{ segment.text }}</b>} @default {<span>{{ segment.text }}</span>}}}`,
   styles: `:host { display: contents; }`,
 })
 export class OutlineSentence {
   readonly segments = input.required<readonly OutlineSegment[]>();
 
-  protected kind(segment: OutlineSegment): 'root' | 'italic' | 'bold' | 'plain' {
-    if (segment.root) return 'root';
+  protected kind(segment: OutlineSegment): 'italic' | 'bold' | 'plain' {
     return segment.italic ? 'italic' : segment.bold ? 'bold' : 'plain';
   }
 }
@@ -27,8 +26,8 @@ export class OutlineSentence {
 const HOW_TO = 'outline';
 
 /**
- * The head of the Recorrido (DocEscaleta): the outline's name, the work in one sentence (a double click edits the outline's
- * paragraph in place), how much is published, the «?» and, the first time, the line that says what can be done.
+ * The head of the Recorrido (DocEscaleta): the outline's name, the work in one sentence (a press writes in the outline's
+ * paragraph where it is), how much is published, the «?» and, the first time, the line that says what can be done.
  */
 @Component({
   selector: 'vv-outline-head',
@@ -40,7 +39,7 @@ const HOW_TO = 'outline';
       <div class="de-intro">
         <h1 class="de-title">{{ name() }}</h1>
         @if (outline().premiseBlock; as block) {
-          <p class="de-sum" [vvInPlace]="block"><vv-outline-sentence [segments]="outline().premise" /></p>
+          <p class="de-sum" data-line [vvInPlace]="block"><vv-outline-sentence [segments]="outline().premise" /></p>
         } @else if (outline().premise.length) {
           <p class="de-sum"><vv-outline-sentence [segments]="outline().premise" /></p>
         }
@@ -63,14 +62,14 @@ const HOW_TO = 'outline';
 export class OutlineHead {
   readonly outline = input.required<OutlineView>();
   private readonly copy = es.outlineViews;
-  private readonly work = inject(WorkStore);
-  protected readonly narrative = this.work.narrative;
+  private readonly openWork = inject(OpenWorkStore);
+  protected readonly narrative = this.openWork.narrative;
   protected readonly approved = computed(() => {
     const { published, units, unitType } = this.outline();
     return fill(this.copy.ofTotalApproved, { n: String(published), m: String(units), units: unitType.plural, approved: agree(this.copy.approved, unitType.gender) });
   });
   protected readonly view = HOW_TO;
-  protected readonly name = computed(() => documentName(this.work.work()?.documents, 'outline'));
+  protected readonly name = computed(() => documentName(this.openWork.work()?.documents, 'outline'));
   protected readonly howToLabel = computed(() => fill(this.copy.howTo, { name: this.name() }));
   protected readonly publishedWord = computed(() => capitalized(this.outline().states[0] ?? ''));
   protected readonly ofTotal = computed(() =>

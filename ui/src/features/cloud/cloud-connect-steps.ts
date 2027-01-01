@@ -1,18 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiButton, KiDialog, KiIcon, KiInput, KiProgress } from '@kimen/angular';
+import { KiButton, KiDialog, KiIcon, KiInput, KiProgress, KiSpinner } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { whenWords } from '../../rules/cloud';
-import { CloudConnectStore } from '../../state/cloud-connect.store';
-import { CloudGithubStore } from '../../state/cloud-github.store';
-import { CloudStore } from '../../state/cloud.store';
-import { SpaceStore } from '../../state/space.store';
+import { whenWords } from '../../rules/cloud/cloud';
+import { CloudConnectStore } from '../../state/cloud/cloud-connect.store';
+import { CloudGithubStore } from '../../state/cloud/cloud-github.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { SpaceStore } from '../../state/library/space.store';
+import { CloudNoEntry } from './cloud-no-entry';
 import { CloudSignIn } from './cloud-sign-in';
 
 /** The three steps of connecting (Copia.dc.html), with what may already be at the place she chose. */
 @Component({
   selector: 'vv-cloud-connect-steps',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloudSignIn, KiButton, KiDialog, KiIcon, KiInput, KiProgress],
+  imports: [CloudNoEntry, CloudSignIn, KiButton, KiDialog, KiIcon, KiInput, KiProgress, KiSpinner],
   templateUrl: './cloud-connect-steps.html',
   styleUrl: './cloud-dialogs.css',
 })
@@ -38,6 +39,10 @@ export class CloudConnectSteps {
     const progress = this.progress();
     return progress ? fill(es.cloud.bring.files, { done: String(progress.done), total: String(progress.total) }) : '';
   });
+  /** The tree the upload has come to. */
+  protected readonly tree = computed(() => this.progress()?.tree ?? '');
+  /** The code is on the screen and GitHub has not said anything yet. */
+  protected readonly waiting = computed(() => this.github.signIn().type === 'waiting');
   protected readonly existing = computed(() => {
     const found = this.connect.found();
     if (!found) return null;

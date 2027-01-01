@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { ReadFrame } from '../../screens/ReadFrame';
-import { PhoneType } from '../../screens/Roots';
+import { ReadFrame } from '../../features/roots/ReadFrame';
+import { PhoneType } from '../../features/roots/Roots';
 import { RowsGaps } from '../../ui/skeletons';
 
 export default function Screen() {

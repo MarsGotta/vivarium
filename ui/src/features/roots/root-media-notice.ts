@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RootStore } from '../../state/root.store';
+import { RootMediaStore } from '../../state/roots/root-media.store';
 
 /** One calm line under the head of a root when a picture or a file was not added, and why. */
 @Component({
   selector: 'vv-root-media-notice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@if (roots.mediaNotice(); as line) {
+  template: `@if (media.mediaNotice(); as line) {
     <p class="vv-meta media-notice" role="status">{{ line }}</p>
   }`,
   styles: `
@@ -18,5 +18,5 @@ import { RootStore } from '../../state/root.store';
   `,
 })
 export class RootMediaNotice {
-  protected readonly roots = inject(RootStore);
+  protected readonly media = inject(RootMediaStore);
 }

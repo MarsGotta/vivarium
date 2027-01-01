@@ -5,6 +5,7 @@ use std::path::Path;
 
 use super::super::git::{Git, Identity, Writing};
 use super::run;
+use crate::base::trouble_log;
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
@@ -64,7 +65,7 @@ fn history(root: &Path) -> Tested {
     put(root, "Mareas/Corazón.md", "Iris\nNora\n")?;
     save(
         &git,
-        "Vivarium: close\n\nVivarium-Recovery: abc\nVivarium-Device: Mac",
+        "Vivarium: close\n\nVivarium-Recovery: abc\nVivarium-Device: Mac\nVivarium-Device-Id: one",
         1_700_000_100,
     )?;
     changed_and_joined(root, &git, &long)
@@ -130,6 +131,7 @@ fn marked_and_left(root: &Path, git: &Git, side: &str) -> Tested {
     Ok(())
 }
 
+/// Every command the store asks of either git without giving it anything to read, as it is written there. A new one goes here too.
 const ASKED: &[(&[&str], &[&str])] = &[
     (
         &[
@@ -140,16 +142,27 @@ const ASKED: &[(&[&str], &[&str])] = &[
             "-z",
             "--no-abbrev",
             "--no-renames",
+            "--no-show-signature",
             "--format=",
             "HEAD",
             "^refs/heads/side",
         ],
         &[],
     ),
-    (&["rev-parse", "--verify", "--quiet", "HEAD"], &[]),
-    (&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], &[]),
-    (&["rev-parse", "--show-object-format"], &[]),
-    (&["symbolic-ref", "--quiet", "HEAD"], &[]),
+    (
+        &[
+            "log",
+            "-m",
+            "--raw",
+            "-z",
+            "--no-abbrev",
+            "--no-renames",
+            "--no-show-signature",
+            "--format=",
+            "HEAD",
+        ],
+        &[],
+    ),
     (
         &[
             "log",
@@ -167,6 +180,7 @@ const ASKED: &[(&[&str], &[&str])] = &[
             "--no-show-signature",
             "--format=%H%x00%ct%x00%s",
             "--grep=^Vivarium-Recovery: abc$",
+            "--grep=^Vivarium-Named: abc$",
             "HEAD",
         ],
         &[],
@@ -174,6 +188,15 @@ const ASKED: &[(&[&str], &[&str])] = &[
     (
         &["log", "-z", "--no-show-signature", "--format=%H", "HEAD"],
         &[],
+    ),
+    (
+        &[
+            "log",
+            "-1",
+            "--no-show-signature",
+            "--format=%H%x00%ct%x00%s",
+        ],
+        &["Mareas/Corazón.md"],
     ),
     (
         &[
@@ -215,6 +238,19 @@ const ASKED: &[(&[&str], &[&str])] = &[
     (
         &[
             "log",
+            "--raw",
+            "--no-abbrev",
+            "--format=%ct",
+            "--no-show-signature",
+            "-n",
+            "200",
+            "HEAD",
+        ],
+        &["Mareas/Theo.md"],
+    ),
+    (
+        &[
+            "log",
             "--no-show-signature",
             "-M30%",
             "--name-status",
@@ -225,8 +261,6 @@ const ASKED: &[(&[&str], &[&str])] = &[
     ),
     (
         &[
-            "-c",
-            "core.quotePath=false",
             "log",
             "-m",
             "--full-history",
@@ -244,13 +278,27 @@ const ASKED: &[(&[&str], &[&str])] = &[
             "log",
             "-z",
             "-n",
-            "100",
+            "200",
             "--no-merges",
             "--no-renames",
             "--no-show-signature",
             "--date=format-local:%Y-%m-%d",
-            "--name-status",
+            "--raw",
+            "--no-abbrev",
             "--format=%x01%H%x00%ct%x00%cd%x00%(trailers:key=Vivarium-Device,valueonly)",
+            "HEAD",
+        ],
+        &[],
+    ),
+    (
+        &[
+            "log",
+            "--merges",
+            "-n",
+            "200",
+            "--no-show-signature",
+            "--date=format-local:%Y-%m-%d",
+            "--format=%x01%H%x00%ct%x00%cd%x00%P",
             "HEAD",
         ],
         &[],
@@ -283,6 +331,32 @@ const ASKED: &[(&[&str], &[&str])] = &[
     (
         &[
             "log",
+            "--reverse",
+            "--topo-order",
+            "--format=%H %T %P",
+            "HEAD",
+            "^refs/heads/side",
+        ],
+        &[],
+    ),
+    (
+        &[
+            "log",
+            "--reverse",
+            "-z",
+            "-M",
+            "--diff-filter=R",
+            "--name-status",
+            "--no-show-signature",
+            "--format=",
+            "HEAD",
+            "refs/heads/side",
+        ],
+        &[],
+    ),
+    (
+        &[
+            "log",
             "-1",
             "--no-show-signature",
             "--date=raw",
@@ -295,18 +369,78 @@ const ASKED: &[(&[&str], &[&str])] = &[
         &[
             "log",
             "-1",
+            "--no-show-signature",
+            "--format=%(trailers:key=Vivarium-Device,valueonly)",
+            "HEAD~2",
+        ],
+        &[],
+    ),
+    (
+        &[
+            "log",
+            "-1",
             "--format=%ct%x00%(trailers:key=Vivarium-Device,valueonly)",
             "HEAD^",
         ],
         &[],
     ),
+    (
+        &[
+            "log",
+            "-1",
+            "--format=%(trailers:key=Vivarium-Device-Id,valueonly)",
+            "HEAD~2",
+        ],
+        &[],
+    ),
+    (&["log", "-1", "--format=%ct", "HEAD"], &[]),
+    (&["rev-list", "HEAD"], &[]),
+    (&["rev-list", "--no-merges", "HEAD"], &[]),
+    (
+        &["rev-list", "--no-merges", "HEAD", "^refs/heads/side"],
+        &[],
+    ),
+    (&["rev-list", "--first-parent", "--reverse", "HEAD"], &[]),
+    (&["rev-list", "--objects", "--missing=print", "HEAD"], &[]),
+    (
+        &[
+            "diff-tree",
+            "-r",
+            "-z",
+            "-M",
+            "--diff-filter=R",
+            "--name-status",
+            "refs/heads/side",
+            "HEAD",
+        ],
+        &[],
+    ),
+    (&["ls-tree", "-r", "-z", "HEAD"], &[]),
     (&["ls-tree", "-r", "-z", "--full-tree", "HEAD"], &[]),
     (&["ls-tree", "-r", "-z", "-l", "--full-tree", "HEAD"], &[]),
+    (&["ls-tree", "-r", "-z", "--name-only", "HEAD"], &[]),
+    (
+        &["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD"],
+        &[],
+    ),
     (&["ls-tree", "-r", "--name-only", "-z", "HEAD"], &["Mareas"]),
+    (
+        &["ls-tree", "-z", "HEAD", "--", "Mareas/index.md", "none.md"],
+        &[],
+    ),
+    (
+        &["ls-tree", "-z", "--full-tree", "HEAD", "--", "Mareas"],
+        &[],
+    ),
     (&["cat-file", "blob", "HEAD:./Mareas/Corazón.md"], &[]),
     (&["cat-file", "blob", "HEAD^:./Mareas/index.md"], &[]),
     (&["cat-file", "blob", "HEAD:./Mareas/none.md"], &[]),
     (&["cat-file", "-e", "HEAD:./Mareas/index.md"], &[]),
+    (&["rev-parse", "HEAD^{tree}"], &[]),
+    (&["rev-parse", "--verify", "--quiet", "HEAD"], &[]),
+    (&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], &[]),
+    (&["rev-parse", "--show-object-format"], &[]),
+    (&["symbolic-ref", "--quiet", "HEAD"], &[]),
     (&["merge-base", "HEAD", "refs/heads/side"], &[]),
     (
         &["merge-base", "--is-ancestor", "refs/heads/side", "HEAD"],
@@ -318,17 +452,6 @@ const ASKED: &[(&[&str], &[&str])] = &[
     ),
     (
         &[
-            "rev-list",
-            "--count",
-            "--no-merges",
-            "HEAD",
-            "^refs/heads/side",
-        ],
-        &[],
-    ),
-    (&["rev-list", "--first-parent", "--reverse", "HEAD"], &[]),
-    (
-        &[
             "for-each-ref",
             "--format=%(refname)%00%(committerdate:unix)%00%(contents:subject)",
             "refs/vivarium/devices/",
@@ -336,6 +459,7 @@ const ASKED: &[(&[&str], &[&str])] = &[
         &[],
     ),
     (&["ls-files", "--stage", "-z"], &[]),
+    (&["ls-files", "--stage", "--debug", "-z"], &[]),
     (
         &["ls-files", "-co", "--exclude-standard", "-z"],
         &["Mareas"],
@@ -343,9 +467,46 @@ const ASKED: &[(&[&str], &[&str])] = &[
     (&["config", "--get", "core.bare"], &[]),
 ];
 
-/// What may differ without saying anything else: how alike the two sides of a move are, past the half that makes it one, and the
-/// order of the two halves of `ls-files -co`.
+/// The commands that are given something to read, with what they are given. `HEAD` stands for the id of the last version.
+const GIVEN: &[(&[&str], &str)] = &[
+    (
+        &["cat-file", "--batch-check"],
+        "HEAD\n1111111111111111111111111111111111111111\n",
+    ),
+    (
+        &["hash-object", "--no-filters", "--stdin-paths"],
+        "Mareas/index.md\nMareas/Theo.md\n",
+    ),
+    (&["hash-object", "--no-filters", "--stdin"], "Iris y Nora\n"),
+    (
+        &["hash-object", "-w", "--no-filters", "--stdin"],
+        "Iris y Theo\n",
+    ),
+    (&["mktree"], ""),
+    (
+        &["mktree"],
+        "100644 blob e7cbf23393be2627ce9cca60d665b15e65cec320\t0\n",
+    ),
+];
+
+/// What may differ without saying anything else: how alike the two sides of a move are, past the half that makes it one, the order of
+/// the two halves of `ls-files -co`, and what is not read: the objects that are here where only the missing ones are, and all that
+/// `--debug` says of a file but its flags.
 fn comparable(args: &[&str], out: Vec<u8>) -> Vec<u8> {
+    if args.contains(&"--missing=print") {
+        let told = String::from_utf8_lossy(&out);
+        let missing: String = told.lines().filter(|line| line.starts_with('?')).collect();
+        return missing.into_bytes();
+    }
+    if args.contains(&"--debug") {
+        let told = String::from_utf8_lossy(&out);
+        let read = |line: &str| match line.split_once('\0') {
+            Some((file, _)) => Some(file.to_owned()),
+            None => Some(line.split_once("flags: ")?.1.to_owned()),
+        };
+        let read: Vec<String> = told.lines().filter_map(read).collect();
+        return read.join("\n").into_bytes();
+    }
     let mut fields: Vec<&[u8]> = out.split(|byte| *byte == 0).collect();
     if args.contains(&"-co") {
         fields.sort_unstable();
@@ -361,26 +522,71 @@ fn comparable(args: &[&str], out: Vec<u8>) -> Vec<u8> {
     fields.join(&0)
 }
 
+/// What each git says, when it is not the same.
+fn difference(args: &[&str], paths: &[&str], [git, here]: [Option<Vec<u8>>; 2]) -> Option<String> {
+    let [git, here] = [git, here].map(|out| out.map(|out| comparable(args, out)));
+    let show = |out: Option<Vec<u8>>| out.map(|out| String::from_utf8_lossy(&out).into_owned());
+    (git != here).then(|| {
+        let (git, here) = (show(git), show(here));
+        format!("{args:?} {paths:?}\n  git  {git:?}\n  here {here:?}")
+    })
+}
+
 #[test]
 fn e132_libgit2_says_what_the_macs_git_says() -> Tested {
     let folder = tempfile::tempdir()?;
     history(folder.path())?;
     let git = Git::new(folder.path());
-    let mut differ = Vec::new();
-    for (args, paths) in ASKED {
-        let expected = git.read(args, paths).map(|out| comparable(args, out));
-        let told =
-            run(folder.path(), args, paths, Writing::default()).map(|out| comparable(args, out));
-        if expected != told {
-            let show =
-                |out: Option<Vec<u8>>| out.map(|out| String::from_utf8_lossy(&out).into_owned());
-            differ.push(format!(
-                "{args:?} {paths:?}\n  git  {:?}\n  here {:?}",
-                show(expected),
-                show(told)
-            ));
-        }
-    }
+    let asked = ASKED.iter().filter_map(|(args, paths)| {
+        let here = run(folder.path(), args, paths, Writing::default());
+        difference(args, paths, [git.read(args, paths), here])
+    });
+    let head = mac(&git, &["rev-parse", "HEAD"], 1_700_000_001)?;
+    let given = GIVEN.iter().filter_map(|(args, input)| {
+        let input = input.replace("HEAD", &head);
+        let writing = Writing {
+            input: Some(input.as_bytes()),
+            ..Writing::default()
+        };
+        let here = run(folder.path(), args, &[], writing);
+        difference(args, &[], [git.write(args, &[], writing), here])
+    });
+    let differ: Vec<String> = asked.chain(given).collect();
     assert!(differ.is_empty(), "{}", differ.join("\n"));
+    Ok(())
+}
+
+/// An option passed over would make another command of it, and its answer would be taken for git's.
+#[test]
+fn what_the_phones_git_does_not_know_is_refused_and_said() -> Tested {
+    let folder = tempfile::tempdir()?;
+    history(folder.path())?;
+    let refused = |args: &[&str]| run(folder.path(), args, &[], Writing::default()).is_none();
+    for (args, said) in [
+        (
+            &["log", "--author=Nora", "--format=%H", "HEAD"][..],
+            "log --author",
+        ),
+        (&["log", "--diff-filter=A", "HEAD"], "log --diff-filter"),
+        (&["ls-tree", "-t", "HEAD"], "ls-tree -t"),
+        (
+            &["--literal-pathspecs", "ls-tree", "HEAD"],
+            "--literal-pathspecs command",
+        ),
+        (&["stash", "list"], "stash command"),
+    ] {
+        assert!(refused(args), "{args:?}");
+        let heard = trouble_log::heard();
+        let last = heard.last().ok_or("nothing noted")?;
+        let (command, option) = said.split_once(' ').ok_or("two words")?;
+        assert!(last.contains(command) && last.contains(option), "{last}");
+        assert!(!last.contains("Nora"), "{last}");
+    }
+    // What an option is given is not read as one, whatever it begins with.
+    let search = ["log", "-1", "--format=%s", "--grep", "--close", "HEAD"];
+    assert_eq!(
+        run(folder.path(), &search, &[], Writing::default()),
+        Some(Vec::new())
+    );
     Ok(())
 }

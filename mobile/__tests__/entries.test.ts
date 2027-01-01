@@ -1,22 +1,8 @@
 import type { CanonDocumentView, Resume } from '@engine/bindings';
 
-import type { Queued } from '../src/model/ai';
-import {
-  attributeCall,
-  attributionCall,
-  attributionNote,
-  canonEntry,
-  decideLineCall,
-  isConversation,
-  polishCall,
-  polishPress,
-  polishRow,
-  proposalLine,
-  proposalsOf,
-  rootChatPart,
-  rootQuestion,
-  type Attribution,
-} from '../src/model/entries';
+import type { Queued } from '../src/features/team/ai';
+import { attributeCall, attributionCall, attributionNote, canonEntry, decideLineCall, isConversation, polishCall, polishPress, polishRow, proposalLine, proposalsOf, rootQuestion, type Attribution } from '../src/features/team/entries';
+import { rootChatPart } from '../src/space/stored-talk';
 
 const queued = (over: Partial<Queued> = {}): Queued => ({
   id: 'q1',
@@ -27,7 +13,7 @@ const queued = (over: Partial<Queued> = {}): Queued => ({
   text: '',
   state: 'waiting',
   reason: null,
-  call: { type: 'polish', polish: true },
+  call: { type: 'polish', id: '', polish: true },
   ...over,
 });
 
@@ -61,7 +47,7 @@ describe('«Pulir mi voz» on the phone', () => {
     expect(row.on).toBe(false);
     expect(row.enabled).toBe(true);
     expect(row.note).toBe('Pediste activarlo. Esperando a tu Mac');
-    expect(polishRow(true, [queued({ call: { type: 'polish', polish: false }, reason: 'busy: a run' })], 'ready').note).toBe(
+    expect(polishRow(true, [queued({ call: { type: 'polish', id: '', polish: false }, reason: 'busy: a run' })], 'ready').note).toBe(
       'Pediste desactivarlo. Tu Mac está ocupado. Se enviará en cuanto pueda.',
     );
   });
@@ -115,7 +101,7 @@ describe('«Atribuir con la IA» on the phone', () => {
     expect(canonEntry({ mine, answer: null, queue: [], standing: 'none' }).canAttribute).toBe(false);
     expect(canonEntry({ mine, answer: null, queue: [], standing: 'noAgent' }).canAttribute).toBe(false);
     expect(canonEntry({ mine: document({ speaker: 'NORA' }), answer: null, queue: [], standing: 'ready' }).canAttribute).toBe(false);
-    const waiting = queued({ kind: 'canon', workId: 'tidewater', call: { type: 'attribute', workId: 'tidewater', document: 't1e6.md' } });
+    const waiting = queued({ kind: 'canon', workId: 'tidewater', call: { type: 'attribute', id: '', workId: 'tidewater', document: 't1e6.md' } });
     const entry = canonEntry({ mine, answer: null, queue: [waiting], standing: 'away' });
     expect(entry.waiting).toBe(waiting);
     expect(entry.canAttribute).toBe(false);

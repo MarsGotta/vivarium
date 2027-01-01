@@ -5,7 +5,6 @@ import { say } from './words';
 
 export const storyCopy = {
   story: {
-    get heading() { return say('{=Persons} y desenlaces'); },
     get functionTitle() { return say('Qué mueve cada {=person}'); },
     setupsTitle: 'Lo que se planta y lo que se cumple',
     get quiet() { return say('{name} aparece en {count} {=units} [=unit:seguidos|seguidas] ({first} a {last}) y no mueve nada.'); },

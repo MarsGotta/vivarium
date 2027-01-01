@@ -1,5 +1,5 @@
 // «Editar» in Ramas: a dragged branch lands among its siblings, whatever the rows of what they hold.
-import { dropOf, type BranchRow } from '../src/model/ramas';
+import { dropOf, type BranchRow } from '../src/features/tree/ramas';
 
 const row = (id: string, parentId: string | null): BranchRow => ({ id, parentId, depth: parentId ? 1 : 0, label: id, meta: null, container: !parentId, open: true, strong: false, waits: false, movable: true });
 const ROWS = [row('a', null), row('a1', 'a'), row('a2', 'a'), row('b', null), row('b1', 'b'), row('c', null)];

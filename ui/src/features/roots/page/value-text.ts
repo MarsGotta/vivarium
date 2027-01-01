@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { KiTextarea } from '@kimen/angular';
 import { focusInside } from './focus';
-import { hideTargets, referenceTo, type TextLink, writeTargets } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
+import { hideTargets, referenceTo, type TextLink, writeTargets } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
 import { RootPick } from './root-pick';
 
 /** A sentence or a paragraph written where it stands: saved as she types, Enter makes a paragraph and Esc leaves it. */
@@ -30,10 +30,10 @@ function triggerAt(value: string, event: Event): { from: number; to: number } | 
       --ki-textarea-border-inline-start-width: 0; --ki-textarea-border-inline-end-width: 0;
       --ki-textarea-rest-bg: transparent; --ki-textarea-hover-bg: transparent; --ki-textarea-focus-bg: transparent;
       --ki-textarea-padding-inline: 0; --ki-textarea-padding-block: 0;
-      --ki-textarea-rest-fg: var(--vv-value-color, var(--vv-ink)); --ki-textarea-fg: var(--vv-value-color, var(--vv-ink));
+      --ki-textarea-rest-fg: var(--vv-value-color, var(--vv-ink));
       --ki-textarea-font-size: var(--vv-value-size, calc(14px * var(--vv-text-scale, 1)));
     }
-    ki-textarea::part(textarea) { font-weight: var(--vv-value-weight, 400); font-family: var(--vv-value-family, var(--ki-typography-family-body)); line-height: var(--vv-value-leading, calc(20px * var(--vv-text-scale, 1))); }
+    ki-textarea::part(textarea) { font-weight: 400; font-family: var(--vv-value-family, var(--ki-typography-family-body)); line-height: var(--vv-value-leading, calc(20px * var(--vv-text-scale, 1))); }
   `,
 })
 export class ValueText {
@@ -47,7 +47,6 @@ export class ValueText {
   /** Whether «[[» and «@» offer the roots to link. */
   readonly linkable = input(true, { transform: booleanAttribute });
   readonly typed = output<string>();
-  readonly left = output<void>();
   private readonly field = viewChild('field', { read: ElementRef<HTMLElement> });
   private readonly injector = inject(Injector);
   protected readonly shown = signal('');
@@ -101,7 +100,6 @@ export class ValueText {
 
   protected away(): void {
     this.focused.set(false);
-    this.left.emit();
   }
 
   protected leave(event: Event): void {

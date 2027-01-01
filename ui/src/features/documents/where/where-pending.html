@@ -1,19 +1,14 @@
 <section [attr.aria-label]="copy.pending">
   <div class="dw-todo">
-    @if (view().pending.decisions; as decisions) {
-      <a href="#" class="dw-item" data-pending="decisions" (click)="openDecisions($event)"><ki-icon class="ic" name="flag" aria-hidden="true" /><div><b>{{ copy.decisions }}</b><span>{{ decision(decisions) }}</span></div><span class="vv-count">{{ decisions.count }}</span></a>
-    }
-    @if (early()[0]; as first) {
-      <a href="#" class="dw-item" data-pending="early" (click)="openEarly($event, first.part)"><ki-icon class="ic" name="lightbulb" aria-hidden="true" /><div><b>{{ earlyTitle }}</b><span>{{ first.whole }}</span></div><span class="vv-count">{{ early().length }}</span></a>
-    }
-    @if (view().pending.threads; as threads) {
-      <a href="#" class="dw-item" data-pending="threads" (click)="openThread($event, threads.rootId)"><ki-icon class="ic" name="git-branch" aria-hidden="true" /><div><b>{{ copy.threads }}</b><span>{{ thread(threads) }}</span></div><span class="vv-count">{{ threads.count }}</span></a>
-    }
-    @if (practice(); as practice) {
-      <a href="#" class="dw-item" data-pending="practice" (click)="openPractice($event)"><ki-icon class="ic" name="target" aria-hidden="true" /><div><b>{{ copy.practice }}</b><span>{{ practice }}</span></div></a>
+    @for (thing of things(); track thing.key) {
+      <button type="button" class="vv-plain dw-item" [attr.data-pending]="thing.key" [attr.aria-pressed]="chosen() === thing.key"
+        [vvTip]="{ title: thing.title, body: thing.line, foot: thing.where }" (click)="picked.emit(thing.key)" (opens)="opened.emit(thing.key)">
+        <ki-icon class="ic" [name]="thing.icon" aria-hidden="true" /><span class="about"><b>{{ thing.title }}</b><span>{{ thing.line }}</span></span>
+        @if (thing.count !== null) {<span class="vv-count">{{ thing.count }}</span>}
+      </button>
     }
   </div>
-  @if (view().note; as note) {
-    <p class="dw-note">«{{ note.text | markdownLine }}» <span class="vv-meta note-when">{{ noteWhen(note) }}</span></p>
+  @if (note(); as note) {
+    <p class="dw-note" [vvInPlace]="note.blockId">«{{ note.text | markdownLine }}» <span class="vv-meta note-when">{{ noteWhen(note) }}</span></p>
   }
 </section>

@@ -7,8 +7,8 @@ import { Extension } from '@tiptap/core';
 import { type ParseOptions, DOMParser as ProseParser, type Node as ProseNode, type ResolvedPos, type Slice } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/core';
-import { PARAGRAPH } from '../rules/blocks';
-import { VERSE } from '../rules/rich';
+import { PARAGRAPH } from '../rules/writing/blocks';
+import { VERSE } from '../rules/writing/rich';
 
 const VERSE_KEY = new PluginKey('vivarium-verse');
 const NEWLINE = '\n';
@@ -51,9 +51,10 @@ function splitStanza(editor: Editor): boolean {
     .command(({ tr }) => {
       const { from, to } = tr.selection;
       tr.delete(before === NEWLINE ? from - 1 : from, after === NEWLINE ? to + 1 : to);
-      // A block of verse goes on as verse: splitting at its end would otherwise open a plain line.
+      // A block of verse goes on as verse: splitting at its end would otherwise open a plain line. It keeps what the block says of
+      // itself, so that neither half of a stanza kept «Solo para mí» goes out.
       const { parent } = tr.selection.$from;
-      tr.split(tr.selection.from, 1, parent.type.name === VERSE ? [{ type: parent.type }] : undefined);
+      tr.split(tr.selection.from, 1, parent.type.name === VERSE ? [{ type: parent.type, attrs: parent.attrs }] : undefined);
       return true;
     })
     .scrollIntoView()

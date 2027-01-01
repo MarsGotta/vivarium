@@ -1,5 +1,5 @@
 @if (row(); as row) {
-  <aside class="detail" [attr.aria-label]="row.property.name">
+  <aside class="detail" [attr.data-stands-for]="page.rootId() + '/' + row.property.name" [attr.aria-label]="row.property.name">
     <div class="head">
       <ki-icon [name]="info().icon" aria-hidden="true" />
       <h2>{{ row.property.name }}</h2>

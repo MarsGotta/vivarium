@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use vivarium_mobile::{Space, zone_at};
+use vivarium_mobile::{Space, pin_clock, zone_at};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
@@ -80,8 +80,10 @@ fn where_she_left_a_part_in_summer_is_said_in_summer_time() -> Tested {
         dir.path(),
     )?;
     let space = Space::open(dir.path().to_string_lossy().into_owned())?;
-    let view: Value =
-        serde_json::from_str(&space.where_we_are_view("tidewater".to_owned(), WINTER, 3_600)?)?;
+    pin_clock(Some(WINTER), 3_600);
+    let view = space.where_we_are_view("tidewater".to_owned());
+    pin_clock(None, 0);
+    let view: Value = serde_json::from_str(&view?)?;
     assert_eq!(view["today"]["date"], "2026-12-16");
     assert_eq!(
         view["todayPart"]["leftAt"]["time"], "2:00",
@@ -113,5 +115,24 @@ fn a_decision_is_dated_on_her_own_calendar() -> Tested {
         let here = vivarium_engine::instant_text(now, offset);
         assert_eq!(entry["date"].as_str(), here.get(..10), "{zone}");
     }
+    Ok(())
+}
+
+/// A screenshot of a board reads «hoy» as the day the board draws, in what the engine writes as in what the page shows.
+#[test]
+fn a_pinned_clock_dates_what_she_writes() -> Tested {
+    let alone = alone();
+    arrive_in("Europe/Madrid", &alone);
+    let dir = tempfile::tempdir()?;
+    copy(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/mobile-space"),
+        dir.path(),
+    )?;
+    let space = Space::open(dir.path().to_string_lossy().into_owned())?;
+    pin_clock(Some(WINTER), 3_600);
+    let entry = space.create_decision("tidewater".to_owned(), "La llave".to_owned());
+    pin_clock(None, 0);
+    let entry: Value = serde_json::from_str(&entry?)?;
+    assert_eq!(entry["date"], "2026-12-16");
     Ok(())
 }

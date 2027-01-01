@@ -3,11 +3,14 @@ import { KiIcon, KiIconButton, KiSpinner } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SearchResult } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { filtersOf } from '../../rules/search';
-import { areaName } from '../../rules/search-faces';
-import { OutsideStore } from '../../state/outside.store';
-import { SearchStore } from '../../state/search.store';
-import { WorkStore } from '../../state/work.store';
+import { listenTo } from '../../rules/listen-to';
+import { filtersOf } from '../../rules/search/search';
+import { escapedFromNowhere } from '../../shared/escape';
+import { areaName } from '../../rules/search/search-faces';
+import { OutsideStore } from '../../state/writing/outside.store';
+import { SearchStore } from '../../state/search/search.store';
+import { EditorSessionStore } from '../../state/writing/editor-session.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { SearchDetail } from './search-detail';
 import { faceWork } from './search-faces';
 import { SearchResults } from './search-results';
@@ -28,16 +31,18 @@ const RECHECK_MS = 120;
   imports: [KiIcon, KiIconButton, KiSpinner, SearchDetail, SearchResults, SearchStates],
   templateUrl: './search-page.html',
   styleUrl: './search-page.css',
-  host: { '(keydown.escape)': 'escape($event)' },
+  host: { '(keydown.escape)': 'escape($event)', '(document:keydown.escape)': 'adrift($event)' },
 })
 export class SearchPage {
   readonly opened = output<SearchResult>();
   protected readonly store = inject(SearchStore);
-  private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly engine = inject(Engine);
   private readonly outside = inject(OutsideStore);
   private readonly injector = inject(Injector);
   private readonly destroy = inject(DestroyRef);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private readonly page = viewChild.required<ElementRef<HTMLElement>>('page');
   private readonly results = viewChild(SearchResults);
@@ -94,12 +99,12 @@ export class SearchPage {
 
   private followChanges(): void {
     const changed = (): void => this.changes.update((count) => count + 1);
-    for (const listening of [this.engine.onVersionsChanged(changed), this.engine.onBranchChangedOutside(changed), this.engine.onOutsideFiles(changed)]) {
-      void listening.then((stop) => this.destroy.onDestroy(stop)).catch(() => undefined);
-    }
+    void listenTo(this.destroy, this.engine.onVersionsChanged, changed);
+    void listenTo(this.destroy, this.engine.onBranchChangedOutside, changed);
+    void listenTo(this.destroy, this.engine.onOutsideFiles, changed);
     effect(() => {
-      this.work.work();
-      this.work.savedRevision();
+      this.openWork.work();
+      this.session.savedSerial();
       this.outside.rows();
       untracked(changed);
     });
@@ -131,6 +136,10 @@ export class SearchPage {
   protected open(result: SearchResult): void {
     this.store.choose(result.ordinal);
     if (!this.store.verdicts().has(result.ordinal)) this.opened.emit(result);
+  }
+
+  protected adrift(event: Event): void {
+    if (escapedFromNowhere(event, this.element)) this.escape(event);
   }
 
   protected escape(event: Event): void {

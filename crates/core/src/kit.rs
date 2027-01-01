@@ -1,4 +1,6 @@
-use crate::numerals::roman;
+pub(crate) mod species;
+
+use crate::base::numerals::roman;
 
 /// The grammatical gender of a type's noun, which decides «un» or «una», «nuevo» or «nueva».
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

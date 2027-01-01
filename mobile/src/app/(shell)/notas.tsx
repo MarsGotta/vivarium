@@ -1,4 +1,4 @@
-import { LooseNotes } from '../../screens/Notes';
+import { LooseNotes } from '../../features/notebook/Notes';
 
 export default function Screen() {
   return <LooseNotes />;

@@ -1,10 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiAlert, KiButton, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../../copy/es';
-import { Engine } from '../../../engine/engine.service';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { WorkStore } from '../../../state/work.store';
+import { RootPageStore } from '../../../state/roots/root-page.store';
 
 /** A root with no template the work has opens as blank and says so, without calling it an error (E147). */
 @Component({
@@ -24,23 +21,10 @@ import { WorkStore } from '../../../state/work.store';
 })
 export class UnknownTemplate {
   private readonly page = inject(RootPageStore);
-  private readonly roots = inject(RootStore);
-  private readonly work = inject(WorkStore);
-  private readonly engine = inject(Engine);
   protected readonly copy = es.rootPage.properties;
   protected readonly templates = computed(() => this.page.templates());
 
-  protected async choose(event: Event): Promise<void> {
-    const id = (event as CustomEvent<{ value: string }>).detail.value;
-    const work = this.work.work()?.id;
-    const root = this.page.rootId();
-    if (!work || !(await this.roots.flush())) return;
-    try {
-      await this.engine.changeRootTemplate(work, root, id);
-      this.roots.catalogue.reload();
-      await this.roots.open(root);
-    } catch {
-      this.roots.issue.set('save');
-    }
+  protected choose(event: Event): Promise<void> {
+    return this.page.chooseTemplate((event as CustomEvent<{ value: string }>).detail.value);
   }
 }

@@ -1,7 +1,7 @@
 // The author's request of 19 December 2026: an old conversation can be deleted from «Conversaciones del árbol». Since 24 December
 // she is asked first (E82, ChatVentanaEstados «Eliminar»); then it goes at once, with a calm notice and «Deshacer»; deleted for good, it stays in the versions and is gone after a restart.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
@@ -11,9 +11,10 @@ import { conversationId } from '../support/agent-memory.mjs';
 import { openComments } from '../support/review-comments.mjs';
 import { git, removeSpace } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
+import { stayed, watch } from '../support/waits.mjs';
 
-const listed = (browser) => browser.execute(() => [...document.querySelectorAll('vv-chat nav .vv-row .row-title')].map((row) => row.textContent.trim()));
-const notice = (browser) => browser.execute(() => document.querySelector('vv-applied-notice ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+const listed = (browser) => browser.execute(() => [...document.querySelectorAll('vv-chat nav .name')].map((row) => row.textContent.trim()));
+const notice = (browser) => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
 
 async function openChat(browser) {
   await openComments(browser);
@@ -70,14 +71,17 @@ test('chat-delete-1 · a conversation is deleted at once, comes back with «Desh
     assert.deepEqual(await listed(app.browser), [], 'it leaves the list at once');
     await waitForText(app.browser, 'Nueva conversación', 'panel');
     assert.match(await eventually(() => notice(app.browser), Boolean, { message: 'the notice' }), /^Conversación eliminada\s*Deshacer$/);
-    await app.browser.execute(() => document.querySelector('vv-applied-notice ki-toast ki-button').shadowRoot.querySelector('button').click());
+    assert.equal(await app.browser.execute(() => document.querySelector('vv-notices ki-toast ki-icon')?.name), 'check', 'what was done carries a check');
+    await app.browser.execute(() => document.querySelector('vv-notices ki-toast ki-button').shadowRoot.querySelector('button').click());
     await eventually(() => existsSync(file), Boolean, { message: 'the conversation back' });
     assert.deepEqual(readFileSync(file), saved, 'the same bytes come back');
     await eventually(() => listed(app.browser), (rows) => rows.includes(title), { message: 'back in the list' });
     await waitForText(app.browser, 'La campana marca la salida.', 'panel');
+    await watch(app.browser, () => document.querySelector('vv-notices ki-toast')?.textContent.trim() ?? '');
     await deleteForSure(app.browser, id);
     await eventually(() => existsSync(file), (there) => !there, { message: 'deleted for good' });
-    await eventually(() => notice(app.browser), (text) => text === '', { message: 'the notice goes by itself', timeout: 15000 });
+    const up = await stayed(app.browser);
+    assert.ok(up <= 15_000, `the notice goes by itself: it stayed ${up} ms`);
     const removed = git(space, 'log', '--diff-filter=D', '--name-only', '--format=', '--', file);
     assert.match(removed, new RegExp(`${id}\\.json`), 'the versions keep what it was');
     await app.close();
@@ -126,6 +130,24 @@ test('chat-delete-2 · a conversation still answering is not deleted, and the no
     await waitForText(browser, 'La campana marca la salida.', 'panel');
     await eventually(() => browser.execute(() => document.querySelector('vv-chat-notice')?.textContent.includes('aún está respondiendo') ?? false),
       (shown) => !shown, { message: 'the notice gone with the reply' });
+  }));
+
+test('chat-delete-4 · a «Deshacer» that cannot bring the conversation back says so with the chat out of sight', () =>
+  withChat('success', async (browser, space) => {
+    await sendChat(browser, '¿Qué falla en esta escena?');
+    await waitForText(browser, 'La campana marca la salida.', 'panel');
+    const id = await eventually(() => conversationId(space), Boolean, { message: 'the conversation kept' });
+    const folder = path.join(space, 'tidewater/.vivarium/conversations');
+    await deleteForSure(browser, id);
+    await eventually(() => notice(browser), Boolean, { message: 'the notice' });
+    await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
+    chmodSync(folder, 0o555);
+    try {
+      await browser.execute(() => document.querySelector('vv-notices ki-toast ki-button').shadowRoot.querySelector('button').click());
+      await eventually(() => notice(browser), (said) => said.startsWith('No se ha podido recuperar la conversación.'), { message: 'that it could not' });
+    } finally {
+      chmodSync(folder, 0o755);
+    }
   }));
 
 test('chat-delete-3 · deleting a conversation takes away the offer to undo an acceptance made in it', () =>

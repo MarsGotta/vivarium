@@ -1,7 +1,6 @@
 //! Checked multi-file changes to branch order. The journal keeps every original
 //! recoverable until every replacement has been installed.
 
-use crate::trouble_log::Heeded;
 use std::fs::{File, Permissions};
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
@@ -15,18 +14,47 @@ use super::{
     Directory, SavedFile, Store, WriteError, aside_name, can_exchange, create_new, directory,
     failed, fill, hash, move_if_absent, still_holds,
 };
+use crate::base::trouble_log::Heeded;
+use crate::store::branch_records::{self, BranchRecord};
+use crate::store::layout::{self, LOCATIONS, WORK_TYPES};
 
 const PENDING: &str = ".reorder-pending.json";
 const COMPLETE: &str = ".reorder-complete.json";
 /// A journal that says nothing the recovery understands: kept for whoever looks into it, and never read again.
 const UNREAD: &str = ".reorder-unread.json";
 
+#[derive(Debug, Clone)]
 pub(crate) struct Change {
     pub(crate) path: PathBuf,
     pub(crate) before: Option<Vec<u8>>,
     pub(crate) after: Option<Vec<u8>>,
     /// Permissions to carry from a file being relocated.
     pub(crate) permissions: Option<Permissions>,
+}
+
+impl Change {
+    /// The change that puts the file back.
+    pub(crate) fn reversed(&self) -> Self {
+        Self {
+            path: self.path.clone(),
+            before: self.after.clone(),
+            after: self.before.clone(),
+            permissions: self.permissions.clone(),
+        }
+    }
+}
+
+/// Adds what a step of a change wrote to what the steps before it did: a file written again keeps what it held before
+/// the first time, unless somebody wrote in it in between, and then taking it back finds it changed.
+pub(crate) fn follow_on(done: &mut Vec<Change>, changes: &[Change]) {
+    for change in changes {
+        match done.iter_mut().find(|one| one.path == change.path) {
+            Some(known) if known.after == change.before => known.after.clone_from(&change.after),
+            Some(_) => {}
+            None => done.push(change.clone()),
+        }
+    }
+    done.retain(|one| one.before != one.after);
 }
 
 #[derive(Serialize, Deserialize)]
@@ -51,11 +79,11 @@ struct Staged {
 }
 
 impl Store {
-    /// Holds the bytes of files about to be deleted so the next version records them, whether or not
-    /// the history had them yet: what is deleted always has a copy there.
+    /// Holds the bytes of files about to be deleted or written over so the next version records them, whether or not
+    /// the history had them yet: what goes always has a copy there.
     pub(crate) fn keep_copies(&mut self, work: &Directory, files: &[(PathBuf, Vec<u8>)]) {
         for (path, bytes) in files {
-            self.remember(SavedFile::new(&work.path().join(path), bytes.clone()));
+            self.wait_for_version(SavedFile::new(&work.path().join(path), bytes.clone()));
         }
     }
 
@@ -314,14 +342,16 @@ impl Files {
     }
 }
 
-fn managed_path(path: &Path) -> bool {
-    if path == Path::new(".vivarium").join(super::review::MENTION_DISMISSALS)
-        || path == Path::new(crate::tree::LOCATIONS)
+/// Whether the path is one of those a change of several files may write, move or take away.
+pub(crate) fn managed_path(path: &Path) -> bool {
+    if branch_records::naming_branches().any(|record| path == record)
+        || path == Path::new(LOCATIONS)
+        || path == Path::new(WORK_TYPES)
     {
         return true;
     }
     if let Some(path) = path.to_str()
-        && crate::tree::valid_id(path)
+        && layout::valid_id(path)
     {
         return true;
     }
@@ -331,15 +361,13 @@ fn managed_path(path: &Path) -> bool {
     if is_conversation(path) {
         return true;
     }
-    ["leaves", "comment-anchors", "comment-decisions"]
-        .iter()
-        .any(|folder| {
-            path.strip_prefix(Path::new(".vivarium").join(folder))
-                .ok()
-                .and_then(Path::to_str)
-                .and_then(|id| id.strip_suffix(".json"))
-                .is_some_and(crate::tree::valid_id)
-        })
+    BranchRecord::ALL.iter().any(|record| {
+        path.strip_prefix(record.directory())
+            .ok()
+            .and_then(Path::to_str)
+            .and_then(|id| id.strip_suffix(".json"))
+            .is_some_and(layout::valid_id)
+    })
 }
 
 /// Whether a path is a conversation of the chat, which the author may delete and take back.
@@ -372,10 +400,10 @@ fn is_kept_note(path: &Path) -> bool {
 fn is_work_file(path: &Path) -> bool {
     path == Path::new("index.md")
         || path == Path::new("species.md")
-        || crate::roots::is_root_file(path)
+        || layout::is_root_file(path)
         || path
             .to_str()
-            .is_some_and(|id| crate::tree::document_kind(id).is_some())
+            .is_some_and(|id| layout::document_kind(id).is_some())
 }
 
 /// Whether a path is a picture in the folder a managed file keeps its pictures in (`<stem>.assets/`), however deep: they go where the file goes.

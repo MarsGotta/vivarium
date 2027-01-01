@@ -82,7 +82,7 @@ test('E118 · a code that expired or a permission refused says so, can be tried 
   await signIn(browser);
   await says(browser, CODE);
   github.answer('expired_token');
-  await says(browser, 'El código ha caducado');
+  await says(browser, 'Este código ya no sirve');
   await click(browser, 'Pedir otro código');
   await says(browser, CODE);
   github.answer('access_denied');

@@ -1,15 +1,28 @@
-//! Roots, maps and mentions.
+//! The roots of a work, their properties and their templates.
 
 use super::{Reply, blocking};
-use crate::shell;
 use tauri::State;
 use vivarium_engine::{
-    ArchivedReceipt, Engine, LinkAt, MapEdgeDetail, MapPin, MapView, NewRelation, RootCatalogue,
-    RootContext, RootEdits, RootFieldEdit, RootFill, RootKnowledge, RootMediaEdit, RootProposals,
-    RootView, Timeline,
+    AdditionOptions, AdditionOutcome, AdditionRequest, AdditionSource, AdditionTarget, Engine,
+    HoldsPreview, LinkAt, MapEdgeDetail, NewRelation, NewRootRequest, PartAddition, PropertyChange,
+    RemovedProperty, RootCatalogue, RootContext, RootEdits, RootFact, RootFieldEdit, RootFill,
+    RootKnowledge, RootMediaEdit, RootPageData, RootProperties, RootProposals, RootView,
+    TemplatePlace, TemplatePropertyEdit, TemplateSwitch, TemplateView, UsedProperty,
 };
 
 area! {
+    addition_options,
+    addition_target,
+    add_to_root,
+    create_addition_root,
+    undo_addition,
+    part_additions,
+    root_facts,
+    root_page,
+    used_properties,
+    describe_root,
+    remove_root_property,
+    undo_root_removal,
     list_roots,
     open_root,
     peek_root,
@@ -20,20 +33,7 @@ area! {
     create_root_group,
     reorder_roots,
     move_root_to_group,
-    work_map,
-    map_pins,
-    bring_archived_roots,
-    decline_archived_roots,
-    pin_map_node,
-    clear_map_pins,
-    work_timeline,
-    arrange_event,
-    branch_mentions,
-    mention_preview,
-    root_mentions,
-    relation_scenes,
     root_relations,
-    dismiss_mention,
     create_relation,
     deprecate_root,
     delete_root,
@@ -41,8 +41,8 @@ area! {
     set_root_type,
     set_root_context,
     edit_root_media,
-    fill_root,
     stop_fill,
+    fill_root,
     root_proposals,
     root_knowledge,
     map_edge,
@@ -54,6 +54,153 @@ area! {
     dismiss_suggestion,
     change_relation_end,
     change_relation_label,
+    root_properties,
+    change_root_property,
+    templates,
+    create_template,
+    rename_template,
+    arrange_template,
+    remove_template_property,
+    preview_template_holds,
+    change_template_holds,
+    delete_template,
+    preview_root_template,
+    change_root_template,
+    reset_template,
+    copy_template,
+    create_connection_root,
+    add_template_property,
+    change_template_property,
+    undo_template_change,
+}
+
+#[tauri::command]
+async fn addition_options(
+    engine: State<'_, Engine>,
+    work_id: String,
+    source: AdditionSource,
+) -> Reply<AdditionOptions> {
+    blocking(&engine, move |engine| {
+        engine.addition_options(&work_id, &source)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn addition_target(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<AdditionTarget> {
+    blocking(&engine, move |engine| {
+        engine.addition_target(&work_id, &root_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn add_to_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    request: AdditionRequest,
+) -> Reply<AdditionOutcome> {
+    blocking(&engine, move |engine| {
+        engine.add_to_root(&work_id, &request)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_addition_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    request: NewRootRequest,
+) -> Reply<AdditionOutcome> {
+    blocking(&engine, move |engine| {
+        engine.create_addition_root(&work_id, &request)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn undo_addition(engine: State<'_, Engine>, work_id: String, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.undo_addition(&work_id, &id)).await
+}
+
+#[tauri::command]
+async fn part_additions(
+    engine: State<'_, Engine>,
+    work_id: String,
+    document: String,
+) -> Reply<Vec<PartAddition>> {
+    blocking(&engine, move |engine| {
+        engine.part_additions(&work_id, &document)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn root_facts(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<Vec<RootFact>> {
+    blocking(&engine, move |engine| engine.root_facts(&work_id, &root_id)).await
+}
+
+/// The line of a root and its sources.
+#[tauri::command]
+async fn root_page(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<RootPageData> {
+    blocking(&engine, move |engine| engine.root_page(&work_id, &root_id)).await
+}
+
+/// The properties the roots of a work use.
+#[tauri::command]
+async fn used_properties(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<UsedProperty>> {
+    blocking(&engine, move |engine| engine.used_properties(&work_id)).await
+}
+
+/// Writes the line of a root.
+#[tauri::command]
+async fn describe_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    words: String,
+) -> Reply<String> {
+    blocking(&engine, move |engine| {
+        engine.describe_root(&work_id, &root_id, &base, &words)
+    })
+    .await
+}
+
+/// Takes a property out of a root.
+#[tauri::command]
+async fn remove_root_property(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    name: String,
+) -> Reply<RemovedProperty> {
+    blocking(&engine, move |engine| {
+        engine.remove_root_property(&work_id, &root_id, &base, &name)
+    })
+    .await
+}
+
+/// Takes a removal back.
+#[tauri::command]
+async fn undo_root_removal(engine: State<'_, Engine>, work_id: String, undo: String) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.undo_root_removal(&work_id, &undo)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -93,9 +240,8 @@ async fn create_root(
     name: String,
     group_id: Option<String>,
 ) -> Reply<RootView> {
-    let date = shell::decision_date();
     blocking(&engine, move |engine| {
-        engine.create_root(&work_id, &type_id, &name, &date, group_id.as_deref())
+        engine.create_root(&work_id, &type_id, &name, group_id.as_deref())
     })
     .await
 }
@@ -169,134 +315,6 @@ async fn move_root_to_group(
 }
 
 #[tauri::command]
-async fn work_map(
-    engine: State<'_, Engine>,
-    work_id: String,
-    group: Option<String>,
-    current: Option<String>,
-) -> Reply<MapView> {
-    blocking(&engine, move |engine| {
-        engine.work_map(&work_id, group.as_deref(), current.as_deref())
-    })
-    .await
-}
-
-#[tauri::command]
-async fn map_pins(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<MapPin>> {
-    blocking(&engine, move |engine| engine.map_pins(&work_id)).await
-}
-
-#[tauri::command]
-async fn pin_map_node(
-    engine: State<'_, Engine>,
-    work_id: String,
-    root_id: String,
-    x: f64,
-    y: f64,
-) -> Reply<Vec<MapPin>> {
-    blocking(&engine, move |engine| {
-        engine.pin_map_node(&work_id, &root_id, x, y)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn clear_map_pins(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
-    blocking(&engine, move |engine| engine.clear_map_pins(&work_id)).await
-}
-
-/// Brings the archive's notes of a type the kit has into the roots, as the author saw them proposed.
-#[tauri::command]
-async fn bring_archived_roots(
-    engine: State<'_, Engine>,
-    work_id: String,
-    fingerprint: String,
-) -> Reply<ArchivedReceipt> {
-    blocking(&engine, move |engine| {
-        engine.bring_archived_roots(&work_id, &fingerprint)
-    })
-    .await
-}
-
-/// Hides that proposal until the archive changes.
-#[tauri::command]
-async fn decline_archived_roots(
-    engine: State<'_, Engine>,
-    work_id: String,
-    fingerprint: String,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.decline_archived_roots(&work_id, &fingerprint)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn work_timeline(
-    engine: State<'_, Engine>,
-    work_id: String,
-    group: Option<String>,
-    current: Option<String>,
-) -> Reply<Timeline> {
-    blocking(&engine, move |engine| {
-        engine.work_timeline(&work_id, group.as_deref(), current.as_deref())
-    })
-    .await
-}
-
-#[tauri::command]
-async fn arrange_event(
-    engine: State<'_, Engine>,
-    work_id: String,
-    event_id: String,
-    base: String,
-    before: Option<String>,
-) -> Reply<Timeline> {
-    blocking(&engine, move |engine| {
-        engine.arrange_event(&work_id, &event_id, &base, before.as_deref())
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn branch_mentions(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-    paragraphs: Vec<vivarium_engine::MentionParagraph>,
-) -> Reply<Vec<vivarium_engine::MentionMark>> {
-    blocking(&engine, move |engine| {
-        engine.branch_mentions(&work_id, &branch_id, paragraphs)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn mention_preview(
-    engine: State<'_, Engine>,
-    work_id: String,
-    root_id: String,
-) -> Reply<vivarium_engine::PreviewRoot> {
-    blocking(&engine, move |engine| {
-        engine.mention_preview(&work_id, &root_id)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn root_mentions(
-    engine: State<'_, Engine>,
-    work_id: String,
-    root_id: String,
-    draft: Option<vivarium_engine::MentionDraft>,
-) -> Reply<vivarium_engine::RootMentions> {
-    blocking(&engine, move |engine| {
-        engine.root_mentions(&work_id, &root_id, draft)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn root_relations(
     engine: State<'_, Engine>,
     work_id: String,
@@ -309,32 +327,6 @@ pub(crate) async fn root_relations(
 }
 
 #[tauri::command]
-pub(crate) async fn relation_scenes(
-    engine: State<'_, Engine>,
-    work_id: String,
-    root_id: String,
-) -> Reply<vivarium_engine::RelationScenes> {
-    blocking(&engine, move |engine| {
-        engine.relation_scenes(&work_id, &root_id)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn dismiss_mention(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-    revision: String,
-    mark: vivarium_engine::MentionMark,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.dismiss_mention(&work_id, &branch_id, &revision, mark)
-    })
-    .await
-}
-
-#[tauri::command]
 async fn create_relation(
     engine: State<'_, Engine>,
     work_id: String,
@@ -342,9 +334,8 @@ async fn create_relation(
     second: String,
     label: String,
 ) -> Reply<NewRelation> {
-    let date = shell::decision_date();
     blocking(&engine, move |engine| {
-        engine.create_relation(&work_id, &first, &second, &label, &date)
+        engine.create_relation(&work_id, &first, &second, &label)
     })
     .await
 }
@@ -616,4 +607,230 @@ async fn change_relation_label(
         engine.change_relation_label(&work_id, &relation, &label)
     })
     .await
+}
+
+/// What a root says about itself, with its history.
+#[tauri::command]
+async fn root_properties(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+) -> Reply<RootProperties> {
+    blocking(&engine, move |engine| {
+        engine.root_properties(&work_id, &root_id)
+    })
+    .await
+}
+
+/// Makes one change to a root's properties or connections.
+#[tauri::command]
+async fn change_root_property(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    change: PropertyChange,
+) -> Reply<RootProperties> {
+    blocking(&engine, move |engine| {
+        engine.change_root_property(&work_id, &root_id, &base, &change)
+    })
+    .await
+}
+
+/// The templates of a work.
+#[tauri::command]
+async fn templates(engine: State<'_, Engine>, work_id: String) -> Reply<Vec<TemplateView>> {
+    blocking(&engine, move |engine| engine.templates(&work_id)).await
+}
+
+/// Makes or duplicates a template.
+#[tauri::command]
+async fn create_template(
+    engine: State<'_, Engine>,
+    work_id: String,
+    title: String,
+    group: Option<String>,
+    from: Option<String>,
+) -> Reply<String> {
+    blocking(&engine, move |engine| {
+        engine.create_template_in(&work_id, &title, group.as_deref(), from.as_deref())
+    })
+    .await
+}
+
+/// Renames a template.
+#[tauri::command]
+async fn rename_template(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    title: String,
+    group: Option<String>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.rename_template_in(&work_id, &id, &title, group.as_deref())
+    })
+    .await
+}
+
+/// Reorders a template's properties.
+#[tauri::command]
+async fn arrange_template(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    places: Vec<TemplatePlace>,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.arrange_template(&work_id, &id, &places)
+    })
+    .await
+}
+
+/// Takes a property out of a template.
+#[tauri::command]
+async fn remove_template_property(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    name: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.remove_template_property(&work_id, &id, &name)
+    })
+    .await
+}
+
+/// What changing what a property holds would link.
+#[tauri::command]
+async fn preview_template_holds(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    name: String,
+    holds: String,
+) -> Reply<HoldsPreview> {
+    blocking(&engine, move |engine| {
+        engine.preview_template_holds(&work_id, &id, &name, &holds)
+    })
+    .await
+}
+
+/// Changes what a property holds.
+#[tauri::command]
+async fn change_template_holds(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    name: String,
+    holds: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.change_template_holds(&work_id, &id, &name, &holds)
+    })
+    .await
+}
+
+/// Deletes a template.
+#[tauri::command]
+async fn delete_template(engine: State<'_, Engine>, work_id: String, id: String) -> Reply<u32> {
+    blocking(&engine, move |engine| engine.delete_template(&work_id, &id)).await
+}
+
+/// What another template would give a root.
+#[tauri::command]
+async fn preview_root_template(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    id: String,
+) -> Reply<TemplateSwitch> {
+    blocking(&engine, move |engine| {
+        engine.preview_root_template(&work_id, &root_id, &id)
+    })
+    .await
+}
+
+/// Gives a root another template.
+#[tauri::command]
+async fn change_root_template(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.change_root_template(&work_id, &root_id, &id)
+    })
+    .await
+}
+
+/// Puts a template back as the species has it.
+#[tauri::command]
+async fn reset_template(engine: State<'_, Engine>, work_id: String, id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.reset_template(&work_id, &id)).await
+}
+
+/// Copies a template to another work.
+#[tauri::command]
+async fn copy_template(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    to_work_id: String,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.copy_template(&work_id, &id, &to_work_id)
+    })
+    .await
+}
+
+/// Makes a connection into a relationship of its own.
+#[tauri::command]
+async fn create_connection_root(
+    engine: State<'_, Engine>,
+    work_id: String,
+    root_id: String,
+    base: String,
+    with: String,
+) -> Reply<NewRelation> {
+    blocking(&engine, move |engine| {
+        engine.create_connection_root(&work_id, &root_id, &base, &with)
+    })
+    .await
+}
+
+/// Adds a property to a template.
+#[tauri::command]
+async fn add_template_property(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    edit: TemplatePropertyEdit,
+) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        engine.add_template_property(&work_id, &id, &edit)
+    })
+    .await
+}
+
+/// Changes a property of a template.
+#[tauri::command]
+async fn change_template_property(
+    engine: State<'_, Engine>,
+    work_id: String,
+    id: String,
+    name: String,
+    edit: TemplatePropertyEdit,
+) -> Reply<u32> {
+    blocking(&engine, move |engine| {
+        engine.change_template_property(&work_id, &id, &name, &edit)
+    })
+    .await
+}
+
+/// Takes back the last change to templates or to a root's template.
+#[tauri::command]
+async fn undo_template_change(engine: State<'_, Engine>, work_id: String) -> Reply<()> {
+    blocking(&engine, move |engine| engine.undo_template_change(&work_id)).await
 }

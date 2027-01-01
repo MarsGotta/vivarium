@@ -346,6 +346,10 @@ readings: ReviewReading[],
  */
 storyTime: boolean,
 /**
+ * Whether the kit says who tells each text: a book of poems has no point of view to choose.
+ */
+pointOfView: boolean,
+/**
  * What the menu that inserts a block says and does in a branch, when the kit says it.
  */
 insert: InsertWords | null,
@@ -1233,18 +1237,6 @@ export interface BookReceipt { folder: string | null, files: string[], failed: B
  */
 picturesLeft: number, }
 
-export interface DatePart { year: number | null, beforeEra: boolean, month: number | null, day: number | null, }
-
-export type Understanding = { "kind": "date", from: DatePart, to: DatePart, approximate: boolean,
-/**
- * How a year before the era is written, «a. C.».
- */
-era: string,
-/**
- * A whole stretch of time was named, a century, rather than a date in it.
- */
-epoch: boolean, } | { "kind": "story" } | { "kind": "text" };
-
 export interface BookSummary { title: string,
 /**
  * Who wrote it, when the space says its name.
@@ -1270,6 +1262,10 @@ written: number, drafts: number, tables: number, pictures: number, charts: numbe
  * The blocks marked «Solo para mí», and the comments still open: they stay.
  */
 onlyMe: number, comments: number,
+/**
+ * The record of what was published is there and cannot be read: nothing is said of the last publication.
+ */
+recordUnread: boolean,
 /**
  * The day it was last marked as published, and the texts that say something else since.
  */
@@ -1757,6 +1753,10 @@ export interface KitChoice { id: string, name: string, description: string, intr
  */
 rootTypes: RootType[],
 /**
+ * Whether the author names the levels of a work of this kit herself.
+ */
+ownLevels: boolean,
+/**
  * What the three fields of the Zeed are called, when its species says; none keeps the usual names.
  */
 zeed: string[],
@@ -1794,7 +1794,11 @@ export type RootDecision = "pending" | "accepted" | "discarded";
 
 export interface RootIdeaCard { idea: RootIdea, decision: RootDecision, }
 
-export interface TreeDraft { id: string, details: TreeDetails, zeed: Zeed, turns: TreeTurn[], authored: string[], roots: RootIdeaCard[], }
+export interface TreeDraft { id: string, details: TreeDetails, zeed: Zeed, turns: TreeTurn[], authored: string[], roots: RootIdeaCard[],
+/**
+ * The day it was last left for later, as `YYYY-MM-DD`; none in one kept before the day was written.
+ */
+saved?: string, }
 
 export interface TreeReply { answer: string, zeed: Zeed, roots: RootIdea[],
 /**
@@ -1982,6 +1986,11 @@ export interface RootEdits {
  */
 blocks: BlockEdit[] | null,
 /**
+ * The `given` of the root she wrote the text over: it goes over no other text. Without it, the text is the one of the
+ * revision the save matches.
+ */
+given?: string,
+/**
  * The changed scalar fields.
  */
 fields: RootFieldEdit[],
@@ -2134,7 +2143,11 @@ deprecated: boolean,
  * The root's picture, relative to the root file, when it has one: what the lists and the map show in
  * place of its type's icon.
  */
-picture: string | null, }
+picture: string | null,
+/**
+ * How the root goes to the editorial team in a chat turn.
+ */
+context: RootContext, }
 
 export interface RootType {
 /**
@@ -2264,6 +2277,10 @@ unreadable: string | null,
  */
 revision: string,
 /**
+ * The token its text was given to its page at, or last saved at: the header may have been written since.
+ */
+given: string,
+/**
  * Why the header cannot be used, when the root is malformed.
  */
 fault: RootFault | null,
@@ -2271,10 +2288,6 @@ fault: RootFault | null,
  * The day the author confirmed the root, when they did.
  */
 verifiedAt: string | null,
-/**
- * How the root goes to the editorial team in a chat turn.
- */
-context: RootContext,
 /**
  * Whether the text opens with a data sheet (a table or list) whose keys are fields of the card: the card shows
  * those values, so the page may leave the sheet folded away. The text itself is never touched.
@@ -2472,6 +2485,16 @@ gains: string[],
  */
 keeps: string[], }
 
+export interface SpeciesChoice {
+/**
+ * Its id.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string, }
+
 export interface SpeciesLevel {
 /**
  * The id a branch keeps.
@@ -2550,7 +2573,19 @@ readings: string[],
 /**
  * Whether the work has its own `species.md`.
  */
-own: boolean, }
+own: boolean,
+/**
+ * Whether the app speaks of it as a story: a work with no `species.md` always does.
+ */
+narrative: boolean,
+/**
+ * Whether what is read of it are stories, as of short texts.
+ */
+shortTexts: boolean,
+/**
+ * The species the tree may be changed to, its own among them when it is one.
+ */
+choices: SpeciesChoice[], }
 
 export interface PropertyValueView {
 /**
@@ -3186,9 +3221,9 @@ branchId: string,
  */
 label: string,
 /**
- * Whether it is published.
+ * The gender of its level's noun, when it is published.
  */
-published: boolean,
+published: Gender | null,
 /**
  * The gender of its level's noun, when it is not published and is firm: approved, in a work
  * that comes out together.
@@ -3201,9 +3236,9 @@ moved: VoiceMoved | null, }
 
 export interface VoiceMoved {
 /**
- * The day the part last changed, as `YYYY-MM-DD`.
+ * When the part last changed, in seconds since 1970: only who shows it knows the day it was for the author.
  */
-date: string,
+at: number,
 /**
  * The sentence of the part that is closest to it, when there is one.
  */
@@ -3901,7 +3936,7 @@ roots: string[],
 /**
  * The roots' ids (their paths in the work), one for each name.
  */
-rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, } | { "kind": "archivedRoots", archived: ArchivedRoots, } | { "kind": "linksNowhere",
+rootIds: string[], } | { "kind": "connectionDown", service: Model, problem: ConnectionProblem, } | { "kind": "dictationModelPartial", received: number, total: number, } | { "kind": "ignoredType", id: string, } | { "kind": "indexStale", branches: number, } | { "kind": "versionsRefused" } | { "kind": "archivedRoots", archived: ArchivedRoots, } | { "kind": "linksNowhere",
 /**
  * What kind of place the file is: it says how the screen opens it.
  */
@@ -4223,10 +4258,6 @@ hint: string | null,
  */
 entries: NotebookEntry[],
 /**
- * The roots that declare what the section is about, for a kind the kit keeps in roots too.
- */
-ledger: LedgerRow[],
-/**
  * The notes that are there and cannot be read; only the notes' section has any.
  */
 unreadable: UnreadableNote[], }
@@ -4464,44 +4495,6 @@ title: string,
  * The blocks of each part, all of them.
  */
 parts: BlockEdit[][], }
-
-export interface LedgerRow {
-/**
- * The root's id.
- */
-id: string,
-/**
- * The root's name.
- */
-name: string,
-/**
- * Who knows it.
- */
-knows: LedgerKnows[],
-/**
- * Who does not.
- */
-unaware: string[], }
-
-export interface KnowledgeView {
-/**
- * The roots that declare who knows what or who does not, by name.
- */
-rows: LedgerRow[],
-/**
- * Old notebook entries about it, shown read-only until the author removes them.
- */
-notes: NotebookEntry[], }
-
-export interface LedgerKnows {
-/**
- * The name of the one who knows.
- */
-name: string,
-/**
- * Where it comes to be known, when the root names a part; none when it is known from the start.
- */
-since: string | null, }
 
 export interface OutlineStructure {
 /**
@@ -4827,6 +4820,10 @@ title: string,
  */
 text: string,
 /**
+ * Those of them that say no cap, and so are not applied.
+ */
+unread: string[],
+/**
  * The dialect that applies to its dialogue, with the author's lines under it: `neutro`,
  * `peninsular` or `rioplatense`, or none when nothing says.
  */
@@ -4837,6 +4834,10 @@ export interface StyleCapsView {
  * The lines under «Todas mis obras».
  */
 everywhere: string,
+/**
+ * Those of them that say no cap, and so are not applied.
+ */
+everywhereUnread: string[],
 /**
  * One entry per work of the space.
  */
@@ -5174,15 +5175,17 @@ export type BufferState = "onTime" | "ahead" | "behind";
 
 export type StripState = "published" | "today" | "planned" | "missed" | "quiet";
 
+export interface StripPart { branchId: string, name: string,
+/**
+ * Whether it came out that day; else it is planned for it.
+ */
+published: boolean, }
+
 export interface StripDay { day: WhereDay, state: StripState,
 /**
- * Whether something came out that day (today included).
+ * The parts out that day (today included), then the ones planned for it.
  */
-published: boolean,
-/**
- * The parts out or planned that day.
- */
-names: string[], }
+parts: StripPart[], }
 
 export interface DeliveryPlan {
 /**
@@ -5285,6 +5288,10 @@ practice: string | null, }
 
 export interface CloseNote {
 /**
+ * Its paragraph, as the editor names it: a press writes in it where it is.
+ */
+blockId: string,
+/**
  * The paragraph after its bold opening, in Markdown.
  */
 text: string,
@@ -5367,6 +5374,812 @@ confirm: PairingConfirm | null,
  * Whether the Mac accepts connections now.
  */
 listening: boolean, }
+
+export interface DraftAnchor { revision: string, index: number | null, paragraph: string, offset: number, }
+
+export type SecondReadingAsk = { "kind": "read",
+/**
+ * The part.
+ */
+branchId: string, } | { "kind": "start",
+/**
+ * The part.
+ */
+branchId: string,
+/**
+ * Why, and by which model, as the desktop asks.
+ */
+request: SecondReadingRequest, } | { "kind": "stop",
+/**
+ * The part.
+ */
+branchId: string, } | { "kind": "setting",
+/**
+ * What she chose.
+ */
+enabled: boolean | null, };
+
+export type CloseStep = { "kind": "read" } | { "kind": "prepare" } | { "kind": "decide",
+/**
+ * The proposal.
+ */
+proposalId: string,
+/**
+ * What she decided, as the desktop sends it.
+ */
+choice: CloseDecision, } | { "kind": "finish" };
+
+export interface ModelChoice {
+/**
+ * The task.
+ */
+task: Task,
+/**
+ * The model, or none for the default.
+ */
+model: string | null,
+/**
+ * The effort, or none for the default.
+ */
+effort: Effort | null, }
+
+export type LineChoice = { "kind": "confirm",
+/**
+ * Who speaks.
+ */
+speaker: string | null,
+/**
+ * To whom.
+ */
+addressee: string | null, } | { "kind": "dismiss" };
+
+export interface TreeRecord {
+/**
+ * The work's folder.
+ */
+workId: string,
+/**
+ * When she created the tree: the date the work's decision log gives its lines.
+ */
+date: string,
+/**
+ * The roots she accepted or discarded, in the conversation's order.
+ */
+roots: RootIdeaCard[], }
+
+export type PhoneRecord = { "kind": "card",
+/**
+ * The part's file in the space.
+ */
+path: string,
+/**
+ * The day of the decision.
+ */
+date: string,
+/**
+ * The card as she left it.
+ */
+comment: Comment,
+/**
+ * What the proposal said before she changed its words, when she did.
+ */
+proposed: string | null, } | { "kind": "deleted",
+/**
+ * The part's file in the space.
+ */
+path: string,
+/**
+ * The day she removed it.
+ */
+date: string,
+/**
+ * The card.
+ */
+id: string,
+/**
+ * The words it was about.
+ */
+quote: string, } | { "kind": "check",
+/**
+ * The part's file in the space.
+ */
+path: string,
+/**
+ * The day it ran.
+ */
+date: string,
+/**
+ * How many slips it found.
+ */
+warnings: number, } | { "kind": "ignore",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * What she did.
+ */
+edit: IgnoreEdit, } | { "kind": "unread",
+/**
+ * The part's file in the space.
+ */
+path: string,
+/**
+ * The day.
+ */
+date: string,
+/**
+ * Why there was none.
+ */
+reason: SecondReadingSkip,
+/**
+ * What made the app offer it.
+ */
+trigger: SecondReadingTrigger, } | { "kind": "keepAlias",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The alias.
+ */
+alias: string, };
+
+export type AiCall = { "type": "send",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The work the conversation belongs to.
+ */
+workId: string,
+/**
+ * The message, as the desktop sends it.
+ */
+request: ChatRequest, } | { "type": "watch",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string,
+/**
+ * The last version the phone has.
+ */
+seen: number, } | { "type": "conversations",
+/**
+ * The work.
+ */
+workId: string, } | { "type": "changeConversation",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string,
+/**
+ * What she changes of it.
+ */
+change: ConversationChange, } | { "type": "deleteConversation",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string, } | { "type": "restoreConversation",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string, } | { "type": "conversation",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string, } | { "type": "decide",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string,
+/**
+ * The proposal.
+ */
+proposalId: string,
+/**
+ * What she decided, with the exact text she accepts.
+ */
+action: ChatAction, } | { "type": "undo",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string,
+/**
+ * The card.
+ */
+proposalId: string, } | { "type": "stop",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The conversation.
+ */
+conversationId: string, } | { "type": "draft",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string,
+/**
+ * What she asks of the draft.
+ */
+action: DraftAction,
+/**
+ * Where a draft she asks for goes: by its words, for she may have written on while the request waited. The phone's engine
+ * gives it.
+ */
+anchor?: DraftAnchor, } | { "type": "read",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string,
+/**
+ * The readings, the revision and the passage.
+ */
+request: ReadingRequest, } | { "type": "reading",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string, } | { "type": "stopReading",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string, } | { "type": "secondReading",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The work; empty for the setting alone.
+ */
+workId: string,
+/**
+ * Claude is connected on the Mac.
+ */
+claude: boolean,
+/**
+ * Codex is connected on the Mac.
+ */
+codex: boolean,
+/**
+ * What she asks of it.
+ */
+ask: SecondReadingAsk, } | { "type": "draftState",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string, } | { "type": "discussTree",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The conversation, as the phone keeps it.
+ */
+draft: TreeDraft,
+/**
+ * What she says.
+ */
+question: string, } | { "type": "polish",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * What she chose, or none to read it.
+ */
+polish: boolean | null, } | { "type": "attribute",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The canon document.
+ */
+document: string, } | { "type": "attribution",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The canon document.
+ */
+document: string,
+/**
+ * The last version the phone has.
+ */
+seen: number, } | { "type": "decideLine",
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The canon document.
+ */
+document: string,
+/**
+ * The line's anchor.
+ */
+line: string,
+/**
+ * What she decided, with the exact names she confirms.
+ */
+action: LineChoice, } | { "type": "recordTree",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * What she decided.
+ */
+record: TreeRecord, } | { "type": "record",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * What she did.
+ */
+record: PhoneRecord, } | { "type": "models",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * What she chose, or none to read them.
+ */
+choice: ModelChoice | null, } | { "type": "spelling",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * What she changed, oldest first.
+ */
+edits: SpellingEdit[], } | { "type": "close",
+/**
+ * The phone's id for this request; empty for a step that only reads.
+ */
+id: string,
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part that closes.
+ */
+branchId: string,
+/**
+ * What she asks of the close.
+ */
+step: CloseStep, };
+
+export type AiReply = { "type": "started",
+/**
+ * The conversation the run writes in (`draft` for a draft).
+ */
+conversationId: string,
+/**
+ * The Mac had this request already and started nothing new.
+ */
+repeated: boolean, } | { "type": "progress",
+/**
+ * Grows with each change.
+ */
+version: number,
+/**
+ * The `Conversation`.
+ */
+conversation: Conversation,
+/**
+ * The run ended.
+ */
+done: boolean, } | { "type": "conversations",
+/**
+ * The conversations.
+ */
+items: Conversation[], } | { "type": "conversation",
+/**
+ * The conversation.
+ */
+conversation: Conversation, } | { "type": "stopped" } | { "type": "secondReading",
+/**
+ * «Segunda lectura antes de aprobar» is on.
+ */
+enabled: boolean,
+/**
+ * The `SecondReadingState` of the part; null when only the setting was asked.
+ */
+offer: SecondReadingState | null,
+/**
+ * The `SecondReadingRun`, or null when this Mac made none since it opened.
+ */
+run: SecondReadingRun | null, } | { "type": "draft",
+/**
+ * The state.
+ */
+state: DraftState, } | { "type": "reading",
+/**
+ * The Mac is reading the part now.
+ */
+running: boolean,
+/**
+ * The ids of the readings asked for, in order; empty when this Mac was not asked since it opened.
+ */
+asked: string[],
+/**
+ * The latest `ReviewProgress` of each reading that has started.
+ */
+progress: ReviewProgress[],
+/**
+ * The `LastReading` of the whole part, or null when it never was read.
+ */
+last: LastReading | null,
+/**
+ * The models that draft and chat: a reading by one of them is read by who writes.
+ */
+writers: Model[], } | { "type": "tree",
+/**
+ * The reply.
+ */
+reply: TreeReply, } | { "type": "polish",
+/**
+ * Whether it is on.
+ */
+polish: boolean,
+/**
+ * The `VoicePending[]` the closes left undecided: they wait in the Mac's hidden files, which no sync carries, so the
+ * answer brings them.
+ */
+pending: VoicePending[], } | { "type": "attribution",
+/**
+ * Grows when a run starts or ends.
+ */
+version: number,
+/**
+ * An attribution of the document runs now.
+ */
+running: boolean,
+/**
+ * How the last one ended (`ReviewStage`), when one ended since the Mac opened.
+ */
+stage: ReviewStage | null,
+/**
+ * The `CanonDocumentView`.
+ */
+view: CanonDocumentView, } | { "type": "recorded",
+/**
+ * The Mac had them already and wrote nothing.
+ */
+repeated: boolean, } | { "type": "models",
+/**
+ * The routes.
+ */
+routes: TaskRoute[],
+/**
+ * The `ModelCatalogue` of this Mac; null from a Mac from before.
+ */
+catalogue: ModelCatalogue | null, } | { "type": "spelling",
+/**
+ * The settings.
+ */
+settings: SpellingSettings, } | { "type": "close",
+/**
+ * The Mac's team is preparing it.
+ */
+running: boolean,
+/**
+ * How the last preparation a phone asked for ended (`ReviewStage`), when one ended since the Mac opened.
+ */
+stage: ReviewStage | null,
+/**
+ * The `CycleClose`.
+ */
+close: CycleClose, } | { "type": "refused",
+/**
+ * The reason, a word.
+ */
+reason: string,
+/**
+ * What the engine said, for a log and never for the author's eyes.
+ */
+detail: string, };
+
+export type QueuedKind = "chat" | "draft" | "tree" | "polish" | "canon" | "models" | "spelling";
+
+export interface Queued {
+/**
+ * The request's own id, which the Mac knows it by.
+ */
+id: string,
+/**
+ * When she asked, as the engine's clock says.
+ */
+at: string,
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part she was in.
+ */
+branchId: string,
+/**
+ * What it is.
+ */
+kind: QueuedKind,
+/**
+ * What she wrote, cut to a line for the queue to show.
+ */
+text: string,
+/**
+ * Whether the Mac still waits to be asked (`waiting`) or answered that it does not do it (`refused`).
+ */
+state: 'waiting' | 'refused',
+/**
+ * Why the Mac did not do it, when it said.
+ */
+reason: string | null,
+/**
+ * The request, as the Mac will be sent it.
+ */
+call: AiCall, }
+
+export interface FlushedOne {
+/**
+ * The request's id.
+ */
+id: string,
+/**
+ * The conversation the Mac started it in (`draft` for a draft).
+ */
+conversationId: string,
+/**
+ * The work.
+ */
+workId: string,
+/**
+ * The part.
+ */
+branchId: string, }
+
+export interface Flushed {
+/**
+ * The requests the Mac took, with what each started.
+ */
+sent: FlushedOne[],
+/**
+ * How many still wait.
+ */
+waiting: number,
+/**
+ * The Mac was busy and the rest wait for a later time.
+ */
+busy: boolean, }
+
+export type BringInCall = { "type": "offers" } | { "type": "view",
+/**
+ * The folder.
+ */
+folder: string, } | { "type": "propose",
+/**
+ * The phone's id for this request.
+ */
+id: string,
+/**
+ * The folder.
+ */
+folder: string, } | { "type": "group",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The group.
+ */
+kind: GroupKind,
+/**
+ * What she decided.
+ */
+decision: GroupDecision, } | { "type": "file",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The file, relative to the folder.
+ */
+path: string,
+/**
+ * What she decided.
+ */
+decision: FileDecision | null, } | { "type": "conflict",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The file, relative to the folder.
+ */
+path: string,
+/**
+ * What she chose.
+ */
+choice: ConflictChoice | null, } | { "type": "conflictTexts",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The file, relative to the folder.
+ */
+path: string, } | { "type": "correct",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The item.
+ */
+id: string,
+/**
+ * Its name.
+ */
+name: string,
+/**
+ * The label of a relationship.
+ */
+label: string | null, } | { "type": "kind",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The item.
+ */
+id: string,
+/**
+ * What it becomes.
+ */
+kind: BibleKind, } | { "type": "published",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The branch.
+ */
+id: string,
+/**
+ * The day, `AAAA-MM-DD`.
+ */
+day: string | null, } | { "type": "title",
+/**
+ * The folder.
+ */
+folder: string,
+/**
+ * The title.
+ */
+title: string, } | { "type": "apply",
+/**
+ * The folder.
+ */
+folder: string, } | { "type": "undo",
+/**
+ * The folder.
+ */
+folder: string, };
+
+export interface Asking {
+/**
+ * The AI is reading the folder now.
+ */
+running: boolean,
+/**
+ * How the last run ended, as the desktop's `ReviewStage` words it (`done`, `missing`, `signedOut`…), when one did.
+ */
+ended: string | null, }
+
+export type BringInReply = { "type": "offers",
+/**
+ * The offers.
+ */
+offers: MigrationOffer[], } | { "type": "view",
+/**
+ * The `Migration`.
+ */
+migration: Migration,
+/**
+ * How the request for its proposal stands.
+ */
+asking: Asking, } | { "type": "started",
+/**
+ * Nothing new was started.
+ */
+repeated: boolean, } | { "type": "texts",
+/**
+ * The two texts.
+ */
+texts: ConflictTexts, } | { "type": "applied",
+/**
+ * Why it could not go on, as the desktop words it.
+ */
+problem: MigrationProblem | null, } | { "type": "undone",
+/**
+ * The files that stayed.
+ */
+kept: string[], } | { "type": "refused",
+/**
+ * The reason, a word.
+ */
+reason: string,
+/**
+ * What the engine said, for a log and never for the author's eyes.
+ */
+detail: string, };
 
 export type SearchArea = "branches" | "roots" | "tree" | "notebook" | "material" | "conversations";
 
@@ -5454,7 +6267,7 @@ export type SearchPlace = { "area": "branches", branchId: string,
  */
 label: string,
 /**
- * How a line names it in short, «8 · Nora (III)».
+ * How a sentence names it, «8 (III)».
  */
 short: string,
 /**
@@ -6216,7 +7029,11 @@ export interface MapEdge { from: string, to: string, kind: MapEdgeKind, label: s
  */
 count: number | null, }
 
-export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: TypeInfo | null, }
+export interface MapView { nodes: MapNode[], edges: MapEdge[], types: RootType[], groups: MapGroup[], groupId: string | null, suggestedGroup: string | null, groupLevel: TypeInfo | null,
+/**
+ * The root that tells the group.
+ */
+narrator: string | null, }
 
 export type Placement = "words" | "arranged" | "unplaced";
 
@@ -6674,16 +7491,6 @@ hits: CanonHit[],
  */
 total: number, }
 
-export interface CanonImport {
-/**
- * The new document.
- */
-document: CanonDocument,
-/**
- * Where the original was kept, relative to the work.
- */
-original: string, }
-
 export interface MaterialPreview {
 /**
  * «interview», «transcript», «document», «web» or «image».
@@ -6813,6 +7620,36 @@ places: string[],
  * Who the scene names, the most named first.
  */
 present: string[], }
+
+export interface DatePart { year: number | null, beforeEra: boolean, month: number | null, day: number | null, }
+
+export type Understanding = { "kind": "date", from: DatePart, to: DatePart, approximate: boolean,
+/**
+ * How a year before the era is written, «a. C.».
+ */
+era: string,
+/**
+ * A whole stretch of time was named, a century, rather than a date in it.
+ */
+epoch: boolean, } | { "kind": "story" } | { "kind": "text" };
+
+export interface RootMoments {
+/**
+ * The roots that hold a moment, each with those properties.
+ */
+roots: MomentRoot[],
+/**
+ * What the words of each moment are understood to say, by the words.
+ */
+understood: Record<string, Understanding>, }
+
+export interface MomentRoot { id: string, properties: PropertyView[], }
+
+export interface FirstMention { rootId: string, branchId: string,
+/**
+ * The position of its paragraph in the branch.
+ */
+paragraph: number, }
 
 export type CellState = "absent" | "unseen" | "quiet" | "moved";
 
@@ -7380,7 +8217,7 @@ on: ViewDay | null, } | { "kind": "proposed" };
 
 export interface ViewCard {
 /**
- * The block the card is, as the editor names it: a double click edits it in place.
+ * The block the card is, as the editor names it: a press writes in it where it is.
  */
 blockId: string,
 /**
@@ -7687,7 +8524,7 @@ low: string,
  */
 high: string,
 /**
- * Its paragraph, when the text has one: a double click edits it, and moving the dial rewrites its marker.
+ * Its paragraph, when the text has one: a press writes in it, and moving the dial rewrites its marker.
  */
 blockId: string | null,
 /**
@@ -7805,6 +8642,20 @@ quotes: ToneQuoteView[],
  */
 notes: Block[], }
 
+export interface GuideMarkView {
+/**
+ * What heads its entry: its day, or the first cell of its row.
+ */
+title: string,
+/**
+ * What the entry says.
+ */
+note: string,
+/**
+ * Whether it names what is practised.
+ */
+worked: boolean, }
+
 export interface GuideItemView {
 /**
  * Its paragraph.
@@ -7825,16 +8676,25 @@ since: ViewDay | null,
 /**
  * How it is not done.
  */
-not: string | null,
+not: GuideExampleView | null,
 /**
  * How it is done.
  */
-so: string | null,
+so: GuideExampleView | null,
 /**
- * Each of the last parts the practice log has, oldest first: whether it names this; none when the log names it in
- * none of them.
+ * Each of the last parts the practice log has, oldest first; none when the log names this in none of them.
  */
-trace: boolean[] | null, }
+trace: GuideMarkView[] | null, }
+
+export interface GuideExampleView {
+/**
+ * Its paragraph.
+ */
+blockId: string,
+/**
+ * What it says after the words that lead it.
+ */
+text: string, }
 
 export interface GuideQuoteView {
 /**
@@ -8040,10 +8900,6 @@ card: string,
  */
 state: OutlineState,
 /**
- * The day it was published, as `YYYY-MM-DD`.
- */
-publishedOn: string | null,
-/**
  * The day it is planned for, as `YYYY-MM-DD`.
  */
 planned: string | null,
@@ -8060,7 +8916,7 @@ tone: number | null,
  */
 line: Run[],
 /**
- * That paragraph, as the editor names it: a double click edits it in place.
+ * That paragraph, as the editor names it: a press writes in it where it is.
  */
 lineBlock: string | null,
 /**
@@ -8603,7 +9459,7 @@ before: string,
  */
 text: string,
 /**
- * The document changed since the AI read it: there is nothing to apply.
+ * It no longer fits the document: there is nothing to apply.
  */
 stale: boolean, }
 
@@ -8788,6 +9644,10 @@ voice?: CloudArriving,
  */
 trees?: CloudArrivingTree[],
 /**
+ * Of the first upload: the title of the tree whose files go now.
+ */
+tree?: string,
+/**
  * Of a download that did not end: she pressed «Parar», so it was not cut and waits for her.
  */
 stopped?: boolean, }
@@ -8848,7 +9708,7 @@ device: string | null,
  */
 mineDevice: string | null,
 /**
- * When the first version was made, when its device is named.
+ * When the first version was made, when that is known.
  */
 mineAt: number | null, at: number, passages: CloudPassage[],
 /**
@@ -8921,6 +9781,8 @@ folder: string | null, }
 
 export type FileChangeKind = "added" | "changed" | "removed";
 
+export interface FileLevel { noun: string, gender: Gender, }
+
 export interface FileChange { path: string, kind: FileChangeKind,
 /**
  * The title its front matter gives it, as it was after the change (before it, when it went).
@@ -8930,6 +9792,10 @@ title: string | null,
  * The title of the tree it belongs to; none for what belongs to the space.
  */
 tree: string | null,
+/**
+ * Of a text of the tree that has one.
+ */
+level: FileLevel | null,
 /**
  * What changed in a text that was there before and still is.
  */
@@ -8972,6 +9838,10 @@ export interface CloudDay {
 day: string, changes: CloudChange[], }
 
 export interface CloudChangeDetail { before: string | null, after: string | null,
+/**
+ * The fields of its header that say something else, each by its name.
+ */
+data: OutsidePassage[],
 /**
  * Of a text that was joined: its new paragraphs, each with the device it came from.
  */
@@ -9049,6 +9919,116 @@ claudeOwn?: Effort[],
  * The same for Codex's.
  */
 codexOwn?: Effort[], }
+
+export interface Hunk {
+/**
+ * What the passage said where both started.
+ */
+base: string,
+/**
+ * What the Mac's version says.
+ */
+mac: string,
+/**
+ * What the phone's version says.
+ */
+phone: string, }
+
+export interface NoteConflict {
+/**
+ * The note's id.
+ */
+id: string,
+/**
+ * Her version on the phone.
+ */
+mine: Comment | null,
+/**
+ * The Mac's version.
+ */
+mac: Comment | null, }
+
+export interface ConflictView {
+/**
+ * The file's path in the space.
+ */
+path: string,
+/**
+ * Whether it is no text: only one side can be kept whole.
+ */
+binary: boolean,
+/**
+ * The passages that differ.
+ */
+hunks: Hunk[],
+/**
+ * Whether the phone holds the Mac's text to put in place of its own.
+ */
+hasMac: boolean,
+/**
+ * What tells these passages from any others: her choice carries it, and settles nothing else.
+ */
+stamp: string,
+/**
+ * For a note of the part both sides changed, her version and the Mac's.
+ */
+note?: NoteConflict, }
+
+export interface LeftView {
+/**
+ * Its path in the space; empty for the whole space.
+ */
+path: string,
+/**
+ * Why, a word: `big`, `linked`, `unreadable`, `name`, `sameName`, `many`, `typing`, `open`, `twice`, `again` or `failed`.
+ */
+reason: string,
+/**
+ * Whether it is so on the Mac, and not on the phone.
+ */
+onTheMac: boolean, }
+
+export interface SyncState {
+/**
+ * Files that differ from what the Mac last sent.
+ */
+files: number,
+/**
+ * Versions the Mac has not recorded.
+ */
+snapshots: number,
+/**
+ * Whether the phone has met the Mac, and no sync with it was left half done.
+ */
+based: boolean,
+/**
+ * The texts both sides changed, for the author to choose.
+ */
+conflicts: ConflictView[],
+/**
+ * Whether a list of what waits for her choice cannot be read: what it holds is neither shown nor written over.
+ */
+choicesUnread: boolean,
+/**
+ * What does not travel, or waits for another sync, each with its reason.
+ */
+left: LeftView[], }
+
+export type SyncStage = "looking" | "sending" | "merging" | "receiving";
+
+export interface SyncProgress {
+/**
+ * The stage.
+ */
+stage: SyncStage,
+/**
+ * How many are done.
+ */
+done: number,
+/**
+ * How many there are.
+ */
+total: number, }
 
 export type Appearance = "light" | "dark" | "system";
 
@@ -9198,7 +10178,7 @@ export type DictationModel = { "kind": "absent", total: number, } | { "kind": "p
 
 export type DictationFailure = "noModel" | "permissionDenied" | "noMicrophone" | "failed";
 
-export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" } | { "kind": "level", level: number, } | { "kind": "otherLanguage", language: string, } | { "kind": "text", text: string, } | { "kind": "failed", reason: DictationFailure, };
+export type DictationEvent = { "kind": "listening" } | { "kind": "transcribing" } | { "kind": "microphoneEnded" } | { "kind": "level", level: number, } | { "kind": "otherLanguage", language: string, } | { "kind": "text", text: string, } | { "kind": "failed", reason: DictationFailure, };
 
 export type ConversationChange = { "kind": "rename", title: string, } | { "kind": "pin", pinned: boolean, };
 
@@ -9248,8 +10228,6 @@ export type SceneEdit = { "kind": "split", after: string, } | { "kind": "join", 
 
 export type NoteEdit = { "kind": "new", title: string, text: string, } | { "kind": "entry", sort: string, title: string, about?: string, } | { "kind": "decide", text: string, } | { "kind": "change", title?: string, text?: string, } | { "kind": "mark", mark: DecisionMark, };
 
-export interface Moved { from: string, to: string, }
-
 export interface ShownProperty { name: string,
 /**
  * Whether a new root shows it.
@@ -9271,10 +10249,6 @@ names: Record<string, string>,
  * What it would replace, in words.
  */
 before?: string,
-/**
- * The branch it moved, once accepted: the screen follows the file that is open.
- */
-moved?: Moved,
 /**
  * Why the last attempt to accept it wrote nothing.
  */
@@ -9422,6 +10396,8 @@ export type ChatAction = { "kind": "accept", shown: ChatProposal, replacement: s
 export type UndoScope = { "kind": "chat", conversationId: string, } | { "kind": "close", branchId: string, };
 
 export interface ChatUpdate { workId: string, conversation: Conversation, }
+
+export interface ChatWriting { workId: string, conversationId: string, turn: ChatTurn, }
 
 export interface DraftNote { advances: string, invented: string, decided: string, }
 

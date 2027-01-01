@@ -2,9 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ToneDialView, ToneView } from '../../engine/bindings';
-import { dialAt, dialParagraph, dialPercent, dialStep, foundLine } from '../../rules/tone-guide';
-import { DocumentViewsStore } from '../../state/document-views.store';
-import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
+import { plainOf } from '../../rules/documents/document-views';
+import type { TipText } from '../../rules/tip';
+import { dialAt, dialParagraph, dialPercent, dialStep, foundLine } from '../../rules/documents/tone-guide';
+import { Tip } from '../../shared/tip';
+import { DocumentViewsStore } from '../../state/documents/document-views.store';
+import { PARAGRAPH_HOST } from '../../state/writing/paragraph-host';
+import type { NewParagraph } from '../../rules/documents/new-paragraph';
 import { DocRuns } from './doc-prose';
 import { InPlace } from './in-place';
 
@@ -17,14 +21,14 @@ import { InPlace } from './in-place';
 @Component({
   selector: 'vv-tone-dial',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, DocRuns, InPlace],
+  imports: [KiButton, KiIcon, DocRuns, InPlace, Tip],
   template: `
-    <div class="dn-dial" [vvInPlace]="dial().blockId ?? ''">
+    <div class="dn-dial" data-line [vvInPlace]="dial().blockId ?? ''">
       <h3>{{ dial().name }}</h3>
       <div #track class="dn-track" role="slider" [attr.tabindex]="dial().blockId ? 0 : -1" [attr.data-movable]="dial().blockId ? '' : null"
         [attr.aria-label]="dial().name" aria-valuemin="0" [attr.aria-valuemax]="scale()" [attr.aria-valuenow]="shown()"
-        [attr.aria-valuetext]="valueText()" [attr.title]="dial().blockId ? form() : null"
-        (pointerdown)="press($event)" (pointermove)="drag($event)" (pointerup)="release($event)" (pointercancel)="cancel()" (keydown)="key($event)" (dblclick)="$event.stopPropagation()">
+        [attr.aria-valuetext]="valueText()" [vvTip]="tip()"
+        (pointerdown)="press($event)" (pointermove)="drag($event)" (pointerup)="release($event)" (pointercancel)="cancel()" (keydown)="key($event)">
         @if (shown() !== null) {
           <s [style.width.%]="percent()"></s><i [style.left.%]="percent()"></i>
         }
@@ -34,7 +38,7 @@ import { InPlace } from './in-place';
         <p [vvRuns]="dial().text"></p>
       }
       @if (pending(); as fresh) {
-        <div class="new" [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="pending.set(null)"></div>
+        <div class="new" data-line [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="pending.set(null)"></div>
       } @else if (dial().value === null && dragging() === null) {
         <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="addLabel()" (click)="add()"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
       }
@@ -67,7 +71,11 @@ export class ToneDial {
     const value = this.shown();
     return value === null ? this.copy.dialEmpty : fill(this.copy.dialValue, { value: String(value), scale: String(this.scale()) });
   });
-  protected readonly form = computed(() => fill(this.copy.dialForm, { value: '3', scale: String(this.scale()) }));
+  /** What the author says of the dial at the point it stands. */
+  protected readonly tip = computed<TipText | null>(() => {
+    const { blockId, name, text } = this.dial();
+    return blockId ? { title: name, body: plainOf(text).trim(), foot: this.valueText() } : null;
+  });
   protected readonly addLabel = computed(() => fill(this.copy.addDial, { name: this.dial().name }));
 
   /** «Añadir»: a new paragraph for a dial the text lacks, or the track to place one whose paragraph says no position. */
@@ -141,7 +149,7 @@ export class ToneDial {
     <div class="dn-sec"><h2 class="vv-doc-h2">{{ copy.rules }} <span class="vv-meta">{{ copy.rulesHint }}</span></h2></div>
     <div class="dn-yn">
       <div class="dn-list" [vvInPlace]="tone().yes?.blockId ?? ''">
-        <h3 class="yes"><ki-icon name="circle-check" aria-hidden="true" />{{ copy.yes }}</h3>
+        <h3 class="yes" data-stays><ki-icon name="circle-check" aria-hidden="true" />{{ copy.yes }}</h3>
         @if (tone().yes; as list) {
           <ul>
             @for (rule of list.items; track $index) {
@@ -153,7 +161,7 @@ export class ToneDial {
         }
       </div>
       <div class="dn-list" [vvInPlace]="tone().never?.blockId ?? ''">
-        <h3><ki-icon name="circle-minus" aria-hidden="true" />{{ copy.never }}</h3>
+        <h3 data-stays><ki-icon name="circle-minus" aria-hidden="true" />{{ copy.never }}</h3>
         @if (tone().never; as list) {
           <ul>
             @for (rule of list.items; track $index) {

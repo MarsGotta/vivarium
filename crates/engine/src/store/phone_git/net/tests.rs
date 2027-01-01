@@ -5,8 +5,8 @@ use std::net::TcpListener;
 use std::sync::mpsc;
 use std::thread;
 
-use super::super::super::cloud::{Auth, Copy, RemoteError};
 use super::link::{Link, Service};
+use crate::store::remote::{Auth, Copy, RemoteError};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 

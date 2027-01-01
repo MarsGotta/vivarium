@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { answeredOf, answeredWords, asksAgain, differing, keepsBoth, versionPlaces } = await import('../../../ui/src/rules/two-versions.ts');
+const { answeredOf, answeredWords, asksAgain, differing, keepsBoth, versionPlaces } = await import('../../../ui/src/rules/writing/two-versions.ts');
 
 const marked = (first, second) => differing(first, second).map((spans, at) => spans.map(({ from, to }) => [first, second][at].slice(from, to)));
 

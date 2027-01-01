@@ -15,6 +15,8 @@ export const WORDS = 'Esto lo dicté sin teclado.';
 export const BUTTON = 'Dictar';
 export const STOP_BUTTON = 'Detener el dictado';
 export const PILL = 'Dictando en la parte (II)';
+/** The same notice when the words go to a field that is not the text of the part (E34). */
+export const PILL_OF_A_FIELD = 'Dictando';
 export const MISSING = 'Modelo de dictado sin descargar';
 export const CARD = 'Dictado local';
 

@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { ViewCard } from '../../engine/bindings';
-import { viewDay } from '../../rules/document-views';
+import { viewDay } from '../../rules/documents/document-views';
 import { DaysPipe, DocRuns } from './doc-prose';
 import { InPlace } from './in-place';
 
 /**
  * The recognised paragraphs of a document drawn the generic way, while its own view is still to come: the bold lead as the
- * card's name, the rest of the paragraph under it, and its marker, the days and the parts it names in the foot. A double
- * click edits the paragraph in place.
+ * card's name, the rest of the paragraph under it, and its marker, the days and the parts it names in the foot. A press
+ * writes in the paragraph where it is.
  */
 @Component({
   selector: 'vv-doc-cards',

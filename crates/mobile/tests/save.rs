@@ -102,7 +102,8 @@ fn a_save_changes_the_file_only_in_the_edited_paragraph_and_returns_the_new_revi
     let view = space.open_part("tidewater".to_owned(), part.clone())?;
     let (edits, old) = typed(&view.blocks_json, " despacio")?;
     let SaveOutcome::Saved {
-        revision, words, ..
+        revision,
+        reading_minutes,
     } = space.save_part(
         "tidewater".to_owned(),
         part.clone(),
@@ -119,7 +120,7 @@ fn a_save_changes_the_file_only_in_the_edited_paragraph_and_returns_the_new_revi
     let expected = String::from_utf8(before.clone())?.replacen(&old, &format!("{old} despacio"), 1);
     assert_eq!(after, expected.into_bytes());
     assert_eq!(after.len(), before.len() + " despacio".len());
-    assert_eq!(words, view.words + 1);
+    assert_eq!(reading_minutes, view.reading_minutes);
     assert_the_old_revision_is_a_conflict(&space, &part, &view)
 }
 
@@ -263,6 +264,55 @@ fn a_version_is_read_and_brought_back_with_the_text_of_now_kept() -> Tested {
     assert!(!now.blocks_json.contains("despacio"));
     let kept = texts_of(&space, &work, &part)?;
     assert!(kept.iter().any(|(_, text)| text.contains("y sin prisa")));
+    Ok(())
+}
+
+/// Whether some version of the part holds these words, now or in a moment: what another hand wrote is put in one by itself.
+fn a_version_says(space: &Space, part: &str, words: &str) -> Tested {
+    for _ in 0..300 {
+        if texts_of(space, "tidewater", part)?
+            .iter()
+            .any(|(_, text)| text.contains(words))
+        {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Err(format!("no version says «{words}»").into())
+}
+
+#[test]
+fn both_texts_are_in_a_version_when_she_has_to_choose_between_them() -> Tested {
+    let (dir, space, part) = opened()?;
+    let file = dir.path().join("tidewater").join(&part);
+    let view = space.open_part("tidewater".to_owned(), part.clone())?;
+    let theirs = format!("{}\nOtra mano.\n", fs::read_to_string(&file)?);
+    fs::write(&file, &theirs)?;
+    let (edits, old) = typed(&view.blocks_json, " mío")?;
+    assert!(space.keep_unsaved_text("tidewater".to_owned(), part.clone(), edits)?);
+    assert_eq!(fs::read_to_string(&file)?, theirs, "nothing is written");
+    a_version_says(&space, &part, &format!("{old} mío"))?;
+    a_version_says(&space, &part, "Otra mano.")
+}
+
+#[test]
+fn a_part_is_not_chosen_over_while_no_version_can_be_made_of_it() -> Tested {
+    let (dir, space, part) = opened()?;
+    let view = space.open_part("tidewater".to_owned(), part.clone())?;
+    let (edits, _) = typed(&view.blocks_json, " mío")?;
+    let keep = || space.keep_unsaved_text("tidewater".to_owned(), part.clone(), edits.clone());
+
+    // What the file already holds goes into a version like any other text.
+    let (same, _) = typed(&view.blocks_json, "")?;
+    assert!(space.keep_unsaved_text("tidewater".to_owned(), part.clone(), same)?);
+
+    // A join of her own left half done in the folder: git takes no version until it is over.
+    fs::write(dir.path().join(".git/MERGE_HEAD"), "")?;
+    assert!(keep().is_err(), "what she typed is in no version");
+
+    // Where the space keeps none, none is owed: she is told so and chooses.
+    fs::remove_dir_all(dir.path().join(".git"))?;
+    keep()?;
     Ok(())
 }
 

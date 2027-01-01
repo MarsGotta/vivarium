@@ -1,11 +1,11 @@
-import type { HealthFinding, Notebook, RetiredPlace, VoiceView, WorkView } from '@engine/bindings';
+import type { HealthFinding, Notebook, RetiredPlace, WorkView } from '@engine/bindings';
 
 import { calendarOf, readZoneFrom } from '@ui/rules/time';
 
-import { dayAt, nowIso, nowSeconds, pinClock, today, zoneSeconds } from '../src/model/clock';
-import { dayMonth, decisionCount, decisionRows, decisionTabs, filterDecisions, placesOf, unitOf } from '../src/model/cuaderno';
-import { healthMeta, healthRows, healthTitle } from '../src/model/health';
-import { gapCards, logRows, parseVoice, passageMeta, traitLine, traitName } from '../src/model/voice';
+import { dayAt, nowSeconds, pinClock, today, zoneSeconds } from '../src/platform/clock';
+import { dayMonth, decisionCount, decisionRows, decisionTabs, filterDecisions, placesOf } from '../src/features/notebook/cuaderno-model';
+import { healthMeta, healthRows, healthTitle } from '../src/features/story/health-model';
+import { exampleMeta, gapCards, logRows, parseVoice, passageMeta, traitLine, traitName } from '../src/features/voice/voice-model';
 import healthJson from './payloads/health-tidewater.json';
 import notebookJson from './payloads/notebook-tidewater.json';
 import retiredJson from './payloads/retired-tidewater.json';
@@ -36,13 +36,6 @@ describe('the author’s clock', () => {
     expect(Math.abs(nowSeconds() - Date.now() / 1000)).toBeLessThan(2);
   });
 
-  it('writes a moment in her own time, so that its first ten characters are her day', () => {
-    pinClock('2026-12-12T00:30:00+01:00');
-    expect(nowIso()).toBe('2026-12-12T00:30:00+01:00');
-    expect(nowIso().slice(0, 10)).toBe(today());
-    pinClock('2026-12-11T20:00:00-03:30');
-    expect(nowIso()).toBe('2026-12-11T20:00:00-03:30');
-  });
 });
 
 describe('the author’s time zone, asked of the device', () => {
@@ -56,7 +49,7 @@ describe('the author’s time zone, asked of the device', () => {
     at('2026-12-11T23:30:00Z');
     expect(zoneSeconds()).toBe(-new Date().getTimezoneOffset() * 60);
     expect(today()).toBe(dayAt(nowSeconds(), zoneSeconds()));
-    expect(Date.parse(nowIso())).toBe(Date.now());
+    expect(nowSeconds() * 1000).toBe(Date.now());
   });
 
   it('is the one she is in now when she travels with the app open', () => {
@@ -64,10 +57,8 @@ describe('the author’s time zone, asked of the device', () => {
     let zone = 3600;
     readZoneFrom(() => zone);
     expect(today()).toBe('2026-12-12');
-    expect(nowIso()).toBe('2026-12-12T00:30:00+01:00');
     zone = -5 * 3600;
     expect(today()).toBe('2026-12-11');
-    expect(nowIso()).toBe('2026-12-11T18:30:00-05:00');
     expect(calendarOf(nowSeconds()).day).toBe(11);
   });
 
@@ -76,7 +67,7 @@ describe('the author’s time zone, asked of the device', () => {
     const starts = Date.parse('2027-03-28T01:00:00Z') / 1000;
     readZoneFrom((seconds) => (seconds < starts ? 3600 : 7200));
     at('2027-03-27T22:30:00Z');
-    expect(nowIso()).toBe('2027-03-27T23:30:00+01:00');
+    expect(today()).toBe('2027-03-27');
     at('2027-03-28T22:30:00Z');
     expect(today()).toBe('2027-03-29');
     expect(calendarOf(Date.parse('2027-03-27T22:30:00Z') / 1000).day).toBe(27);
@@ -122,6 +113,7 @@ describe('Decisiones', () => {
 describe('Tu voz', () => {
   const kind = voice.kinds[0];
   if (!kind) throw new Error('the voice has a kind of writing');
+  afterEach(() => readZoneFrom(null));
 
   // Boards iPhoneVoz and iPhoneVozIdeal: a trait is its name and the first line of how it is; an old line reads as a name alone.
   it('reads the traits as a name and how each is', () => {
@@ -137,6 +129,21 @@ describe('Tu voz', () => {
 
   it('says where a passage was marked and when', () => {
     expect(kind.passages.map((passage) => passageMeta(passage, 2026))).toEqual(['Capítulo 5 (I) · marcado el 14 dic']);
+  });
+
+  it('says the day of her own calendar on which the part that had it changed', () => {
+    readZoneFrom(() => 3600);
+    // Half past midnight of the 14th for her: the 13th still in UTC.
+    const moved = { at: Date.parse('2026-12-14T00:30:00+01:00') / 1000, sentence: null };
+    const at = { workId: 'tidewater', branchId: 'part.md', label: 'Capítulo 5 (I)', published: 'feminine' as const, approved: null, moved };
+    const said = 'Capítulo 5 (I) · esta frase cambió el 14 dic';
+    expect(kind.passages.map((passage) => passageMeta({ ...passage, at }, 2026))).toEqual([said]);
+    expect(exampleMeta({ text: 'Nora calla.', label: '', at }, 2026)).toBe(said);
+  });
+
+  it('says «publicado» of a part whose noun is masculine', () => {
+    const at = { workId: 'tidewater', branchId: 'tema.md', label: 'Tema 3', published: 'masculine' as const, approved: null, moved: null };
+    expect(exampleMeta({ text: 'Nora calla.', label: '', at }, 2026)).toBe('Tema 3 · publicado');
   });
 
   it('draws the distance with the part she would cut apart', () => {

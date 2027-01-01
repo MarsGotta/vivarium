@@ -1,4 +1,4 @@
-/* PropRelacion: the section stands in the page of the text, so it takes the interface's face and sizes back from the prose. */
+/* Relacion: the section stands in the page of the text, so it takes the interface's face and sizes back from the prose. */
 .root-together {
   display: flex;
   flex-direction: column;
@@ -17,6 +17,7 @@
 
 .root-together h2 {
   margin: 28px 0 10px;
+  letter-spacing: normal;
   font-family: var(--vv-font-ui);
   font-size: var(--vv-text-ui);
   line-height: calc(20px * var(--vv-text-scale, 1));
@@ -35,6 +36,11 @@
 
 .root-together h2.latest-heading {
   margin: 28px 0 4px;
+}
+
+/* Alone, the line has no heading to set it apart from the text above. */
+.never-met {
+  margin-top: 16px;
 }
 
 .scene-line {

@@ -12,7 +12,7 @@ This page explains the screen and everything you do to the text itself. Read it 
 | Title bar, top | «Atrás» and «Adelante» (back, forward), where you are, «Mapa», «Métricas», and the actions on the part. |
 | Status bar, bottom | «Guardado» or «Sin guardar» (saved, unsaved), the copy in the cloud, spelling, «Salud: revisar» when the files need you, and «Dictar» (dictate). |
 
-The buttons at the two ends of the title bar show or hide the sidebar and the panel, and so do «Mostrar u ocultar el navegador» and «Mostrar u ocultar el panel» in the «Ver» menu. ⌘[ and ⌘] go back and forward. The author name at the foot of the sidebar opens «Biblioteca», «Tu voz», «Guía de práctica», «Copia en la nube» and «Ajustes» (settings).
+⌃⌘S shows or hides the sidebar and ⌥⌘0 the panel, as do the buttons at the two ends of the title bar and the «Ver» menu. ⌘[ and ⌘] go back and forward. The author name at the foot of the sidebar opens «Biblioteca», «Tu voz», «Guía de práctica», «Copia en la nube» and «Ajustes» (settings).
 
 ## Parts and levels
 
@@ -29,7 +29,7 @@ Right-click a branch for its menu.
 | «Preparar HTML y PDF…» | See [Publishing](publishing.md). |
 | «Mostrar en el Finder» | Shows its file. |
 | «Archivar…» | Takes it out of the tree, mentions, map and metrics, and renumbers what follows. The file stays. «Desarchivar» under «Archivadas» brings it back. |
-| «Eliminar…» | Takes it out of the tree and the folder. «Recuperar» under «Borrados», at the foot of the tree, brings it back. |
+| «Eliminar…» | Takes it out of the tree and the folder. «Recuperar» under «Borrados», at the foot of the tree, brings it back, and with a container, what it held. What the roots said of it is not written back. A file you put in its folder yourself stays there. |
 
 Something already published cannot be archived or deleted.
 
@@ -43,7 +43,7 @@ Type `@` to mention a root and `[[` to link another part.
 
 The handle beside a block has «Insertar un bloque debajo» (insert a block below) and a grip. Drag the grip to move the block, or onto another part in the sidebar to send it there. Click it for «Subir» (move up), «Bajar» (down), «Duplicar», «Eliminar», «Convertir en» (turn into), «Comentar», «Solo para mí» (only for me) and «Que salga» (let it go out).
 
-Select words to get a bar with «Negrita» (bold), «Cursiva» (italic), «Comentar», «Añadir a una raíz» (add to a root), «Preguntar a la IA» (ask the AI), «Esto es» (mark it as your voice) and «Escuchar» (listen).
+Select words to get a bar with «Negrita» (bold), «Cursiva» (italic), «Comentar», «Añadir a una raíz» (add to a root), «Preguntar a la IA» (ask the AI), «Escuchar» (listen) and «Esto es» (mark it as your voice).
 
 These typed shortcuts also work at the start of a line.
 
@@ -58,7 +58,7 @@ In a tree where a leading hyphen is set to dialogue, `-` becomes the dash «—�
 
 ## Scene breaks
 
-A line with `***` is a change of scene. It is shown as a break on the page, and goes out as one in the copied text, the HTML and the PDF.
+A line with `***` is a change of scene. It is shown as a break on the page, and goes out as one in the copied text, the HTML and the PDF. A line with `---` only divides the text: no scene starts there.
 
 ## Notes to yourself
 
@@ -81,11 +81,11 @@ Vivarium underlines spelling mistakes without AI, and the status bar counts them
 
 «Escuchar» (⌥⌘L) reads the text aloud with the voices of your Mac. It has pause, previous and next sentence, «Velocidad» (speed) and «Voz» (voice). It uses no AI. It is not available from the keyboard in focus mode.
 
-To dictate, press the microphone in the status bar or ⌥ Space. The first time, download the model under «Dictado local» (local dictation). macOS asks for permission to use the microphone. The audio is not saved and does not leave your Mac.
+To dictate, press the microphone in the status bar or ⌥ Space. The first time, download the model under «Dictado local» (local dictation). macOS asks for permission to use the microphone. The words are written where you began, even if you are writing somewhere else when they arrive. If they can no longer go there, a notice keeps them for you to copy. A dictation lasts ten minutes at most; if the microphone stops before you do, what it heard is written and a notice says so. The audio is not saved and does not leave your Mac.
 
 ## Versions
 
-Vivarium saves your text a couple of seconds after you stop typing. It also keeps versions, which you can go back to: after five minutes without typing, when you accept a proposal and when you close a cycle. They need versions to be on in your author space.
+Vivarium saves your text a couple of seconds after you stop typing, and at once when you quit. It also keeps versions, which you can go back to: after five minutes without typing, when you accept a proposal and when you close a cycle. They need versions to be on in your author space.
 
 - To name one yourself, press ⌥⌘S («Guardar versión con nombre…»).
 - To see them, open «Más acciones del ciclo» («⋯») and choose «Ver versiones de esta rama».

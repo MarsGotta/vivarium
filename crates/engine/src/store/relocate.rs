@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use rustix::fs::{RenameFlags, renameat_with};
 use vivarium_core::{composed, normalize_name};
 
-use super::{Directory, Store, remove_empty_dir};
+use super::{Directory, SavedFile, Store, remove_empty_dir};
 
 pub(super) fn rename(from: (&File, &str), to: (&File, &str)) -> io::Result<()> {
     renameat_with(
@@ -28,16 +28,21 @@ fn split(path: &str) -> (&str, &str) {
     path.rsplit_once('/').unwrap_or(("", path))
 }
 
-fn rename_across(space: &Directory, from: &str, to: &str) -> io::Result<()> {
+fn rename_across(store: &Store, space: &Directory, from: &str, to: &str) -> io::Result<()> {
+    let proof = store.review_move(&space.path().join(from), &space.path().join(to));
     let source = space.parent_of(Path::new(from), false)?;
     let target = space.parent_of(Path::new(to), true)?;
-    rename((&source, split(from).1), (&target, split(to).1))
+    rename((&source, split(from).1), (&target, split(to).1))?;
+    if let Some(proof) = proof {
+        proof.done();
+    }
+    Ok(())
 }
 
 /// Writes each name of the path the new way, from the first folder down. A folder that is there both ways, as an iPhone allows, keeps
 /// both, and only the file goes to the other. A name that differs only in how its accents are written is the same one to the disk,
 /// and stays as it is.
-fn respell(space: &Directory, from: &str, to: &str) -> io::Result<()> {
+fn respell(store: &Store, space: &Directory, from: &str, to: &str) -> io::Result<()> {
     let mut parent = PathBuf::new();
     let (old, new): (Vec<&str>, Vec<&str>) = (from.split('/').collect(), to.split('/').collect());
     for (at, (was, is)) in old.iter().zip(&new).enumerate() {
@@ -50,10 +55,10 @@ fn respell(space: &Directory, from: &str, to: &str) -> io::Result<()> {
         if composed(was) != composed(is) && there(was) {
             if there(is) {
                 let rest = [&new[..at], &old[at..]].concat().join("/");
-                return rename_across(space, &rest, to);
+                return rename_across(store, space, &rest, to);
             }
-            let folder = space.parent_of(&parent.join(was), false)?;
-            rename((&folder, was), (&folder, is))?;
+            let now = [&new[..at], &old[at..=at]].concat().join("/");
+            rename_across(store, space, &now, &new[..=at].join("/"))?;
         }
         parent.push(is);
     }
@@ -67,15 +72,25 @@ impl Store {
             return Err(io::Error::other("the space's directory changed"));
         }
         if normalize_name(from) == normalize_name(to) {
-            respell(space, from, to)?;
+            respell(self, space, from, to)?;
         } else {
-            rename_across(space, from, to)?;
+            rename_across(self, space, from, to)?;
         }
         let gone = space.path().join(from);
         self.pending
             .retain(|(waiting, _), _| !waiting.starts_with(&gone));
         self.own.moved(&gone, &space.path().join(to));
         Ok(())
+    }
+
+    /// Has the next version hold a file at the place it was taken to, and not at the one it left. A folder is not read: the next sync
+    /// puts what is in it in the history.
+    pub(crate) fn keep_move(&mut self, space: &Directory, from: &str, to: &str) {
+        let Ok(bytes) = space.read(Path::new(to)) else {
+            return;
+        };
+        self.wait_for_version(SavedFile::removed(&space.path().join(from)));
+        self.wait_for_version(SavedFile::new(&space.path().join(to), bytes));
     }
 }
 

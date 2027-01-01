@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { viewName, viewNewsWords, viewRows } = await import('../../../ui/src/rules/work-views.ts');
+const { viewName, viewNewsWords, viewRows } = await import('../../../ui/src/rules/story/work-views.ts');
 
 test('E168 · folded, only the view on screen stays in sight; open, they are all there', () => {
   const shown = ['chronology', 'discoveries', 'calendar'];

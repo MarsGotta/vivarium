@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiButton, KiDialog } from '@kimen/angular';
 import { es, fill } from '../copy/es';
 import { joinWith } from '../rules/phrases';
-import { HeldForms } from '../state/held-forms';
-import { WorkStore } from '../state/work.store';
+import { HeldForms } from '../state/library/held-forms';
+import { AppClosing } from './app-closing';
 
 /** The question when she closes the app with a form half filled in: she stays on it, or closes without its words. */
 @Component({
@@ -19,17 +19,17 @@ import { WorkStore } from '../state/work.store';
       </ki-dialog>
     }
   `,
-  styleUrl: '../features/workspace/conflict-dialog.css',
+  styleUrl: '../features/writing/versions/conflict-dialog.css',
 })
 export class UnsavedDialog {
   protected readonly forms = inject(HeldForms);
-  private readonly work = inject(WorkStore);
+  private readonly closing = inject(AppClosing);
   protected readonly copy = es.unsaved;
   protected readonly body = computed(() => fill(this.copy.body, { where: joinWith(this.forms.asking() ?? [], this.copy.and) }));
 
   /** Her words stay in their forms until the app is really closed: something else may still keep it open. */
   protected close(): void {
     this.forms.asking.set(null);
-    void this.work.closeApp(true);
+    void this.closing.close(true);
   }
 }

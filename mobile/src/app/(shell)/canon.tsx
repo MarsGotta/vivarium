@@ -1,7 +1,7 @@
-import { MaterialView } from '../../screens/Material';
-import { tabs } from '../../model/copy';
-import { ReadFrame } from '../../screens/ReadFrame';
-import { useWorkViews } from '../../screens/Vistas';
+import { MaterialView } from '../../features/material/Material';
+import { tabs } from '../../copy/copy';
+import { ReadFrame } from '../../features/roots/ReadFrame';
+import { useWorkViews } from '../../space/use-work-views';
 import { ListGaps } from '../../ui/skeletons';
 
 export default function Screen() {

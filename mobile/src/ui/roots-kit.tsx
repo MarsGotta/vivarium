@@ -1,11 +1,10 @@
 // The pieces the Raíces boards share (`iPhoneRaiz`, `iPhoneRelacion`, `iPhoneCronologia`, `iPhoneCanon` and their iPad pairs): the
-// avatar, the sheet's rows, the tags, the bars along the story and the 44 point text button.
+// avatar, the bars along the story and the 44 point text button.
 import { type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePalette, type Palette } from '../theme/palette';
 import { Icon } from './Icon';
-import { prose } from './kit';
 import { WaitMark } from './waits';
 
 /** The ink and the fill of a thread tone, 0 to 3. */
@@ -36,49 +35,6 @@ export function Ini({ text, icon, size = 28, toneAt, ring, testID }: { text: str
       {icon ? <Icon name={icon} size={Math.round(size * 0.4)} color={colours.ink} /> : (
         <Text maxFontSizeMultiplier={1.2} style={{ fontSize: font, fontWeight: '600', letterSpacing: font * 0.02, color: colours.ink }}>{text}</Text>
       )}
-    </View>
-  );
-}
-
-/** `.vm-hero`: the avatar, the name in Literata and the line that says what it is. */
-export function Hero({ initials, name, line, toneAt, said }: { /** The name as it is drawn, when a result of the search marks it. */ said?: ReactNode; initials: string; name: string; line: string; toneAt: number }) {
-  const p = usePalette();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 4, marginHorizontal: 4, marginBottom: 14 }}>
-      <Ini text={initials} size={64} toneAt={toneAt} />
-      <View style={{ flex: 1 }}>
-        <Text accessibilityRole="header" style={[prose(true, 28), { fontSize: 28, lineHeight: 34, color: p.ink }]}>
-          {said ?? name}
-        </Text>
-        <Text style={{ marginTop: 2, fontSize: 14, lineHeight: 20, color: p.ink3 }}>{line}</Text>
-      </View>
-    </View>
-  );
-}
-
-/** `.vm-tags`: the names a root answers to. */
-export function Tags({ items, draw = (item) => item }: { items: readonly string[]; draw?: (item: string) => ReactNode }) {
-  const p = usePalette();
-  if (!items.length) return null;
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginHorizontal: 4, marginBottom: 6 }}>
-      {items.map((item) => (
-        <View key={item} style={{ height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: p.sunk, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 14, color: p.ink2 }}>{draw(item)}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** `.vm-kv`: a row of the sheet, its name in 96 points and its value beside it. */
-export function Kv({ label, children, first }: { label: string; children: ReactNode; first?: boolean }) {
-  const p = usePalette();
-  return (
-    <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 11, paddingHorizontal: 16 }}>
-      {first ? null : <View style={{ position: 'absolute', top: 0, left: 16, right: 0, height: 1, backgroundColor: p.line }} />}
-      <Text style={{ width: 96, fontSize: 15, lineHeight: 22, color: p.ink3 }}>{label}</Text>
-      <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
     </View>
   );
 }

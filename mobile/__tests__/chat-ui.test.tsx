@@ -6,16 +6,16 @@ import { cloneElement } from 'react';
 import renderer, { act } from 'react-test-renderer';
 import type { ChatProposal, Conversation } from '@engine/bindings';
 
-import type { Queued } from '../src/model/ai';
-import { ChatBody } from '../src/review/chat';
-import type { ChatController } from '../src/review/use-chat';
+import type { Queued } from '../src/features/team/ai';
+import { ChatBody } from '../src/features/team/chat';
+import type { ChatController } from '../src/features/team/use-chat';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 let mockQueue: Queued[] = [];
 const mockDiscard = jest.fn();
-jest.mock('../src/lib/ai-context', () => ({
+jest.mock('../src/features/team/ai-context', () => ({
   useAi: () => ({ queue: mockQueue, client: { discard: mockDiscard, askAgain: jest.fn() }, refresh: jest.fn(), standing: 'ready' }),
 }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -45,7 +45,7 @@ const conversation = (stage: 'thinking' | 'done' = 'done', status: ChatProposal[
 }) as Conversation;
 
 function controller(over: Partial<ChatController> = {}): ChatController {
-  return { standing: 'ready', conversations: [], current: conversation(), trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), pick: jest.fn(), running: false, conversationId: 'c1', ...over } as ChatController;
+  return { standing: 'ready', conversations: [], queued: mockQueue, current: conversation(), trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), pick: jest.fn(), running: false, conversationId: 'c1', ...over } as ChatController;
 }
 
 const page = (chat: ChatController) => (
@@ -114,7 +114,7 @@ describe('the chat sheet', () => {
     expect(texts(tree).some((line) => line.includes('Aceptada'))).toBe(true);
   });
   it('says in one line there is no Mac, and keeps what she wrote with its state', () => {
-    mockQueue = [{ id: 'r1', at: 'x', workId: 'w', branchId: 'b', kind: 'chat', text: 'Pregunta mientras no estás', state: 'waiting', reason: null }];
+    mockQueue = [{ id: 'r1', at: 'x', workId: 'w', branchId: 'b', kind: 'chat', text: 'Pregunta mientras no estás', state: 'waiting', reason: null, call: { type: 'stop', workId: 'w', conversationId: 'c' } }];
     const chat = controller({ standing: 'none', current: null, conversationId: null });
     const tree = draw(chat);
     expect(byId(tree, 'chat-standing')).toHaveLength(1);

@@ -2,43 +2,50 @@
 //! current voice and the ideal voice for each kind of writing, the distance between them and a dated
 //! log. Every write goes through the store.
 
+pub(crate) mod api;
 pub(crate) mod edits;
 pub(crate) mod memory;
+pub(crate) mod payload;
 pub(crate) mod phone;
+pub(crate) mod preferences;
+pub(crate) mod style;
+pub(crate) mod traits;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use vivarium_core::{
-    Document, Gap, LogEntry, Passage, Trait, add_gap, add_passage, append_log, declared, field,
-    gaps, insert_trait, kept_text, log_entries, new_file, new_index, new_log, passages,
-    replace_trait, split, trait_items, trait_line, with_declared,
+    Document, Gap, LogEntry, Passage, Trait, add_gap, add_passage, append_log, declared, gaps,
+    insert_trait, kept_text, log_entries, new_file, new_index, new_log, passages, replace_trait,
+    split, trait_items, trait_line, with_declared,
 };
 
-use crate::engine::compose_markdown;
-use crate::error::EngineError;
-use crate::kit::VoiceKind;
-use crate::payload::{
-    BlockEdit, CloseProposal, Run, VoiceChange, VoiceExample, VoiceGap, VoiceKindView, VoiceLog,
-    VoicePassage, VoiceToward, VoiceTrait, VoiceView,
+use crate::base::error::EngineError;
+use crate::kit::{self, VoiceKind};
+use crate::store::layout::{VOICE, blocked};
+use crate::store::{self, Directory, Store, read_setting, write_setting};
+use crate::text::blocks::{self, compose_markdown};
+use crate::text::payload::{Block, BlockEdit, Run};
+use crate::tree;
+use crate::voice::payload::{
+    VoiceChange, VoiceExample, VoiceGap, VoiceKindView, VoiceLog, VoicePassage, VoiceToward,
+    VoiceTrait, VoiceView,
 };
-use crate::store::{self, Directory, Store};
+use crate::writing::taken_back;
 
-/// The author space's folder for the voice. A work that already has this name keeps it.
-pub(crate) const FOLDER: &str = "voice";
 const SETTING: &str = "voicePolish";
 
 fn file(role: &str, kind: &str) -> PathBuf {
-    Path::new(FOLDER).join(role).join(format!("{kind}.md"))
+    Path::new(VOICE).join(role).join(format!("{kind}.md"))
 }
 
 fn log_path() -> PathBuf {
-    Path::new(FOLDER).join("log.md")
+    Path::new(VOICE).join("log.md")
 }
 
 fn index_path() -> PathBuf {
-    Path::new(FOLDER).join("index.md")
+    Path::new(VOICE).join("index.md")
 }
 
 /// Where a change to the voice lands, relative to the author space.
@@ -146,17 +153,6 @@ pub(crate) fn skill_sources(
     Ok(Some((current, read(space, &log_path())?)))
 }
 
-/// Whether an `index.md` is the voice's own, which is typed `Voice`, and not a work's.
-pub(crate) fn is_voice_index(source: &str) -> bool {
-    field(split(source).front, "type").as_deref() == Some("Voice")
-}
-
-/// Whether a work already uses the voice's folder name, so the voice cannot be kept there.
-pub(crate) fn blocked(root: &Path) -> bool {
-    std::fs::read_to_string(root.join(FOLDER).join("index.md"))
-        .is_ok_and(|source| !is_voice_index(&source))
-}
-
 pub(crate) fn ensure_index(store: &mut Store, space: &Directory) -> Result<(), EngineError> {
     if blocked(space.path()) {
         return Err(EngineError::Invalid(
@@ -186,22 +182,15 @@ fn record(
     put(store, space, &path, &append_log(&source, &entry))
 }
 
-/// Whether the close may propose changes toward the ideal voice, or the new choice.
-pub(crate) fn polish(
-    root: &Path,
-    store: &mut Store,
-    next: Option<bool>,
-) -> Result<bool, EngineError> {
-    let (_lock, mut file) = store::review::space_settings(root)?;
-    let mut data = file.decode::<Map<String, Value>>()?.unwrap_or_default();
-    if let Some(next) = next {
-        if data.get(SETTING) != Some(&Value::Bool(next)) {
-            data.insert(SETTING.into(), Value::Bool(next));
-            file.save(store, &data)?;
-        }
-        return Ok(next);
-    }
-    Ok(data.get(SETTING).and_then(Value::as_bool).unwrap_or(false))
+/// Whether the close may propose changes toward the ideal voice.
+pub(crate) fn polish(root: &Path) -> Result<bool, EngineError> {
+    Ok(read_setting(root, SETTING)?.unwrap_or(false))
+}
+
+/// Keeps her choice about polishing her voice.
+pub(crate) fn choose_polish(root: &Path, store: &mut Store, next: bool) -> Result<(), EngineError> {
+    write_setting(root, store, SETTING, Some(&next))?;
+    Ok(())
 }
 
 /// The dated log, newest first, with the version that brings back what a line took away.
@@ -238,24 +227,16 @@ pub(crate) fn keeps_files(root: &Path, kind: &VoiceKind) -> bool {
 }
 
 /// The voice as it stands on disk, for one kind of writing.
-pub(crate) fn view(
-    root: &Path,
-    store: &mut Store,
-    kind: &VoiceKind,
-) -> Result<VoiceView, EngineError> {
-    view_of(root, store, &[kind])
+pub(crate) fn view(root: &Path, kind: &VoiceKind) -> Result<VoiceView, EngineError> {
+    view_of(root, &[kind])
 }
 
 /// The voice as it stands on disk, for each of `kinds` of writing.
-pub(crate) fn view_of(
-    root: &Path,
-    store: &mut Store,
-    kinds: &[&VoiceKind],
-) -> Result<VoiceView, EngineError> {
+pub(crate) fn view_of(root: &Path, kinds: &[&VoiceKind]) -> Result<VoiceView, EngineError> {
     let space = Directory::open(root)?;
     if blocked(root) {
         return Ok(VoiceView {
-            polish: polish(root, store, None)?,
+            polish: polish(root)?,
             blocked: true,
             kinds: Vec::new(),
             log: Vec::new(),
@@ -264,7 +245,7 @@ pub(crate) fn view_of(
     }
     let log = log_lines(&space)?;
     Ok(VoiceView {
-        polish: polish(root, store, None)?,
+        polish: polish(root)?,
         blocked: false,
         kinds: kinds
             .iter()
@@ -276,8 +257,8 @@ pub(crate) fn view_of(
 }
 
 /// The blocks the editor shows for a field of the voice.
-fn field_blocks(markdown: &str) -> Vec<crate::payload::Block> {
-    crate::engine::blocks_of(&Document::parse(markdown.to_owned()))
+fn field_blocks(markdown: &str) -> Vec<Block> {
+    blocks::blocks_of(&Document::parse(markdown.to_owned()))
 }
 
 fn trait_views(source: &str) -> Vec<VoiceTrait> {
@@ -419,10 +400,11 @@ pub(crate) fn edit_declared(
     }
 }
 
-/// What the voice would hold if the author accepted this proposal, and the hash of what it holds now.
+/// What the voice would hold if the author accepted `change` with the words `proposed` (or `edited`, her own) for the
+/// passage `quote`, and the hash of what it holds now.
 pub(crate) fn accepted(
     space: &Directory,
-    proposal: &CloseProposal,
+    (proposed, quote): (&str, &str),
     change: &VoiceChange,
     edited: Option<&str>,
     date: &str,
@@ -440,14 +422,14 @@ pub(crate) fn accepted(
             VoiceToward::Ideal => new_file("distance", &change.kind_name),
         },
     };
-    let text = edited.unwrap_or(&proposal.replacement);
+    let text = edited.unwrap_or(proposed);
     let next = match change.toward {
         VoiceToward::Current => accepted_trait(&source, change, text)?,
         VoiceToward::Ideal => add_gap(
             &source,
             &Gap {
                 title: text.to_owned(),
-                text: proposal.quote.clone(),
+                text: quote.to_owned(),
                 cut: change.cut.clone(),
                 work: change.work.clone(),
                 place: change.place.clone(),
@@ -581,25 +563,24 @@ pub(crate) fn space_of(work: &Directory) -> io::Result<Directory> {
     )
 }
 
-/// The most of each list `describe` hands the agent, so a long voice stays a summary.
+/// The most of each list `describe` hands the assistant, so a long voice stays a summary.
 const CAP: usize = 12;
-/// The most traits `describe` hands the agent.
+/// The most traits `describe` hands the assistant.
 const TRAITS: usize = 30;
 /// The longest passage `describe` quotes whole.
 const PASSAGE_CHARS: usize = 400;
 
-/// The voice an agent reads in any editorial run: what is in it and whether it may propose toward the
+/// The voice an assistant reads in any editorial run: what is in it and whether it may propose toward the
 /// ideal, with the examples behind each gap, the author's marked passages with their work and place,
 /// what the author confirmed or declined of the voice comments, and what the practice guide asks now.
 /// Only the summary of each is given: the full texts stay in the files.
 pub(crate) fn describe(
     root: &Path,
-    store: &mut Store,
     kit: &vivarium_core::Kit,
     kind: &VoiceKind,
     work: &Directory,
 ) -> Result<String, EngineError> {
-    let voice = view(root, store, kind)?;
+    let voice = view(root, kind)?;
     let space = Directory::open(root)?;
     let kind = voice.kinds.into_iter().next();
     let declined = memory::Memory::read(&space)?.declined;
@@ -627,7 +608,7 @@ pub(crate) fn describe(
     Ok(json.to_string())
 }
 
-/// The traits as an agent reads them, the heaviest first.
+/// The traits as an assistant reads them, the heaviest first.
 fn current_traits(kind: &VoiceKindView) -> Vec<Value> {
     kind.items
         .iter()
@@ -650,7 +631,7 @@ fn clip(text: &str) -> String {
 
 /// What the author's practice guide says they practise now, when the kit has a guide and it says.
 fn practice_now_line(space: &Directory, kit: &vivarium_core::Kit) -> Option<String> {
-    let config = crate::kit::preparation(kit)?;
+    let config = kit::preparation(kit)?;
     let source = read(space, Path::new(&config.practice_guide)).ok()??;
     vivarium_core::practice_now(&source, &config.practice_now)
 }
@@ -659,17 +640,13 @@ fn practice_now_line(space: &Directory, kit: &vivarium_core::Kit) -> Option<Stri
 /// real and they took the fix) and the ones they declined (the passage is theirs), read from the
 /// decision journal and the comments' labels.
 fn evidence(work: &Directory) -> serde_json::Value {
-    let journal = work
-        .read(Path::new(".vivarium/decisions.jsonl"))
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .unwrap_or_default();
+    let journal = tree::decision_journal(work);
     let (mut confirmed, mut rejected) = (Vec::new(), Vec::new());
-    let taken = crate::taken_back::undone(work);
+    let taken = taken_back::undone(work);
     for line in journal.lines().rev() {
         let entry: Value = serde_json::from_str(line).unwrap_or_default();
         if entry["kind"] == "acceptComment"
-            && crate::taken_back::id_of(&entry).is_some_and(|id| taken.contains(id))
+            && taken_back::id_of(&entry).is_some_and(|id| taken.contains(id))
         {
             continue;
         }
@@ -705,9 +682,38 @@ fn is_voice_comment(work: &Directory, entry: &Value) -> bool {
         })
 }
 
+/// The kinds of writing whose voice the space shows: the first kit's, and each other kit's when
+/// the space has a work of it or already keeps a voice for it.
+pub(crate) fn kinds_of(root: &Path) -> Vec<&'static VoiceKind> {
+    let works: Vec<&str> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| kit::of_work(&entry.path()))
+        .map(|data| data.kit.id.as_str())
+        .collect();
+    kinds_for(root, &works)
+}
+
+/// The same, when the kits of the space's works are already known.
+pub(crate) fn kinds_for(root: &Path, works: &[&str]) -> Vec<&'static VoiceKind> {
+    kit::registry()
+        .iter()
+        .enumerate()
+        .filter(|(at, data)| {
+            *at == 0 || works.contains(&data.kit.id.as_str()) || keeps_files(root, &data.voice)
+        })
+        .map(|(_, data)| &data.voice)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kit;
+    use crate::library::space;
+    use crate::store::layout::VOICE;
+    use crate::store::layout::blocked;
 
     fn kind() -> VoiceKind {
         VoiceKind {
@@ -781,7 +787,7 @@ mod tests {
             &kind(),
             &passage("Ninguna estaba hecha."),
         )?;
-        let voice = view(space.path(), &mut store, &kind())?;
+        let voice = view(space.path(), &kind())?;
         let [only] = voice.kinds.as_slice() else {
             return Err("one kind of writing".into());
         };
@@ -797,7 +803,7 @@ mod tests {
     #[test]
     fn a_work_called_voice_is_never_written_into() -> Result<(), Box<dyn std::error::Error>> {
         let space = tempfile::tempdir()?;
-        let folder = space.path().join(FOLDER);
+        let folder = space.path().join(VOICE);
         std::fs::create_dir_all(&folder)?;
         let index = "---\nokf_version: \"0.3\"\ntitle: Mi voz\n---\n";
         std::fs::write(folder.join("index.md"), index)?;
@@ -807,11 +813,11 @@ mod tests {
         assert!(
             phone::edit_current(&mut store, space.path(), &kind(), "Uno", "2026-12-09").is_err()
         );
-        assert!(view(space.path(), &mut store, &kind())?.blocked);
+        assert!(view(space.path(), &kind())?.blocked);
         assert_eq!(std::fs::read_to_string(folder.join("index.md"))?, index);
         assert!(!folder.join("log.md").exists());
         assert!(!folder.join("ideal").exists());
-        let works = crate::space::works(space.path(), &crate::kit::default_kit()?.kit);
+        let works = space::works(space.path(), &kit::default_kit()?.kit);
         assert_eq!(
             works
                 .iter()
@@ -831,11 +837,11 @@ mod tests {
         mark(&mut store, space.path(), &kind(), &passage)?;
         std::fs::remove_file(space.path().join("voice/log.md"))?;
         mark(&mut store, space.path(), &kind(), &passage)?;
-        let voice = view(space.path(), &mut store, &kind())?;
+        let voice = view(space.path(), &kind())?;
         assert_eq!(voice.log.len(), 1);
         assert_eq!(voice.kinds[0].passages.len(), 1);
         mark(&mut store, space.path(), &kind(), &passage)?;
-        assert_eq!(view(space.path(), &mut store, &kind())?.log.len(), 1);
+        assert_eq!(view(space.path(), &kind())?.log.len(), 1);
         Ok(())
     }
 
@@ -843,9 +849,9 @@ mod tests {
     fn polish_is_off_until_the_author_turns_it_on() -> Result<(), Box<dyn std::error::Error>> {
         let space = tempfile::tempdir()?;
         let mut store = Store::default();
-        assert!(!polish(space.path(), &mut store, None)?);
-        assert!(polish(space.path(), &mut store, Some(true))?);
-        assert!(polish(space.path(), &mut store, None)?);
+        assert!(!polish(space.path())?);
+        choose_polish(space.path(), &mut store, true)?;
+        assert!(polish(space.path())?);
         Ok(())
     }
 
@@ -855,7 +861,7 @@ mod tests {
         let mut store = Store::default();
         phone::edit_current(&mut store, space.path(), &kind(), "Uno\nDos", "2026-12-09")?;
         phone::edit_current(&mut store, space.path(), &kind(), "Dos\nTres", "2026-12-10")?;
-        let voice = view(space.path(), &mut store, &kind())?;
+        let voice = view(space.path(), &kind())?;
         assert_eq!(voice.kinds[0].traits, ["Dos", "Tres"]);
         let kinds: Vec<_> = voice.log.iter().map(|entry| entry.kind.as_str()).collect();
         assert_eq!(kinds, ["removed", "added", "added", "added"]);
@@ -867,7 +873,7 @@ mod tests {
             "2026-12-10",
         )?;
         assert_eq!(
-            view(space.path(), &mut store, &kind())?.kinds[0].declared,
+            view(space.path(), &kind())?.kinds[0].declared,
             "Quiero esto."
         );
         Ok(())

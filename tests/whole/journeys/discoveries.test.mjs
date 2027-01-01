@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { group, guide, inDiscoveries, KEY, panel, PART, press, root, said, story, toast, until, WORK, write } from '../support/discoveries.mjs';
 import { openCard, openPart, pressIn, search, shows } from '../support/add-to-root.mjs';
 import { eventually, openView } from '../support/ui.mjs';
+import { slow } from '../support/waits.mjs';
 
 const file = (space) => readFileSync(path.join(space, KEY), 'utf8');
 
@@ -21,13 +22,13 @@ test('E169 · a moment with no place is chosen in the panel, goes to «Lo que vi
   const coming = await group(browser, 'coming');
   assert.ok(coming.indexOf('6 (I)') < coming.indexOf('6 (II)'), coming);
   assert.match(file(space), /in: \.\.\/\.\.\/branches\/ep4-low-tide\/ch-06-nora\/part-1\.md/);
-  await press(browser, 'vv-who-knows vv-toast ki-button', 'Deshacer');
+  await press(browser, 'vv-notices ki-button', 'Deshacer');
   await eventually(() => file(space), (text) => text === before, { message: 'the root as it was' });
 }));
 
 test('E170 · «Recorrido» keeps what was chosen, puts it where who reads is ahead and tells its history', () => inDiscoveries(async (browser) => {
   await press(browser, 'vv-who-knows [data-group="undecided"] button.row', 'La llave');
-  await press(browser, 'vv-who-knows .vv-seg button', 'Recorrido');
+  await press(browser, 'vv-who-knows .vv-seg ki-segment', 'Recorrido');
   await until(() => said(browser), 'Quien lee va por delante');
   await until(() => said(browser), 'Sin decidir');
   await until(() => panel(browser), 'Hasta ahora');
@@ -37,7 +38,7 @@ test('E170 · «Recorrido» keeps what was chosen, puts it where who reads is ah
   assert.match(told, /Lena se entera Elegir dónde/);
   const marks = await browser.execute(() => [...document.querySelectorAll('vv-who-knows .line button.mark')].map((mark) => mark.innerText.replace(/\s+/g, ' ').trim()));
   assert.ok(marks.some((mark) => mark.includes('Elegir')) && marks.some((mark) => mark.includes('6 (II)')), marks.join(' | '));
-  await press(browser, 'vv-who-knows .vv-seg button', 'Momentos');
+  await press(browser, 'vv-who-knows .vv-seg ki-segment', 'Momentos');
 }));
 
 test('E142 · «Quién lo sabe» on any root shows its moments, and a change from the view changes that root', () => inDiscoveries(async (browser, space) => {
@@ -66,8 +67,8 @@ test('E173 · a deleted part sends its moment back to «Sin decidir dónde», wh
   await until(() => group(browser, 'coming'), 'Theo se entera.');
   await browser.execute((work, id) => window.__TAURI_INTERNALS__.invoke('delete_branch', { workId: work, branchId: id }), WORK, PART.four);
   await eventually(() => file(space), (text) => text.includes('was: 6 (II)'), { message: 'where it was, written' });
-  await press(browser, 'vv-who-knows .vv-seg button', 'Recorrido');
-  await press(browser, 'vv-who-knows .vv-seg button', 'Momentos');
+  await press(browser, 'vv-who-knows .vv-seg ki-segment', 'Recorrido');
+  await press(browser, 'vv-who-knows .vv-seg ki-segment', 'Momentos');
 }));
 
 test('E159 · in a guide, what is explained in a part shows there and what never is stays undecided', () => inDiscoveries(async (browser) => {
@@ -127,6 +128,25 @@ test('E172 · marking it on a sentence moves what was planned to this part and w
   await pressIn(browser, 'Añadir');
   await eventually(() => file(space), (written) => /theo\.md, value: knows, since: [^}]*part-2\.md/.test(written) && !written.includes('planned'), { message: 'it happened here' });
   assert.match(file(space), /Iris caminaba delante, con las manos hundidas/);
+}));
+
+test('E172 · added before «Descubrimientos» has been read, it is still the moment that was planned, moved here', () => inDiscoveries(async (browser, space) => {
+  await inPart(browser);
+  await slow(browser, 'discoveries', 3000);
+  await openCard(browser, 0, 'Iris caminaba delante, con las manos hundidas');
+  await search(browser, 'llave');
+  await browser.keys(['Enter']);
+  await shows(browser, 'Alguien se entera aquí');
+  await browser.execute(() => {
+    const select = document.querySelector('vv-root-card vv-keep-options ki-select');
+    select.value = [...select.querySelectorAll('ki-option')].find((option) => option.textContent.trim() === 'Theo').getAttribute('value');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const before = file(space);
+  await pressIn(browser, 'Añadir');
+  await eventually(() => file(space), (written) => written !== before, { message: 'written' });
+  assert.match(file(space), /theo\.md, value: knows, since: [^}]*part-2\.md/);
+  assert.doesNotMatch(file(space).split('theo.md')[1].split('- {')[0], /planned/, 'nothing is left to come');
 }));
 
 test('E160 · what is named before it is explained is said in Métricas too, and «Está bien así» sets it aside everywhere', () => inDiscoveries(async (browser) => {

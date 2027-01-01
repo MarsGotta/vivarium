@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { KiAlert, KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { NotebookStore } from '../../state/notebook.store';
+import { NotebookStore } from '../../state/notebook/notebook.store';
 
 /**
  * Says over the page that the Cuaderno could not be read, over whatever was read before and with the way to try again,

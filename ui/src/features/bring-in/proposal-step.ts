@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { KiAlert, KiButton, KiIcon, KiProgress } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { GroupKind, MigrationGroup } from '../../engine/bindings';
-import { draftNotes } from '../../rules/bring-in';
-import { MigrationStore } from '../../state/migration.store';
+import { draftNotes } from '../../rules/bring-in/bring-in';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { BringInDecisions } from './decisions';
 import { BringInProblem } from './problem';
 import { ItemCard } from './item-card';

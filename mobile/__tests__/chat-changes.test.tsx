@@ -4,8 +4,8 @@ import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import renderer, { act } from 'react-test-renderer';
 import type { ChangeCard, ChangeItem } from '@engine/bindings';
 
-import { cardCall, undoCall } from '../src/model/ai';
-import { Changes, type CardDoing } from '../src/review/changes';
+import { cardCall, undoCall } from '../src/features/team/ai';
+import { Changes, type CardDoing } from '../src/features/team/changes';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const rename = (status: ChangeItem['status'] = 'open'): ChangeItem => ({

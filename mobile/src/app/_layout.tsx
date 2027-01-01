@@ -11,16 +11,17 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { CloudProvider } from '../lib/cloud-provider';
-import { AiProvider } from '../lib/ai-context';
-import { HubProvider } from '../lib/hub-context';
-import { LookProvider } from '../lib/look-context';
-import { RecordedErrors } from '../lib/record-boundary';
-import { SearchProvider } from '../lib/search-provider';
-import { SpaceProvider } from '../lib/space-context';
-import { SyncProvider } from '../lib/sync-context';
-import { HeldNotesWriter } from '../notes/use-notes';
-import { ConflictSheet } from '../screens/ConflictSheet';
+import { CloudProvider } from '../features/cloud/cloud-provider';
+import { AiProvider } from '../features/team/ai-context';
+import { HubProvider } from '../features/phone/hub-context';
+import { LeavingKeeper } from '../space/leaving';
+import { LookProvider } from '../features/settings/look-provider';
+import { RecordedErrors } from '../platform/record-boundary';
+import { SearchProvider } from '../features/search/search-provider';
+import { SpaceProvider } from '../space/space-context';
+import { SyncProvider } from '../features/phone/sync-context';
+import { HeldNotesWriter } from '../features/notebook/notes/use-notes';
+import { ConflictSheet } from '../features/phone/ConflictSheet';
 import { PROSE_FACES } from '../theme/faces';
 import { paletteFor, useScheme } from '../theme/palette';
 import { selectVivariumTheme, vivariumGroup } from '../theme/vivarium-theme';
@@ -47,10 +48,20 @@ export default function Layout() {
           <LookProvider>
           <SearchProvider>
           <StatusBar style={bar} />
-          <Stack screenOptions={{ headerShown: false, statusBarStyle: bar, contentStyle: { backgroundColor: paletteFor(scheme).window }, animation: 'fade' }} />
+          <Stack
+            screenOptions={({ route }) => ({
+              headerShown: false,
+              statusBarStyle: bar,
+              contentStyle: { backgroundColor: paletteFor(scheme).window },
+              animation: 'fade',
+              // The welcome may be under the shell, and a swipe back to it would take the writing screen away with what she typed last.
+              gestureEnabled: route.name !== '(shell)',
+            })}
+          />
           {process.env.EXPO_PUBLIC_E2E === '1' ? <E2eLaunch /> : null}
           <ConflictSheet />
-              <HeldNotesWriter />
+          <HeldNotesWriter />
+          <LeavingKeeper />
           </SearchProvider>
           </LookProvider>
           </AiProvider>

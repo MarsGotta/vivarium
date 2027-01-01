@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { RootStore } from '../../state/root.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
 
 @Component({
   selector: 'vv-root-group-name',
@@ -13,7 +13,7 @@ import { RootStore } from '../../state/root.store';
 export class RootGroupName {
   readonly type = input.required<string>();
   readonly closed = output<void>();
-  private readonly roots = inject(RootStore);
+  private readonly rootList = inject(RootCatalogueStore);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   protected readonly copy = es.roots;
   protected readonly busy = signal(false);
@@ -34,7 +34,7 @@ export class RootGroupName {
     this.busy.set(true);
     this.failed.set(false);
     try {
-      await this.roots.createGroup(this.type(), name);
+      await this.rootList.createGroup(this.type(), name);
       this.closed.emit();
     } catch {
       this.failed.set(true);

@@ -14,9 +14,10 @@
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--vv-s2) 12px;
 }
 
 h2, h3 {
@@ -42,4 +43,5 @@ h2, h3 {
 .propose {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
 }

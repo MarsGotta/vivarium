@@ -315,9 +315,6 @@ export async function blocksOf(browser) {
   return blocks;
 }
 
-/** Command-Z in the editor, as the author presses it. */
-export const pressUndo = (browser) => page(browser, 'shortcut', 'z');
-
 // ── What a slip's mark may cover ──────────────────────────────────────────────────────────────────
 
 /**

@@ -1,6 +1,6 @@
 // What the rotation's proof compares, kept apart from the run so Jest can read it: everything she wrote and chose must be the same
 // after a turn, and only the window, and with it the layout, may change.
-import type { SaveState } from '../model/part';
+import type { SaveState } from '../space/part';
 
 /** What the screen holds of her writing at one moment: the editor's blocks as JSON, how many edits she made, what is selected
  * (as JSON, or null), whether the screen calls it saved, the window's size and the shell it gives. */

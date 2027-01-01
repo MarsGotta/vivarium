@@ -14,6 +14,8 @@ import { reviewFromMenu, decisionLines, DECISIONS, markedBytes, openDialogFromTi
 import { CLOSE_PART_2, OLDER_TEXT, PART_1, TEXT, WHERE, whereWeAreFile } from '../support/resume.mjs';
 import { bytes, git, snapshot, splitBranch, text } from '../support/space.mjs';
 import { closeWork, eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
+import { refuseNext } from '../support/refusals.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const latest = (space) => git(space, 'rev-parse', 'HEAD');
 const statuses = (space) => pending(space).map(({ status }) => status);
@@ -224,6 +226,41 @@ test('close-8, close-9 · finishing waits for pending decisions', () => withClos
   assertVersion(space, head);
 }));
 
+test('close-9 · «Ahora no», pressed once while a decision is on its way, leaves when it is saved', () => withClose({}, async ({ browser, space }) => {
+  await publish(browser);
+  await ready(browser);
+  await slow(browser, 'decide_cycle_close', 1500);
+  await accept(browser, rootTarget);
+  await eventually(() => answersHeld(browser), Boolean, { interval: 20, message: 'the decision on its way' });
+  await page(browser, 'click', 'Ahora no');
+  await waitForExit(browser);
+  assert.deepEqual(statuses(space), ['accepted', 'pending']);
+}));
+
+test('close-9 · a decision refused after «Ahora no» keeps the close open and says why on its card', () => withClose({}, async ({ browser, space }) => {
+  await publish(browser);
+  await ready(browser);
+  writeFileSync(path.join(space, WHERE), whereWeAreFile('Nora quema las cartas.'));
+  await slow(browser, 'decide_cycle_close', 1500);
+  await accept(browser, stateTarget);
+  await eventually(() => answersHeld(browser), Boolean, { interval: 20, message: 'the decision on its way' });
+  await page(browser, 'click', 'Ahora no');
+  await waitForText(browser, 'El texto cambió desde esta propuesta; no se ha aplicado.');
+  assert.deepEqual(statuses(space), ['pending', 'pending']);
+}));
+
+test('close-9 · a finish that fails after «Ahora no» keeps the close open and says so', () => withClose({}, async ({ browser, space }) => {
+  await publish(browser);
+  await ready(browser);
+  await applyBoth(browser, space);
+  await refuseNext(browser, 'finish_cycle_close');
+  await slow(browser, 'finish_cycle_close', 1500);
+  await finish(browser);
+  await eventually(() => answersHeld(browser), Boolean, { interval: 20, message: 'the version on its way' });
+  await page(browser, 'click', 'Ahora no');
+  await waitForText(browser, 'No se pudo guardar la versión.');
+}));
+
 for (const edited of [false, true]) {
   test(`close-${edited ? '6' : '4'} · Where we are preserves its front matter`, () => withClose({}, async ({ browser, space }) => {
     await publish(browser);
@@ -285,6 +322,8 @@ test('close-8, close-20 · only Tidewater joins the named version and other stag
   writeFileSync(path.join(space, '.git/info/exclude'), '\n.vivarium/\n', { flag: 'a' });
   writeFileSync(path.join(space, ROOT_FILE), '\nNota del autor.\n', { flag: 'a' });
   git(space, 'add', ROOT_FILE);
+  // What another program wrote goes into a version of its own once it has been quiet: only then does the count of the close's begin.
+  await eventually(() => git(space, 'log', '-1', '--format=%s').trim(), (last) => last === 'Cambio hecho fuera de Vivarium', { message: 'her note in a version' });
   await publish(browser);
   await ready(browser);
   await applyBoth(browser, space);
@@ -442,21 +481,27 @@ test('close-9 · quitting versions other parts while a close is deferred', () =>
   assert.deepEqual(log.map(({ kind, branch }) => [kind, branch]), [['unlock', PART_1.slice(WORK.length + 1)], ['check', PART_1.slice(WORK.length + 1)]]);
 }));
 
-test('close-6 · editing one word keeps the other bytes in a multiline proposal', () => withClose({ review: 'close-crlf' }, async ({ browser, space }) => {
-  const before = text(space, WHERE);
-  await publish(browser);
-  await ready(browser);
-  const original = 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.';
-  await action(browser, 'Editar', stateTarget);
-  await browser.execute(() => {
-    const input = document.querySelector('vv-cycle-close ki-textarea').shadowRoot.querySelector('textarea');
-    const start = input.value.indexOf('asomar');
-    input.setRangeText('salir', start, start + 'asomar'.length);
-    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+test('close-6 · editing one word keeps the other words of a multiline proposal, with the line breaks of its file', () => {
+  // The file ends its lines with CRLF and the assistant proposes bare newlines, which is also what the field gives back.
+  const crlf = (space) => writeFileSync(path.join(space, WHERE), whereWeAreFile(OLDER_TEXT).replaceAll('\n', '\r\n'));
+  return withClose({ review: 'close-crlf', prepare: crlf }, async ({ browser, space }) => {
+    const before = text(space, WHERE);
+    await publish(browser);
+    await ready(browser);
+    await action(browser, 'Editar', stateTarget);
+    await browser.execute(() => {
+      const input = document.querySelector('vv-cycle-close ki-textarea').shadowRoot.querySelector('textarea');
+      const start = input.value.indexOf('asomar');
+      input.setRangeText('salir', start, start + 'asomar'.length);
+      input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    });
+    await accept(browser, stateTarget);
+    await waitForText(browser, '1 de 2 aceptadas');
+    const written = 'Nora no suelta las cartas;\r\nIris ha visto el cordel salir\r\ndel abrigo.';
+    const after = text(space, WHERE);
+    assert.equal(after, before.replace(OLDER_TEXT, written));
+    assert.equal(after.split('\r\n').length, after.split('\n').length, 'every line still ends in CRLF');
+    assert.equal(decisions(space)[0].proposal, written);
+    assert.equal(decisions(space)[0].edited, true);
   });
-  await accept(browser, stateTarget);
-  await waitForText(browser, '1 de 2 aceptadas');
-  const expected = original.replace('asomar', 'salir');
-  assert.equal(text(space, WHERE), before.replace(OLDER_TEXT, expected));
-  assert.equal(decisions(space)[0].proposal, expected);
-}));
+});

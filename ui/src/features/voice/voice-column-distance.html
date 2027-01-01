@@ -12,7 +12,7 @@
     @for (item of wanted(); track item.name) {
       <div class="gap">
         <b>{{ item.name }}</b>
-        @if (item.examples[0]; as first) { <p>{{ line(first.text) }}</p> } @else if (item.how) { <p>{{ line(item.how) }}</p> }
+        @if (item.examples[0]; as first) { <p>«{{ line(first.text) }}»</p> } @else if (item.how) { <p>{{ line(item.how) }}</p> }
         <span class="vv-meta">{{ copy.wantsChange }}</span>
       </div>
     }
@@ -20,7 +20,7 @@
       <div class="gap">
         <b>{{ gap.title }}</b>
         @let parts = example(gap.text, gap.cut);
-        <p>{{ parts.before }}<span class="vv-del">{{ parts.cut }}</span>{{ parts.after }}</p>
+        <p>«{{ parts.before }}<span class="vv-del">{{ parts.cut }}</span>{{ parts.after }}»</p>
         <span class="vv-meta">@if (gap.frequency; as seen) { {{ frequency(seen) }} } @else { {{ gap.place }} }</span>
       </div>
     }

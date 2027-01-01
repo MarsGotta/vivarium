@@ -30,13 +30,11 @@ const mockSpace = {
   },
   approvedChanges: () => ({ tag: 'Done', inner: { json: 'null' } }),
 };
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ client: mockClient, standing: mockStanding }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ facts: { claude: true, codex: true } }) }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ reload: () => undefined }) }));
-jest.mock('../src/lib/review-bridge', () => ({
-  attempt: (call: () => { tag: string; inner: { json: string } }) => ({ kind: 'done', value: JSON.parse(call().inner.json) as unknown }),
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ client: mockClient, standing: mockStanding }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ facts: { claude: true, codex: true } }) }));
+jest.mock('../src/space/reviewed', () => ({
+  outcomeOfCall: (call: () => { tag: string; inner: { json: string } }) => ({ kind: 'done', value: JSON.parse(call().inner.json) as unknown }),
 }));
-jest.mock('../src/lib/sync-events', () => ({ notifySaved: () => undefined }));
 jest.mock('../src/ui/board', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react') as typeof import('react');
@@ -48,11 +46,19 @@ jest.mock('../src/ui/board', () => {
     },
   };
 });
-jest.mock('../src/review/use-reading', () => ({ READING_POLL_MS: 3_000 }));
-jest.mock('../src/review/use-review', () => ({ newId: () => 'id', settled: async () => 'rev' }));
+jest.mock('../src/features/review/use-reading', () => ({ READING_POLL_MS: 3_000 }));
+/** Her words are saved when the test says, or at once. */
+let mockSaves: (() => void)[] | null = null;
+jest.mock('../src/features/review/use-review', () => ({ newId: () => 'id' }));
+jest.mock('../src/editor/part-ports', () => ({
+  settled: async () => {
+    if (mockSaves) await new Promise<void>((resolve) => void mockSaves!.push(resolve));
+    return 'rev';
+  },
+}));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { useSecondReading, forgetReadings } = require('../src/review/use-second-reading') as typeof import('../src/review/use-second-reading');
+const { useSecondReading, forgetReadings } = require('../src/features/review/use-second-reading') as typeof import('../src/features/review/use-second-reading');
 
 const PART = { named: { label: 'Parte (III)', level: { noun: 'parte', gender: 'feminine' as const } }, draft: true, reopened: false };
 const run = (over: object = {}) => ({
@@ -65,11 +71,12 @@ const OFFER = { enabled: true, connected: ['claude', 'codex'], reader: 'codex', 
 type Controller = ReturnType<typeof useSecondReading>;
 let ctl: Controller;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { foundRows, underHeadings } = require('../src/model/second-reading') as typeof import('../src/model/second-reading');
+const { foundRows, underHeadings } = require('../src/features/review/second-reading-model') as typeof import('../src/features/review/second-reading-model');
 const reread = jest.fn();
-function Probe({ part }: { part: typeof PART }) {
-  const ports = { space: mockSpace, work: 'w', part: 'p.md', saver: { current: null }, reread, readings: [{ id: 'story', label: 'Historia' }, { id: 'prose', label: 'Escritura' }] };
-  ctl = useSecondReading(ports as never, part, async () => void mockLog.push('comments'));
+const approved = jest.fn();
+function Probe({ part, id = 'p.md' }: { part: typeof PART; id?: string }) {
+  const ports = { space: mockSpace, work: 'w', part: id, saver: { current: null }, reread, readings: [{ id: 'story', label: 'Historia' }, { id: 'prose', label: 'Escritura' }] };
+  ctl = useSecondReading(ports as never, part, async () => void mockLog.push('comments'), approved);
   return null;
 }
 const tick = () => act(async () => { for (let i = 0; i < 40; i += 1) await Promise.resolve(); });
@@ -92,6 +99,8 @@ beforeEach(() => {
   mockAnswers = [];
   mockAnswer = () => null;
   mockStanding = 'ready';
+  mockSaves = null;
+  approved.mockClear();
 });
 afterEach(() => act(() => tree.unmount()));
 
@@ -223,4 +232,43 @@ it('E83 the comments it left are listed by the text they are about, and head the
     ['Segunda lectura · Codex · ahora', ['a', 'b']],
     [null, ['c']],
   ]);
+});
+
+describe('another part pressed while her words were being saved', () => {
+  const saved = async () => {
+    await act(async () => mockSaves!.splice(0).forEach((resolve) => resolve()));
+    await tick();
+  };
+  const move = () => act(() => tree.update(<Probe part={PART} id="q.md" />));
+
+  it('asks nobody to read the one she left, and opens no sheet over the next', async () => {
+    mockAnswer = (kind) => told(OFFER, kind === 'start' ? run() : null);
+    await draw();
+    mockSaves = [];
+    await approve();
+    move();
+    await saved();
+    expect([ctl.open, mockAsked, approvals()]).toEqual([false, [], []]);
+  });
+
+  it('E83 has no reading of the draft she accepted in the last one drawn over the next, as on the Mac', async () => {
+    mockAnswer = (kind) => told(OFFER, kind === 'start' ? run({ trigger: 'draftAccepted' }) : null);
+    await draw();
+    act(() => void ctl.afterDraft());
+    move();
+    await tick();
+    expect([mockAsked.map((one) => one.kind), ctl.card, ctl.line]).toEqual([['read'], null, null]);
+  });
+
+  it('approves the one she said, and closes no cycle over the next', async () => {
+    mockStanding = 'away';
+    await draw();
+    mockSaves = [];
+    await approve();
+    await saved();
+    move();
+    await saved();
+    expect(approvals()).toEqual(['approve [{"branchId":"p.md","change":{"kind":"approve"}}]']);
+    expect(approved).not.toHaveBeenCalled();
+  });
 });

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { RootPageStore } from '../../../state/root-page.store';
-import { TemplateActions } from '../../../state/template-actions';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { TemplateActions } from '../../../state/roots/template-actions';
 
 /** The name of the template above the title: a button once something can be done with it. */
 @Component({

@@ -3,10 +3,10 @@ import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angul
 import { es, fill } from '../../copy/es';
 import type { VoicePassage } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
-import { counted, voiceDay } from '../../rules/voice';
-import { VoiceStore } from '../../state/voice.store';
+import { changedOn, counted, fieldOutcome, newestFirst, voiceDay } from '../../rules/voice/voice';
+import { VoiceStore } from '../../state/voice/voice.store';
 import { GoToSentence } from './go-to-sentence';
-import { type SaveField, VoiceField, outcome } from './voice-field';
+import { type SaveField, VoiceField } from './voice-field';
 
 /** The ideal voice: what the author declares in their own words, and the passages marked «Esto es», each with its note. */
 @Component({
@@ -33,13 +33,18 @@ export class VoiceIdealEditor {
     const page = this.page();
     return page ? this.voice.kind(page.kind) : null;
   });
-  protected readonly count = computed(() => counted(this.kind()?.passages.length ?? 0, this.copy.onePassage, this.copy.passages));
+  protected readonly listed = computed(() => newestFirst(this.kind()?.passages ?? []));
+  /** Nothing to count says nothing: what else to do is said under the heading. */
+  protected readonly count = computed(() => {
+    const marked = this.listed().length;
+    return marked ? counted(marked, this.copy.onePassage, this.copy.passages) : '';
+  });
   protected readonly save = computed<SaveField>(() => {
     const kind = this.page()?.kind ?? '';
     return async (edits, was) => {
       const saved = await this.voice.change(kind, () => ({ type: 'declare', was, edits }));
       const now = this.voice.kind(kind);
-      return outcome(saved, now ? { blocks: now.declaredBlocks, was: now.declared } : null, was);
+      return fieldOutcome(saved, now ? { blocks: now.declaredBlocks, was: now.declared } : null, was);
     };
   });
 
@@ -75,7 +80,7 @@ export class VoiceIdealEditor {
   protected meta(passage: VoicePassage): string {
     const place = passage.at?.label || passage.place;
     const moved = passage.at?.moved;
-    if (moved) return `${place} · ${fill(this.copy.changed, { day: voiceDay(moved.date, this.year) })}`;
+    if (moved) return `${place} · ${changedOn(moved, this.year)}`;
     return fill(this.copy.markedOn, { place, day: voiceDay(passage.date, this.year) });
   }
 }

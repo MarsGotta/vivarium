@@ -7,7 +7,6 @@ export const viewsCopy = {
     close: 'Cerrar el detalle',
     get openPart() { return say('Abrir [=unit:el|la] {=unit}'); },
     openRoot: 'Abrir la raíz',
-    howTo: 'Cómo se usa',
     understood: 'Entendido',
   },
 };

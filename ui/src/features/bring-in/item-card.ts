@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { KiButton, KiIcon, KiInput } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { MigrationItem } from '../../engine/bindings';
-import { hasLabel } from '../../rules/bring-in';
-import { MigrationStore } from '../../state/migration.store';
+import { hasLabel } from '../../rules/bring-in/bring-in';
+import { shortDayYear } from '../../rules/dates';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { KindField } from './kind-field';
 
 /** One root or branch of the proposal: what it says, and the name, label, day and kind the author may correct. */
@@ -17,6 +18,7 @@ import { KindField } from './kind-field';
 export class ItemCard {
   private readonly store = inject(MigrationStore);
   protected readonly copy = es.bringIn;
+  protected readonly shortDayYear = shortDayYear;
   readonly item = input.required<MigrationItem>();
   readonly icon = input.required<string>();
   protected readonly editing = signal(false);

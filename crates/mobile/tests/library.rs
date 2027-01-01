@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
-use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
+use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload, Services};
 use vivarium_mobile::{MacLink, Space, confirmation_digits, new_device_identity, pair_with_mac};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
@@ -154,11 +154,14 @@ fn open_mac(mac: &Path, keeps: &Path, trash: PathBuf) -> Result<Hub, Box<dyn std
     let (events, _events) = std::sync::mpsc::channel();
     let engine = Engine::start(events, || "2026-12-21T10:00:00Z".to_owned())?;
     engine.open_space(mac);
-    engine.set_trash(Box::new(move |folder| {
-        let to = trash.join(folder.file_name().ok_or(std::io::ErrorKind::InvalidInput)?);
-        std::fs::rename(folder, &to)?;
-        Ok(to)
-    }));
+    engine.hand_services(Services {
+        trash: Some(Box::new(move |folder| {
+            let to = trash.join(folder.file_name().ok_or(std::io::ErrorKind::InvalidInput)?);
+            std::fs::rename(folder, &to)?;
+            Ok(to)
+        })),
+        ..Services::default()
+    });
     Ok(Hub::open(HubConfig {
         folder: keeps.join("hub"),
         name: "Mac de prueba".to_owned(),
@@ -168,7 +171,7 @@ fn open_mac(mac: &Path, keeps: &Path, trash: PathBuf) -> Result<Hub, Box<dyn std
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine)),
+        host: Some(Arc::new(engine)),
     })?)
 }
 
@@ -187,7 +190,8 @@ async fn pair(hub: &Hub) -> Result<MacLink, Box<dyn std::error::Error>> {
     let code = pairing_code(hub)?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits);
                 hub.confirm_pairing();

@@ -20,7 +20,7 @@ function open(): EditorHost {
   posted.length = 0;
   document.body.innerHTML = '<div id="editor"></div>';
   host = createEditorHost(document.getElementById('editor') as HTMLElement, (message) => posted.push(message), 5);
-  host.receive({ type: 'load', blocks, verse: false });
+  host.receive({ type: 'load', text: 1, blocks, verse: false });
   return host;
 }
 afterEach(() => {

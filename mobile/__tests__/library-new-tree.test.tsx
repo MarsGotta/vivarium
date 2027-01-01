@@ -8,8 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { NewTreeOptions } from '@engine/bindings';
 
-import { readSpace, type Reading } from '../src/model/reading';
-import { Library } from '../src/screens/Library';
+import { readSpace, type Reading } from '../src/space/reading';
+import { Library } from '../src/features/library/Library';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import answered from './payloads/new-tree/answered.json';
 import options from './payloads/new-tree/options.json';
@@ -29,9 +29,9 @@ const mockSpace = {
   discardTreeDraft: (id: string) => mockDiscard(id),
 };
 const mockState = { space: mockSpace, reading: mockReading, choose: jest.fn(), reload: mockReload };
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockState }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ running: false, progress: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockState }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ running: false, progress: null }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args) } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,

@@ -2,12 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use vivarium_core::{RootHeader, split};
 
-use super::{RootSource, graph::mentions_in, reference_path, root_sources};
+use super::graph::mentions_in;
+use super::{RootSource, reference_path, root_sources};
 use crate::kit::PreparationConfig;
-use crate::knowers;
-use crate::payload::PreparationRoot;
-use crate::roots::Telling;
+use crate::roots::{Telling, knowers};
 use crate::store::Directory;
+use crate::tree::payload::PreparationRoot;
 use crate::tree::{Locations, Node};
 
 pub(crate) fn preparation_roots(

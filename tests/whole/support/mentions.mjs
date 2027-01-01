@@ -2,7 +2,7 @@ import { launchApp } from './app.mjs';
 import { PART_2 } from './paths.mjs';
 import { openRoot, ROOTS } from './roots.mjs';
 import { makeSpace } from './space.mjs';
-import { eventually, expandAll, openRow, openWork, page, rowsInside } from './ui.mjs';
+import { eventually, expandAll, openWork, page } from './ui.mjs';
 
 export const INDEX = 'tidewater/.vivarium/index.sqlite';
 export const CHAPTER_6 = 'tidewater/branches/ep3-harvest-festival/ch-06-barca';
@@ -38,10 +38,11 @@ async function selectTab(browser, value, label) {
 
 export async function openMentionBranch(browser, label = 'Parte (II)', chapter = 'Capítulo 5') {
   await selectTab(browser, 'ramas', 'Ramas');
-  const rows = await expandAll(browser);
-  const part = rowsInside(rows, chapter).find((row) => row.label === label);
-  if (!part) throw new Error(`No ${label} in ${chapter}`);
-  return openRow(browser, part.index);
+  await eventually(async () => {
+    await expandAll(browser);
+    return page(browser, 'clickRowInside', chapter, label);
+  }, Boolean, { message: `«${label}» in ${chapter}` });
+  return eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === label, { message: `the editor showing «${label}»` });
 }
 
 export function marks(browser) {

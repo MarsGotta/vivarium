@@ -6,9 +6,9 @@ import { type EditorState, Plugin, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { placed } from './block-ops';
 import { es } from '../copy/es';
-import { FIXED, MEDIA, PARAGRAPH } from '../rules/blocks';
-import { MARK, markFor } from '../rules/release';
-import { CODE_BLOCK, DETAILS, DRAWN, QUOTE, TABLE, TASK_LIST } from '../rules/rich';
+import { FIXED, MEDIA, PARAGRAPH } from '../rules/writing/blocks';
+import { MARK, markFor } from '../rules/writing/release';
+import { CODE_BLOCK, DETAILS, DRAWN, QUOTE, TABLE, TASK_LIST } from '../rules/writing/rich';
 
 const WORK: ReadonlySet<string> = new Set([TASK_LIST, DETAILS, TABLE, CODE_BLOCK, DRAWN, MEDIA]);
 

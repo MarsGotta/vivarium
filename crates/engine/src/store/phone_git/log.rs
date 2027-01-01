@@ -26,7 +26,8 @@ struct Options<'a> {
     most: usize,
     every: bool,
     renames: Option<u16>,
-    deleted_only: bool,
+    /// The one kind of change that is shown, by git's letter.
+    only: Option<char>,
     no_merges: bool,
     merges_only: bool,
     greps: Vec<&'a str>,
@@ -43,7 +44,7 @@ fn options<'a>(asked: &'a Asked<'a>) -> Option<Options<'a>> {
         most: usize::MAX,
         every: asked.has("-m") || asked.has("--full-history"),
         renames: None,
-        deleted_only: asked.has("--diff-filter=D"),
+        only: None,
         no_merges: asked.has("--no-merges"),
         merges_only: asked.has("--merges"),
         greps: Vec::new(),
@@ -77,6 +78,10 @@ fn valued<'a>(found: &mut Options<'a>, arg: &'a str) {
         found.format = format;
     } else if let Some(grep) = arg.strip_prefix("--grep=") {
         found.greps.push(grep);
+    } else if let Some(kind) = arg.strip_prefix("--diff-filter=") {
+        found.only = kind.chars().next();
+    } else if arg.starts_with("-M") {
+        found.renames = likeness(arg);
     } else if !arg.starts_with('-') {
         found.revisions.push(arg);
     }
@@ -92,13 +97,20 @@ fn option<'a>(
         "-1" => found.most = 1,
         "-n" => found.most = rest.next()?.parse().ok()?,
         "--grep" => found.greps.push(rest.next()?),
-        "-M30%" => found.renames = Some(30),
         _ => match shown_as(arg) {
             Some(shown) => found.shown = shown,
             None => valued(found, arg),
         },
     }
     Some(())
+}
+
+/// How much of a file, out of 100, has to be at another name for it to be moved: half of it, unless `-M` says how much.
+fn likeness(arg: &str) -> Option<u16> {
+    match arg.strip_prefix("-M")? {
+        "" => Some(50),
+        said => said.strip_suffix('%')?.parse().ok(),
+    }
 }
 
 impl Options<'_> {
@@ -129,6 +141,11 @@ impl Options<'_> {
         let mut parts = path.splitn(2, |byte| *byte == b'/');
         let rest = parts.nth(1);
         patterns.iter().any(|name| rest == Some(name.as_bytes()))
+    }
+
+    /// Whether a change is of the kind that is shown.
+    fn shows(&self, change: &Change) -> bool {
+        self.only.is_none_or(|kind| change.status == kind)
     }
 }
 
@@ -260,7 +277,7 @@ impl<'repo> Walk<'repo, '_> {
             .into_iter()
             .map(|parent| {
                 let mut found = changes(self.repo, parent, commit, self.options)?;
-                found.retain(|change| !self.options.deleted_only || change.status == 'D');
+                found.retain(|change| self.options.shows(change));
                 Some(found)
             })
             .collect()
@@ -271,7 +288,7 @@ impl<'repo> Walk<'repo, '_> {
 #[derive(Default)]
 struct Queue<'repo> {
     order: BinaryHeap<(i64, u64, Oid)>,
-    waiting: HashMap<Oid, Commit<'repo>>,
+    pub(crate) waiting: HashMap<Oid, Commit<'repo>>,
     seen: HashSet<Oid>,
     found: u64,
 }
@@ -340,12 +357,12 @@ fn taken(walk: &Walk<'_, '_>, commit: &Commit<'_>) -> Option<Option<Vec<Vec<Chan
         return Some(None);
     }
     let changed = walk.printed(commit)?;
-    let nothing = options.deleted_only && changed.iter().all(Vec::is_empty);
+    let nothing = options.only.is_some() && changed.iter().all(Vec::is_empty);
     Some((!nothing).then_some(changed))
 }
 
 fn log(asked: &Asked<'_>) -> Option<Vec<u8>> {
-    if asked.has("--reverse") {
+    if asked.has("--topo-order") {
         return ancestry(asked);
     }
     let options = options(asked)?;
@@ -354,32 +371,25 @@ fn log(asked: &Asked<'_>) -> Option<Vec<u8>> {
         options: &options,
     };
     let mut told = Vec::new();
-    let mut shown = 0;
     ordered(&walk, |commit| {
         if let Some(changed) = taken(&walk, commit)? {
-            print(&mut told, &options, commit, &changed)?;
-            shown += 1;
+            let mut version = Vec::new();
+            print(&mut version, &options, commit, &changed)?;
+            told.push(version);
         }
-        Some(shown < options.most)
+        Some(told.len() < options.most)
     })?;
-    Some(told)
-}
-
-/// Every version the revisions reach, each after its parents.
-fn parents_first(asked: &Asked<'_>, revisions: &[&str]) -> Option<Vec<Oid>> {
-    let mut walk = asked.repo.revwalk().ok()?;
-    walk.set_sorting(Sort::TOPOLOGICAL | Sort::REVERSE).ok()?;
-    for revision in revisions {
-        walk.push(asked.commit_of(revision)?).ok()?;
+    if asked.has("--reverse") {
+        told.reverse();
     }
-    walk.collect::<Result<_, _>>().ok()
+    Some(told.concat())
 }
 
-/// `log --reverse --topo-order --format=%H %T %P`.
+/// `log --reverse --topo-order --format=%H %T %P`: each version after its parents, those `^` names and all behind them left out.
 fn ancestry(asked: &Asked<'_>) -> Option<Vec<u8>> {
     let options = options(asked)?;
     let mut told = Vec::new();
-    for id in parents_first(asked, &options.revisions)? {
+    for id in listed(asked)? {
         let commit = asked.repo.find_commit(id).ok()?;
         print(&mut told, &options, &commit, &[])?;
     }
@@ -580,13 +590,22 @@ fn listed(asked: &Asked<'_>) -> Option<Vec<Oid>> {
     for id in from {
         walk.push(id).ok()?;
     }
-    walk.set_sorting(Sort::TOPOLOGICAL).ok()?;
+    walk.set_sorting(sorting(asked)).ok()?;
     let all = walk.collect::<Result<Vec<_>, _>>().ok()?;
     let mut found: Vec<Oid> = all.into_iter().filter(|id| !out.contains(id)).collect();
     if asked.has("--reverse") {
         found.reverse();
     }
     Some(found)
+}
+
+/// As git does: the newest first, unless it is asked for each version before its parents.
+fn sorting(asked: &Asked<'_>) -> Sort {
+    if asked.has("--topo-order") {
+        Sort::TOPOLOGICAL
+    } else {
+        Sort::NONE
+    }
 }
 
 /// The objects of the versions that are not here, each after a `?`.
@@ -636,37 +655,17 @@ fn rev_list(asked: &Asked<'_>) -> Option<Vec<u8>> {
     Some(told)
 }
 
-/// Git's `-M`: a file is moved when half of it or more is at another name.
-fn moves() -> Options<'static> {
-    Options {
-        format: "",
-        shown: Shown::NameStatus,
-        ended: 0,
-        most: usize::MAX,
-        every: false,
-        renames: Some(50),
-        deleted_only: false,
-        no_merges: false,
-        merges_only: false,
-        greps: Vec::new(),
-        fixed: false,
-        revisions: Vec::new(),
-        paths: Vec::new(),
-    }
-}
-
 /// The moves between two versions: `diff-tree -r -z -M --diff-filter=R --name-status`.
 fn diff_tree(asked: &Asked<'_>) -> Option<Vec<u8>> {
-    let words = asked.words();
+    let options = options(asked)?;
     let commit = |at: usize| {
-        let id = asked.commit_of(words.get(at)?)?;
+        let id = asked.commit_of(options.revisions.get(at)?)?;
         asked.repo.find_commit(id).ok()
     };
     let (from, to) = (commit(0)?, commit(1)?);
-    let options = moves();
     let mut told = Vec::new();
     for change in changes(&asked.repo, Some(&from), &to, &options)? {
-        if change.status == 'R' {
+        if options.shows(&change) {
             print_change(&mut told, &options, &change)?;
         }
     }

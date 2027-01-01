@@ -1,4 +1,3 @@
-use crate::trouble_log::Heeded;
 use std::io;
 use std::os::fd::{AsFd, BorrowedFd};
 use std::path::{Path, PathBuf};
@@ -12,6 +11,7 @@ use super::{
     Change, Directory, SavedFile, Store, WriteError, create_new, destination, directory,
     discard_written, hash, refused, still_holds, write_stamped,
 };
+use crate::base::trouble_log::Heeded;
 
 const JOURNAL: &str = ".vivarium/tmp/root-move.json";
 

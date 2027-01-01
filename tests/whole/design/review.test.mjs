@@ -25,6 +25,8 @@ function connectionMeasures() {
     column: [column.getBoundingClientRect().width, column.getBoundingClientRect().top, ...pick(column, ['rowGap'])],
     card: [card.getBoundingClientRect().width, card.getBoundingClientRect().top],
     row: pick(content, ['alignItems', 'columnGap']),
+    // What Claude's card and Codex's say under their name: what each one does while nothing is connected, and then only how it is reached.
+    via: [...column.querySelectorAll('ki-card')].slice(0, 2).map((item) => item.querySelector('.vv-meta').textContent.trim()),
     icon: pick(content.firstElementChild, ['width', 'height', 'borderRadius', 'backgroundColor']),
     button: [action.getAttribute('variant'), action.getAttribute('size')],
     continueAt: [...column.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Continuar').getBoundingClientRect().top,

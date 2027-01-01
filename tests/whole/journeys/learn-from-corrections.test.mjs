@@ -32,8 +32,13 @@ async function rejectWithReason(browser, reason) {
   await press('Rechazar');
 }
 
-/** «Nueva»: she leaves the conversation, which ends it. */
-const leaveConversation = (browser) => browser.execute(() => document.querySelector('vv-chat nav ki-button.new').shadowRoot.querySelector('button').click());
+/** «Nueva»: she leaves the conversation, which ends it. The button rests for an instant after the card says what she decided. */
+const leaveConversation = (browser) => eventually(() => browser.execute(() => {
+  const button = document.querySelector('vv-chat nav ki-button.new').shadowRoot.querySelector('button');
+  if (button.disabled) return false;
+  button.click();
+  return true;
+}), Boolean, { message: '«Nueva» at hand' });
 
 /** Whether a run has read the correction `id` to its end. */
 const usedOnce = (space, id) => lines(space, `${WORK_AGENT}/corrections.jsonl`).some(({ considered }) => considered?.includes(id));
@@ -91,9 +96,10 @@ test('learn-2 · a correction is read once: a later end of a conversation sends 
     await waitForText(browser, 'Te dejo la decisión para que la decidas.', 'panel');
     await rejectWithReason(browser, REASON);
     await waitForText(browser, 'Rechazada · ningún archivo cambió', 'panel');
+    // Read before she leaves: the run notes in the same file what it has read, and the file is aside while it does.
+    const [correction] = lines(space, `${WORK_AGENT}/corrections.jsonl`);
     await leaveConversation(browser);
     await eventually(() => waitingRules(space), (rules) => rules.length === 1, { message: 'the rule in the tray', timeout: 30000 });
-    const [correction] = lines(space, `${WORK_AGENT}/corrections.jsonl`);
     await eventually(() => usedOnce(space, correction.id), Boolean, { message: 'the correction marked as read', timeout: 30000 });
     await sendChat(browser, '¿Qué falla en esta escena? Dame otra decisión.');
     await waitForText(browser, 'Te dejo la decisión para que la decidas.', 'panel');

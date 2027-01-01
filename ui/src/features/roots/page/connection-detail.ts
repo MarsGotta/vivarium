@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, re
 import { KiButton, KiDialog } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import { Engine } from '../../../engine/engine.service';
-import { sharedSaid, togetherSaid } from '../../../rules/connections';
-import type { PlainConnection } from '../../../rules/root-page';
-import { WorkStore } from '../../../state/work.store';
+import { sharedSaid, togetherSaid } from '../../../rules/roots/connections';
+import type { PlainConnection } from '../../../rules/roots/root-page';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { RootMark } from './root-mark';
 
 /**
@@ -31,7 +31,7 @@ export class ConnectionDetail {
   readonly changed = output<PlainConnection>();
   readonly removed = output<PlainConnection>();
   private readonly engine = inject(Engine);
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.rootPage.connect;
   protected readonly words = es.roots.connections;
   protected readonly changeWords = es.rootPage.since.change;
@@ -39,11 +39,11 @@ export class ConnectionDetail {
 
   private readonly tallied = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       return work ? { work, first: this.rootId(), second: this.other().id, relation: this.relationId() } : undefined;
     },
     loader: async ({ params }) => {
-      if (params.relation) return togetherSaid(await this.engine.relationScenes(params.work, params.relation), this.work.work()?.nodes ?? []);
+      if (params.relation) return togetherSaid(await this.engine.relationScenes(params.work, params.relation), this.openWork.work()?.nodes ?? []);
       return sharedSaid(await this.engine.mapEdge(params.work, params.first, params.second));
     },
   });

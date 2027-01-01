@@ -1,0 +1,74 @@
+<ki-dialog open [heading]="heading()" (ki-close)="close()">
+  <div class="content">
+    @if (unread()) {
+      <p role="alert">{{ copy.unread }}</p>
+    } @else if (slow()) {
+      <p role="status">{{ copy.saving }}</p>
+    } @else if (failure(); as failed) {
+      <h3 role="alert">{{ failed.heading }}</h3>
+      <p>{{ failed.why }}</p>
+      @if (failed.kept) {
+        <p class="hint">{{ failed.kept }}</p>
+      }
+    } @else if (receipt(); as saved) {
+      <h3 role="status">{{ savedLine(copy.saved, saved.picturesLeft) }}</h3>
+      <p class="hint">{{ saved.folder }}</p>
+      <ki-button variant="tertiary" size="sm" (click)="reveal()">{{ copy.reveal }}</ki-button>
+      @if (refused(); as why) {
+        <p role="alert">{{ why }}</p>
+      }
+    } @else if (summary(); as book) {
+      @if (publishedOn(); as day) {
+        <section class="since">
+          <strong>{{ day }}</strong>
+          @if (words.changedLine(book); as changed) {
+            <span>{{ changed }}</span>
+            <span class="hint">{{ book.changed.join(' · ') }}</span>
+          }
+        </section>
+      }
+      @if (book.recordUnread) {
+        <p class="hint" role="status">{{ copy.unreadRecord }}</p>
+      }
+      <p>{{ copy.intro }}</p>
+      <h3>{{ copy.what }}</h3>
+      <p class="counted">{{ words.countedLine(book) }}</p>
+      <ul class="groups">
+        @for (group of book.groups; track $index) {
+          <li><span>{{ group.name }}</span><span class="hint">{{ group.done }}/{{ group.total }}</span></li>
+        }
+      </ul>
+      @if (book.done === 0) {
+        <p><strong>{{ copy.nothing }}</strong> <span class="hint">{{ nothingHint() }}</span></p>
+      }
+      <label><input type="radio" name="vv-book-what" [checked]="!choice().all" (change)="pick({ all: false })" />
+        <span>{{ book.installments ? copy.onlyPublished : copy.onlyApproved }} <small>{{ words.onlyHint(book) }}</small></span></label>
+      <label><input type="radio" name="vv-book-what" [checked]="choice().all" (change)="pick({ all: true })" />
+        <span>{{ copy.everything }} <small>{{ words.everythingHint(book) }}</small></span></label>
+      <h3>{{ copy.with }}</h3>
+      <label><input type="checkbox" [checked]="choice().front" (change)="pick({ front: !choice().front })" />
+        <span>{{ copy.front }} <small>{{ byline() }}</small></span></label>
+      <label><input type="checkbox" [checked]="choice().index" (change)="pick({ index: !choice().index })" />
+        <span>{{ copy.index }} <small>{{ copy.indexHint }}</small></span></label>
+      @if (words.asideOf(book); as aside) {
+        <label><input type="checkbox" [checked]="choice().tables" (change)="pick({ tables: !choice().tables })" />
+          <span>{{ aside.label }} <small>{{ aside.count }}</small></span></label>
+      }
+      <label><input type="checkbox" [checked]="choice().sources" (change)="pick({ sources: !choice().sources })" />
+        <span>{{ copy.sources }} <small>{{ copy.sourcesHint }}</small></span></label>
+      <p class="hint">{{ words.staysLine(book) }}</p>
+    }
+  </div>
+  @if (slow()) {
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="cancelSaving()">{{ copy.cancel }}</ki-button>
+  } @else if (failure()) {
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="close()">{{ copy.close }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="save(false)">{{ copy.retry }}</ki-button>
+  } @else if (receipt()) {
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="close()">{{ copy.later }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy()" (click)="mark()">{{ copy.mark }}</ki-button>
+  } @else {
+    <ki-button slot="footer" variant="quaternary" size="sm" (click)="close()">{{ copy.cancel }}</ki-button>
+    <ki-button slot="footer" variant="primary" size="sm" [disabled]="busy() || !summary()" (click)="save(true)">{{ publishedOn() ? copy.again : copy.save }}</ki-button>
+  }
+</ki-dialog>

@@ -2,20 +2,20 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { OutlineGroup, OutlineStation, OutlineUnit, OutlineView } from '../../../engine/bindings';
-import { columnMeta, shapeOf } from '../../../rules/outline-views';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { OutlineEditStore } from '../../../state/outline-edit.store';
+import { columnMeta, shapeOf } from '../../../rules/documents/outline-views';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
+import { OutlineEditStore } from '../../../state/documents/outline-edit.store';
 import { BoardDrag } from './board-drag';
 import { OutlineCard } from './outline-card';
 
-/** What a column lists, in order: its eve, then each group's caption and its units, then the units in no group. */
+/** What a column lists, in order: its eve, then each group's units, then the units in no group. While a part is dragged, a group with none to show stands by its name. */
 type Entry = { kind: 'cap'; group: OutlineGroup } | { kind: 'unit'; unit: OutlineUnit };
 
 /**
- * One station on the Tablero (DocEscaletaTablero): its number by state, its name, its day and how many units it has; its eve
- * and its units under their group's caption («7 · Iris»), the published ones left out on request; and «Añadir» at its foot,
- * which adds a unit through the tree's own path. A part dropped on a caption goes into that group; on the column's foot,
- * into its last group.
+ * One station on the Tablero (DocEscaletaTablero): its number by state, its name and how many units it has; its eve and its
+ * units, the published ones left out on request; and «Añadir» at its foot, which adds a unit through the tree's own path and
+ * opens its card. A part dropped on the column's foot goes into its last group; one with no card to drop it beside («9 · Iris»)
+ * shows its name while a part is dragged, and takes it.
  */
 @Component({
   selector: 'vv-outline-column',
@@ -27,21 +27,15 @@ type Entry = { kind: 'cap'; group: OutlineGroup } | { kind: 'unit'; unit: Outlin
       <div class="dt-colh"><span class="dt-n" [attr.data-st]="shape()">{{ station().number ?? at() + 1 }}</span><b>{{ station().name }}</b><span>{{ meta() }}</span></div>
       @for (entry of entries(); track entry.kind === 'cap' ? entry.group.id : entry.unit.id) {
         @if (entry.kind === 'cap') {
-          <div class="dt-cap" [attr.data-group]="entry.group.id" (dragover)="over($event, entry.group.id)" (drop)="dropped($event)">
-            @if (entry.group.narrator) {
-              <span class="vv-pov" [attr.data-h]="entry.group.tone ?? 0">{{ entry.group.number ?? entry.group.label }} · {{ entry.group.narrator }}</span>
-            } @else {
-              <span>{{ entry.group.label }}</span>
-            }
-          </div>
+          <div class="dt-cap" [attr.data-group]="entry.group.id" (dragover)="over($event, entry.group.id)" (drop)="dropped($event)">{{ caption(entry.group) }}</div>
+          @if (entry.group.id !== target() && into(entry.group.id)) {
+            <div class="dt-drop" aria-hidden="true"></div>
+          }
         } @else {
-          <vv-outline-card [outline]="outline()" [unit]="entry.unit" [workId]="workId()" [station]="station().heading" />
-        }
-        @if (entry.kind === 'cap' && into(entry.group.id)) {
-          <div class="dt-drop" aria-hidden="true"></div>
+          <vv-outline-card [outline]="outline()" [unit]="entry.unit" [station]="station().heading" />
         }
       }
-      @if (into(station().id)) {
+      @if (into(target())) {
         <div class="dt-drop" aria-hidden="true"></div>
       }
       <button type="button" class="dt-add" (click)="add()"><ki-icon name="plus" aria-hidden="true" />{{ addLabel() }}</button>
@@ -49,7 +43,6 @@ type Entry = { kind: 'cap'; group: OutlineGroup } | { kind: 'unit'; unit: Outlin
   `,
 })
 export class OutlineColumn {
-  readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
   readonly station = input.required<OutlineStation>();
   /** Its place, for a station with no number. */
@@ -68,12 +61,17 @@ export class OutlineColumn {
     const shown = station.units.filter((unit) => !(this.views.hidePublished() && unit.state === 'published'));
     const entries: Entry[] = shown.filter((unit) => unit.eve).map((unit) => ({ kind: 'unit', unit }));
     station.groups.forEach((group, at) => {
-      entries.push({ kind: 'cap', group });
-      for (const unit of shown) if (!unit.eve && unit.group === at) entries.push({ kind: 'unit', unit });
+      const units = shown.filter((unit) => !unit.eve && unit.group === at);
+      if (!units.length && this.drag.dragging()) entries.push({ kind: 'cap', group });
+      for (const unit of units) entries.push({ kind: 'unit', unit });
     });
     for (const unit of shown) if (!unit.eve && unit.group === null) entries.push({ kind: 'unit', unit });
     return entries;
   });
+
+  protected caption(group: OutlineGroup): string {
+    return group.narrator ? fill(es.outlineViews.joined, { a: group.number ?? group.label, b: group.narrator }) : group.label;
+  }
 
   protected into(id: string): boolean {
     const drop = this.drag.drop();
@@ -94,8 +92,9 @@ export class OutlineColumn {
     this.drag.dropped(this.station().heading);
   }
 
-  /** «Añadir»: a new unit at the end of the column, in its last group, by the tree's own path. */
-  protected add(): void {
-    void this.edit.change({ kind: 'addUnit', parent: this.target(), before: null });
+  /** «Añadir»: a new unit at the end of the column, in its last group, by the tree's own path. Its card opens to be written. */
+  protected async add(): Promise<void> {
+    const made = await this.edit.change({ kind: 'addUnit', parent: this.target(), before: null });
+    this.drag.added.set(made?.id ?? null);
   }
 }

@@ -102,6 +102,30 @@ test('discuss-1 · an unusable replacement leaves the answer and current proposa
   assert.equal(text(space, PART_2), marked);
 }));
 
+test('a comment of hers is dated on her own clock: just after midnight it says the new day', async () => {
+  const space = makeReviewSpace();
+  const fake = fakeClaude({ review: 'discuss' });
+  const now = '2026-12-12T00:30:00+01:00';
+  let app;
+  try {
+    app = await launchApp(space, { env: { ...fake.env, VIVARIUM_DEBUG_NOW: now } });
+    const { browser } = app;
+    await openComments(browser);
+    assert.equal(await page(browser, 'selectWord', 2, 'quedo'), true);
+    await waitForText(browser, 'Comentar', 'editor');
+    await page(browser, 'click', 'Comentar', 'editor');
+    await (await browser.$('textarea[aria-label="Comentario tuyo"]')).setValue('¿Funciona esta palabra?');
+    await waitForText(browser, 'Enviar a la IA', 'editor');
+    await page(browser, 'click', 'Enviar a la IA', 'editor');
+    await proposal(browser);
+    assert.equal(leaves(space)[0].createdAt, now);
+  } finally {
+    await app?.close();
+    fake.close();
+    removeSpace(space);
+  }
+});
+
 test('discuss-5 · reopening a detached comment restores its exchange and proposal', () => visit('discuss', async ({ space, open }) => {
   seed(space);
   let browser = await open();

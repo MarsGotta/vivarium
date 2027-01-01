@@ -54,7 +54,24 @@ const stayQuiet = async ({ browser }) => {
 boards('versions-3 · the panel and the read-only view of a version', inPart, [
   {
     go: read, board: 'Versiones', within: 'main, aside', drawnWithin: 'main, aside', least: 9,
-    must: ['Ahora', 'Volver a ahora', 'Recuperar esta versión', 'Recuperar no borra nada: crea una versión nueva con este texto.'],
+    must: ['Versiones', 'Ahora', 'Volver a ahora', 'Recuperar esta versión', 'Recuperar no borra nada: crea una versión nueva con este texto.'],
+  },
+  {
+    board: 'Versiones', within: 'aside', drawnWithin: 'aside', least: 7,
+    measure: ({ all, one, words }) => {
+      const [icon, head] = [getComputedStyle(one('ki-icon[name="history"]')), getComputedStyle(one('ki-icon[name="history"]').parentElement)];
+      return {
+        icon: `${icon.width} ${icon.color}`, 'the line under the head': `${head.borderBottomWidth} ${head.borderBottomColor}`, 'the ways out': all('ki-icon-button').map((button) => button.label).join(' | '),
+        'the head': parseFloat(head.height), 'beside the icon': words('Versiones').left - one('ki-icon[name="history"]').getBoundingClientRect().right,
+        'under the head': words('Versiones de esta rama').top - words('Versiones').bottom,
+        'the mark of the chosen one': getComputedStyle(all('ki-list-item').find((item) => item.selected).shadowRoot.querySelector('[part="indicator"]')).borderTopColor,
+      };
+    },
+  },
+  {
+    // PropBarra with acciones="version" (:36, :92-100): the views and the «⋯», and nothing that would act on the part as it is now.
+    board: 'Versiones', within: 'header', drawnWithin: 'header', least: 3,
+    measure: ({ all }) => ({ actions: all('ki-button').map((button) => button.textContent.trim()).join(' | '), lines: all('.pb-sep, .sep').length }),
   },
   { go: stayQuiet },
 ]);

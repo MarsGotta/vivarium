@@ -1,5 +1,10 @@
-import { Revisions } from '../../screens/Revisions';
+import { EachWork } from '../../space/each-work';
+import { Revisions } from '../../features/notebook/Revisions';
 
 export default function Screen() {
-  return <Revisions />;
+  return (
+    <EachWork>
+      <Revisions />
+    </EachWork>
+  );
 }

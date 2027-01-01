@@ -8,8 +8,9 @@ use ureq::Agent;
 use ureq::http::Response;
 use ureq::tls::TlsConfig;
 
-use super::super::super::cloud::{Copy, RemoteError};
-use crate::hub::ring_provider;
+use crate::base::base64;
+use crate::base::tls::ring_provider;
+use crate::store::remote::{Copy, RemoteError};
 
 const CONNECT: Duration = Duration::from_secs(30);
 const ANSWER: Duration = Duration::from_secs(90);
@@ -58,7 +59,7 @@ impl Link {
         }
         let authorization = copy.auth.as_ref().map(|auth| {
             let pair = format!("{}:{}", auth.user, auth.key);
-            format!("Basic {}", crate::sync::encode(pair.as_bytes()))
+            format!("Basic {}", base64::encode(pair.as_bytes()))
         });
         Ok(Link {
             address: copy.address.trim_end_matches('/').to_owned(),

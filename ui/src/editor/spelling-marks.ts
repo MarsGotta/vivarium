@@ -4,8 +4,8 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from '@tiptap/p
 import { Decoration, DecorationSet, type EditorProps, type EditorView } from '@tiptap/pm/view';
 import type { SpellingParagraph, SpellingRange } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
-import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
-import { HEADING } from '../rules/rich';
+import { BLOCK_ID, PARAGRAPH } from '../rules/writing/blocks';
+import { HEADING } from '../rules/writing/rich';
 import { MENTION_KEY } from './mention-marks';
 import { onceWhole } from './half-written';
 

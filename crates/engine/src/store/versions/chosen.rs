@@ -12,9 +12,6 @@ use super::{
 };
 use crate::store::{Directory, hash};
 
-/// What every named version's name starts with: the interface shows the name after it.
-pub(crate) const PREFIX: &str = "Versión con nombre: ";
-
 /// The line of a named version's message that lists it for `path`, a path inside the space.
 pub(super) fn marker(path: &str) -> String {
     format!("Vivarium-Named: {}", hash(path.as_bytes()))

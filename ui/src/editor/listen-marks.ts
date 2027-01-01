@@ -3,11 +3,11 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { textPosition } from '../engine/offsets';
-import { BLOCK_ID, FIXED } from '../rules/blocks';
-import { type Range, type Sentence, matchingSentence, sameRange } from '../rules/listen-sentences';
+import { BLOCK_ID, FIXED } from '../rules/writing/blocks';
+import { type Range, type Sentence, matchingSentence, sameRange } from '../rules/language/listen-sentences';
 import { onceWhole } from './half-written';
 
-export type { Range, Sentence } from '../rules/listen-sentences';
+export type { Range, Sentence } from '../rules/language/listen-sentences';
 
 export interface ListenMarksState {
   selection: Range | null;

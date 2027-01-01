@@ -7,20 +7,20 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import { es } from '@ui/copy/es';
 
-import { ReadState } from '../src/docs/frame';
-import { ai as aiWords, review as words } from '../src/model/copy';
-import { SAVING_AFTER, SHOW_AFTER, STUCK_AFTER } from '../src/model/waits';
-import { ChatBody } from '../src/review/chat';
-import { ReviewBody } from '../src/review/check';
-import { CommentsBody } from '../src/review/comments';
-import { DraftBlock } from '../src/review/draft';
-import { MentionBody } from '../src/review/mention';
-import type { ChatController } from '../src/review/use-chat';
-import type { DraftController } from '../src/review/use-draft';
-import type { CommentsController, NowController } from '../src/review/use-review';
-import type { ReadingController } from '../src/review/use-reading';
-import { Library } from '../src/screens/Library';
-import { MetaLine } from '../src/screens/write-parts';
+import { ReadState } from '../src/features/documents/frame';
+import { ai as aiWords, review as words } from '../src/copy/copy';
+import { SAVING_AFTER, SHOW_AFTER, STUCK_AFTER } from '../src/platform/waits';
+import { ChatBody } from '../src/features/team/chat';
+import { ReviewBody } from '../src/features/review/check';
+import { CommentsBody } from '../src/features/review/comments';
+import { DraftBlock } from '../src/features/writing/draft';
+import { MentionBody } from '../src/features/writing/mention';
+import type { ChatController } from '../src/features/team/use-chat';
+import type { DraftController } from '../src/features/writing/use-draft';
+import type { CommentsController, NowController } from '../src/features/review/use-review';
+import type { ReadingController } from '../src/features/review/use-reading';
+import { Library } from '../src/features/library/Library';
+import { MetaLine } from '../src/features/writing/write-parts';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import { DocumentGaps } from '../src/ui/skeletons';
 
@@ -28,10 +28,10 @@ type Tree = renderer.ReactTestRenderer;
 let mockWidth = 393;
 let mockSync: Record<string, unknown> = {};
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ queue: [], client: { discard: jest.fn(), askAgain: jest.fn() }, refresh: jest.fn(), standing: 'ready' }) }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reading: { author: '', works: [], views: {}, resumes: {} }, failure: null, current: null, choose: jest.fn() }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: { name: 'Mac de prueba' }, state: { kind: 'connected', route: 'wifi' } }) }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => mockSync }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ queue: [], client: { discard: jest.fn(), askAgain: jest.fn() }, refresh: jest.fn(), standing: 'ready' }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reading: { author: '', works: [], views: {}, resumes: {} }, failure: null, current: null, choose: jest.fn() }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: { name: 'Mac de prueba' }, state: { kind: 'connected', route: 'wifi' } }) }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => mockSync }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }) }));
 
 const themed = (child: React.ReactElement) => (
@@ -94,11 +94,11 @@ describe('the review of a part', () => {
     <ReviewBody now={ctl} spelling={{ count: 0, words: [] }} onGoToSpelling={() => undefined} onOpenRoot={() => undefined} reading={reading} gender="feminine" noun="parte" selected={false} onComments={() => undefined} published={false} readable />
   );
   it('does not say its comments cannot be read before it tried, and offers to read them again when it could not', async () => {
-    const waiting = draw(<CommentsBody ctl={comments({})} catalogue={null} onRoot={() => undefined} onAsk={() => undefined} />);
+    const waiting = draw(<CommentsBody ctl={comments({})} catalogue={null} onRoot={() => undefined} onAsk={async () => false} />);
     expect(has(waiting, 'gaps-cards')).toBe(true);
     expect(texts(waiting)).not.toContain(es.comments.unavailable);
     const ctl = comments({ unread: true });
-    const unread = draw(<CommentsBody ctl={ctl} catalogue={null} onRoot={() => undefined} onAsk={() => undefined} />);
+    const unread = draw(<CommentsBody ctl={ctl} catalogue={null} onRoot={() => undefined} onAsk={async () => false} />);
     expect(texts(unread)).toContain(es.comments.unavailable);
     await press(unread, 'comments-retry');
     expect(ctl.load).toHaveBeenCalledTimes(1);
@@ -118,7 +118,7 @@ describe('the review of a part', () => {
 });
 
 describe('the AI', () => {
-  const chat = (over: object) => ({ standing: 'ready', conversations: [], current: null, trouble: null, deciding: null, asking: false, lost: false, running: false, conversationId: null, load: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), pick: jest.fn(), ...over }) as unknown as ChatController;
+  const chat = (over: object) => ({ standing: 'ready', conversations: [], queued: [], current: null, trouble: null, deciding: null, asking: false, lost: false, running: false, conversationId: null, load: jest.fn(async () => undefined), stop: jest.fn(async () => undefined), pick: jest.fn(), ...over }) as unknown as ChatController;
   const body = (ctl: ChatController) => <ChatBody chat={ctl} quoted={null} onClearQuote={() => undefined} />;
   const thinking = {
     id: 'c1', title: 'Mareas', updatedAt: 'x', model: null,
@@ -128,8 +128,8 @@ describe('the AI', () => {
     const asking = draw(body(chat({ asking: true })));
     await wait(SHOW_AFTER);
     expect(texts(asking)).toContain(es.waits.askingMac);
-    expect(texts(asking)).not.toContain(aiWords.empty);
-    expect(texts(draw(body(chat({}))))).toContain(aiWords.empty);
+    expect(texts(asking)).not.toContain(es.chat.empty);
+    expect(texts(draw(body(chat({}))))).toContain(es.chat.empty);
   });
   it('says what it is reading, can be stopped, and says at thirty seconds that nobody answers', async () => {
     const ctl = chat({ current: thinking, running: true });
@@ -144,7 +144,7 @@ describe('the AI', () => {
     expect(ctl.pick).toHaveBeenCalledWith(thinking);
   });
   it('writes a draft that can be stopped, from the moment the Mac took it', async () => {
-    const draft = { state: null, asked: true, trouble: null, busy: false, stop: jest.fn(async () => undefined), resume: jest.fn(async () => undefined) } as unknown as DraftController;
+    const draft = { state: null, asked: true, queued: [], trouble: null, busy: false, stop: jest.fn(async () => undefined), resume: jest.fn(async () => undefined) } as unknown as DraftController;
     const tree = draw(<DraftBlock draft={draft} />);
     await wait(SHOW_AFTER);
     expect(texts(tree)).toContain(aiWords.draft.writing);

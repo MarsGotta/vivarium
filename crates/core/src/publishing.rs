@@ -1,20 +1,23 @@
+pub(crate) mod outputs;
+pub(crate) mod pace;
+pub(crate) mod publish;
+
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::blocks::fixed_is_prose;
-use crate::inline::publishing_runs;
-use crate::outputs::unsourced;
-use crate::private::hidden;
-use crate::release::{BlockMark, GoesOut};
-use crate::rich::{List, ListKind, Node, Table};
-use crate::scenes::{MarkerBlock, STARS, is_starred, marker_block};
-use crate::work_blocks::{WorkBlock, minutes_of};
-use crate::{Block, BlockKind, Document, Run};
+use crate::publishing::outputs::{STARS_HTML, escape_html, unsourced};
+use crate::text::block_mark::BlockMark;
+use crate::text::blocks::{APART, fixed_is_prose};
+use crate::text::document::{Block, BlockKind, Document};
+use crate::text::inline::Run;
+use crate::text::inline::publishing_runs;
+use crate::text::private::hidden;
+use crate::text::release::GoesOut;
+use crate::text::rich::{List, ListKind, Node, Table};
+use crate::text::scenes::{MarkerBlock, STARS, is_starred, marker_block};
+use crate::text::work_blocks::{WorkBlock, minutes_of};
 
 const PARAGRAPH: &str = "<p style=\"white-space:break-spaces\">";
-/// A change of scene as words: a line drawn with `<hr>` is dropped by the sites that take a part pasted.
-pub(crate) const STARS_HTML: &str = "<p style=\"text-align:center\">***</p>";
-
 /// The two clipboard representations of a saved branch's body.
 pub struct PublishingCopy {
     /// Prose with emphasis markers removed and the source's whitespace preserved.
@@ -54,13 +57,13 @@ impl Document {
         for block in self.blocks() {
             if !skip_gap {
                 copy.plain
-                    .push_str(&self.source()[previous..block.span.start]);
+                    .push_str(blank_of(&self.source()[previous..block.span.start]));
             }
             previous = block.span.end;
             let mark = marks.get(block.id.as_str()).copied();
             skip_gap = !self.copy_block(block, mark, &hidden, &mut copy);
         }
-        copy.plain.push_str(&self.source()[previous..]);
+        copy.plain.push_str(blank_of(&self.source()[previous..]));
         PublishingCopy {
             minutes: minutes_of(&copy.plain),
             in_files: copy.stayed == 0 && !copy.left.is_empty(),
@@ -69,6 +72,11 @@ impl Document {
             left: copy.left,
         }
     }
+}
+
+/// The blank lines of what stands between two blocks, without the line that parts them.
+fn blank_of(gap: &str) -> &str {
+    gap.split(APART).next().unwrap_or_default()
 }
 
 /// The copy as it is being made.
@@ -325,21 +333,6 @@ fn marked(runs: &[Run], plain: &mut String, html: &mut String) {
         html.push_str(open);
         escape_html(&run.text, html);
         html.push_str(close);
-    }
-}
-
-pub(crate) fn escape_html(text: &str, html: &mut String) {
-    let mut chars = text.chars().peekable();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '&' => html.push_str("&amp;"),
-            '<' => html.push_str("&lt;"),
-            '>' => html.push_str("&gt;"),
-            '\r' if chars.peek() == Some(&'\n') => {}
-            '\r' => html.push_str("&#13;"),
-            '\n' => html.push_str("<br>"),
-            _ => html.push(ch),
-        }
     }
 }
 

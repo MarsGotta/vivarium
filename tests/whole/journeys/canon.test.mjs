@@ -60,6 +60,10 @@ test('canon-3 · correcting who speaks a line changes only that line', () => inC
   await openCanon(browser);
   await eventually(() => lines(browser), (shown) => shown.length === 5, { message: 'the open document' });
   const before = text(space, DOCUMENT);
+  // Each line takes the keyboard: a screen reader is told what it is and which one is chosen.
+  await browser.execute(() => document.querySelector('vv-canon-reader .line').click());
+  await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-canon-reader .line')].slice(0, 2).map((line) => [line.getAttribute('role'), line.getAttribute('aria-label'), line.getAttribute('aria-current')])),
+    (lines) => JSON.stringify(lines) === JSON.stringify([['group', 'Línea 0001', 'true'], ['group', 'Línea 0002', null]]), { message: 'the lines named, the first one current' });
   await browser.execute(() => [...document.querySelectorAll('vv-canon-reader .row')][2].querySelector('ki-button').shadowRoot.querySelector('button').click());
   await fillField(browser, 'Quién habla', 'Narradora');
   await fillField(browser, 'A quién habla', 'Iris');

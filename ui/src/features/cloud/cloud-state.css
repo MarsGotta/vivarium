@@ -27,6 +27,16 @@
   color: var(--vv-ink-3);
 }
 
+/* The menu opens over the page: closed, it takes no place of the row. */
+.state > ki-menu {
+  position: absolute;
+}
+
+ki-progress {
+  display: block;
+  margin-top: 12px;
+}
+
 .said {
   flex: 1;
   min-width: 0;
@@ -57,4 +67,8 @@ small {
   flex-wrap: wrap;
   gap: 6px;
   padding-left: 30px;
+}
+
+.outs small {
+  flex-basis: 100%;
 }

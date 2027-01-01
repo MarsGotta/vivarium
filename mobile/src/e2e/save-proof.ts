@@ -7,8 +7,8 @@ import type { RefObject } from 'react';
 
 import type { EditorHandle } from '../editor/EditorView';
 import type { Space } from 'vivarium-bridge';
-import type { PartSaver } from '../model/saver';
-import { chunkText, differingChunks, sameBytes } from '../model/proof';
+import type { PartSaver } from '../features/writing/saver';
+import { chunkText, differingChunks, sameBytes } from './proof';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -55,7 +55,7 @@ export async function runSaveProof({ handle, space, work, part, saver }: Run): P
     result['changedChunks'] = changed;
     result['chunkBefore'] = changed.map((at) => chunkText(before, at));
     result['chunkAfter'] = changed.map((at) => chunkText(after, at));
-    result['reading'] = saver.current.reading;
+    result['readingMinutes'] = saver.current.readingMinutes;
     result['revision'] = saver.current.revision;
 
     // The pause is five minutes: the proof asks for the version the Mac records when the app goes away.

@@ -9,7 +9,7 @@ import { es } from '../copy/es';
 import { mediaRefusal } from '../copy/media';
 import type { ErrorCode, MediaBlockKind } from '../engine/bindings';
 import { kindOfName } from '../engine/media';
-import { BLOCK_ID, MEDIA, PARAGRAPH } from '../rules/blocks';
+import { BLOCK_ID, MEDIA, PARAGRAPH } from '../rules/writing/blocks';
 import { newBlockId } from '../rules/ids';
 import { bytesOf } from '../engine/media-bytes';
 

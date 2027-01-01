@@ -43,14 +43,20 @@
         @if (works().length > 0) {
           <vv-library-trees [works]="works()" [path]="current.path" [locationError]="locationError()"
             (opened)="open($event)" (forgotten)="forget($event)" (located)="locate($event)" />
-        } @else {
+        } @else if (!arriving()) {
           <vv-library-empty [path]="current.path" (newTree)="newTree.emit('new')" />
+        }
+        @if (arriving(); as progress) {
+          <section class="arriving">
+            <h2>{{ bringing }}</h2>
+            <vv-cloud-arriving [progress]="progress" />
+          </section>
         }
 
         @for (saved of drafts(); track saved.id) {
           <ki-card variant="outlined" class="saved-draft">
             <h2 slot="header">{{ saved.details.name }}</h2>
-            <span>{{ copy.draft }}</span>
+            <span>{{ leftHalf(saved) }}</span>
             <span class="vv-meta">{{ draftSummary(saved) }}</span>
             <ki-button slot="footer" variant="primary" size="sm" (click)="newTree.emit(saved.id)">{{ copy.resume }}</ki-button>
             <ki-button slot="footer" variant="quaternary" size="sm" (click)="discardDraft(saved.id)">{{ copy.discard }}</ki-button>
@@ -62,5 +68,4 @@
     }
   </main>
   <vv-tree-removal />
-  <vv-toast [text]="trees.notice()?.text ?? null" icon="check" [action]="trees.notice()?.undo ? copy.undo : null" (acted)="trees.notice()?.undo?.()" />
 </div>

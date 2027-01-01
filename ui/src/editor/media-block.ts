@@ -5,10 +5,9 @@
 import { Node } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import type { NodeView } from '@tiptap/pm/view';
-import { es } from '../copy/es';
-import { fill } from '../copy/es';
+import { es, fill } from '../copy/es';
 import { fileNameOf } from '../engine/media';
-import { BLOCK_ID, MEDIA } from '../rules/blocks';
+import { BLOCK_ID, MEDIA } from '../rules/writing/blocks';
 import { audioRow } from './media-audio';
 import { openMediaViewer } from './media-viewer';
 

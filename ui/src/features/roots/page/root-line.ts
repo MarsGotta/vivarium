@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { es } from '../../../copy/es';
-import { RootPageStore } from '../../../state/root-page.store';
+import { RootPageStore } from '../../../state/roots/root-page.store';
 import { ValueText } from './value-text';
 
 /** «En una línea»: what the preview and the AI say the root is. */

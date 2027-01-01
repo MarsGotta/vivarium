@@ -13,7 +13,7 @@
 //! API: it makes the title-bar container as high as the drawn bar, puts each button's centre on the drawn
 //! line, and does so again after every event that can move them.
 
-use serde::Serialize;
+use objc2::runtime::AnyObject;
 use tauri::{Runtime, Window, WindowEvent};
 
 /// The height of the drawn title bar, in points.
@@ -37,19 +37,14 @@ pub(crate) fn drawn_centre(index: usize, zoom: f64) -> (f64, f64) {
 
 /// The window is drawn at `zoom` now: its buttons go to the line of its bar.
 pub(crate) fn zoomed<R: Runtime>(window: &Window<R>, zoom: f64) {
-    let target = window.clone();
-    let _ = window.run_on_main_thread(move || {
-        #[cfg(target_os = "macos")]
-        if let Ok(ns_window) = target.ns_window() {
-            mac::zoomed(ns_window.cast(), zoom);
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (target, zoom);
+    with_native(window, move |label, native| {
+        mac::zoomed(label, native, zoom)
     });
 }
 
 /// One button's frame, in points from the top left of the window's content.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg(debug_assertions)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct Button {
     pub name: &'static str,
     pub x: f64,
@@ -61,7 +56,8 @@ pub(crate) struct Button {
 }
 
 /// The three buttons of a window and the content they sit in.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg(debug_assertions)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct Controls {
     pub content_width: f64,
     pub content_height: f64,
@@ -70,75 +66,78 @@ pub(crate) struct Controls {
 }
 
 /// Puts the buttons on the drawn line now, and again shortly after, because AppKit finishes some of its own
-/// layouts after the event that caused them.
+/// layouts after the event that caused them. It also moves them with no window event (a new appearance, for
+/// one), so the buttons are watched: whatever moves one puts the three back.
 pub(crate) fn keep_placed<R: Runtime>(window: &Window<R>) {
-    place_later(window, [0, 60, 250]);
-    // AppKit also moves them with no window event (a new appearance, for one), so the buttons are watched:
-    // whatever moves one puts the three back.
+    place(window);
     let target = window.clone();
-    let _ = window.run_on_main_thread(move || {
-        #[cfg(target_os = "macos")]
-        if let Ok(ns_window) = target.ns_window() {
-            mac::watch(ns_window.cast());
+    with_native(window, move |label, native| {
+        mac::watch(label, native);
+        for delay in [0.06, 0.25] {
+            let target = target.clone();
+            mac::after(delay, move || place(&target));
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = target;
     });
 }
 
-/// The window events after which AppKit may have moved the buttons.
+/// Puts the buttons back after the window events that let AppKit move them, and once more when the last of
+/// them has passed. A window that is gone leaves nothing behind.
 pub(crate) fn on_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
-    if matches!(
-        event,
+    match event {
         WindowEvent::Resized(_)
-            | WindowEvent::Focused(_)
-            | WindowEvent::ThemeChanged(_)
-            | WindowEvent::ScaleFactorChanged { .. }
-            | WindowEvent::Moved(_)
-    ) {
-        place_later(window, [0, 120]);
+        | WindowEvent::Focused(_)
+        | WindowEvent::ThemeChanged(_)
+        | WindowEvent::ScaleFactorChanged { .. }
+        | WindowEvent::Moved(_) => {
+            place(window);
+            let target = window.clone();
+            mac::place_again(window.label(), move || place(&target));
+        }
+        WindowEvent::Destroyed => mac::forget(window.label()),
+        _ => {}
     }
 }
 
-fn place_later<R: Runtime, const N: usize>(window: &Window<R>, delays: [u64; N]) {
-    for delay in delays {
-        let window = window.clone();
-        std::thread::spawn(move || {
-            if delay > 0 {
-                std::thread::sleep(std::time::Duration::from_millis(delay));
-            }
-            let target = window.clone();
-            let _ = window.run_on_main_thread(move || {
-                #[cfg(target_os = "macos")]
-                if let Ok(ns_window) = target.ns_window() {
-                    mac::place(ns_window.cast());
-                }
-                #[cfg(not(target_os = "macos"))]
-                let _ = target;
-            });
-        });
-    }
+fn place<R: Runtime>(window: &Window<R>) {
+    with_native(window, mac::place);
+}
+
+/// Does `job` with the label and the live `NSWindow` of `window`, on the main thread: at once when this is it.
+fn with_native<R: Runtime>(
+    window: &Window<R>,
+    job: impl FnOnce(&str, *mut AnyObject) + Send + 'static,
+) {
+    let target = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(native) = target.ns_window() {
+            job(target.label(), native.cast());
+        }
+    });
 }
 
 /// Where the buttons are now. Must run on the main thread.
-#[cfg(all(debug_assertions, target_os = "macos"))]
+#[cfg(debug_assertions)]
 pub(crate) fn measure<R: Runtime>(window: &Window<R>) -> Option<Controls> {
     let ns_window = window.ns_window().ok()?;
     mac::measure(ns_window.cast())
 }
 
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod mac {
+    use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
+
     use block2::RcBlock;
+    use objc2::rc::Retained;
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
-    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+    use objc2_foundation::{NSPoint, NSRect, NSString};
 
-    use super::{BAR_HEIGHT, Button, Controls, drawn_centre};
+    use super::{BAR_HEIGHT, drawn_centre};
 
-    const NAMES: [&str; 3] = ["close", "minimize", "zoom"];
     const FULL_SCREEN_MASK: usize = 1 << 14;
+    /// How long AppKit may take to finish its own layouts after an event, in seconds.
+    const SETTLED: f64 = 0.12;
 
     /// SAFETY (all calls here): the pointer is the live `NSWindow` of a Tauri window and every call runs on
     /// AppKit's main thread, where the window's views are used.
@@ -164,18 +163,99 @@ mod mac {
         }
     }
 
+    /// What is kept of a window until it is destroyed.
+    struct Kept {
+        /// How large it is drawn: the system's notices, which place the buttons too, do not say it.
+        zoom: f64,
+        /// What tells that one of its views has moved.
+        watchers: Vec<Retained<AnyObject>>,
+        /// The timer of the pass that waits.
+        again: Option<Retained<AnyObject>>,
+    }
+
+    impl Default for Kept {
+        fn default() -> Self {
+            Self {
+                zoom: 1.0,
+                watchers: Vec::new(),
+                again: None,
+            }
+        }
+    }
+
     thread_local! {
-        /// The zoom of each window, by its address: the buttons are placed from the system's notices too, which carry no more.
-        static ZOOMS: std::cell::RefCell<std::collections::HashMap<usize, f64>> = Default::default();
+        /// By the label of the window.
+        static KEPT: RefCell<HashMap<String, Kept>> = RefCell::default();
         /// Placing the buttons moves them, which says so to the watchers; those must not place them again.
-        static PLACING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        static PLACING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Changes what is kept of a window.
+    fn keep<T>(label: &str, change: impl FnOnce(&mut Kept) -> T) -> T {
+        KEPT.with_borrow_mut(|kept| change(kept.entry(label.to_owned()).or_default()))
+    }
+
+    /// Runs `job` on the main thread after `delay` seconds.
+    pub(super) fn after(delay: f64, job: impl Fn() + 'static) -> Retained<AnyObject> {
+        let block = RcBlock::new(move |_: *mut AnyObject| job());
+        // SAFETY: the timer is made on the main thread, whose loop runs it there, and it keeps the block.
+        unsafe {
+            msg_send![
+                class!(NSTimer),
+                scheduledTimerWithTimeInterval: delay,
+                repeats: false,
+                block: &*block
+            ]
+        }
+    }
+
+    /// Places the buttons once more when AppKit has settled. Each event puts it off, so one pass waits however
+    /// many events there are.
+    pub(super) fn place_again(label: &str, place: impl Fn() + 'static) {
+        let timer = after(SETTLED, place);
+        if let Some(earlier) = keep(label, |kept| kept.again.replace(timer)) {
+            stop(&earlier);
+        }
+    }
+
+    fn stop(timer: &AnyObject) {
+        // SAFETY: a timer made by `after`, on the thread that made it.
+        unsafe { msg_send![timer, invalidate] }
+    }
+
+    /// Runs the loop of this thread for a while, as AppKit runs the main one's.
+    #[cfg(test)]
+    pub(super) fn run_loop(seconds: f64) {
+        // SAFETY: the loop belongs to the thread that asks.
+        unsafe {
+            let until: *mut AnyObject =
+                msg_send![class!(NSDate), dateWithTimeIntervalSinceNow: seconds];
+            let this: *mut AnyObject = msg_send![class!(NSRunLoop), currentRunLoop];
+            let _: () = msg_send![this, runUntilDate: until];
+        }
+    }
+
+    /// Lets go of what was kept of a window that is gone.
+    pub(super) fn forget(label: &str) {
+        let Some(kept) = KEPT.with_borrow_mut(|kept| kept.remove(label)) else {
+            return;
+        };
+        if let Some(waiting) = &kept.again {
+            stop(waiting);
+        }
+        // SAFETY: the notification centre gave these observers, and takes back each one.
+        unsafe {
+            let center: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
+            for watcher in &kept.watchers {
+                let _: () = msg_send![center, removeObserver: &**watcher];
+            }
+        }
     }
 
     /// Puts the three buttons back whenever AppKit moves any of them or the bar that holds them.
-    pub(super) fn watch(window: *mut AnyObject) {
-        // SAFETY: see `button`. The notification centre keeps the blocks when the window is gone, and a view of
-        // another window can have the address of one of these: the watched window is only used when the view
-        // that moved is in it now, so it is alive.
+    pub(super) fn watch(label: &str, window: *mut AnyObject) {
+        // SAFETY: see `button`. A view of another window can have the address of one of these once this window
+        // is gone: the watched window is only used when the view that moved is in it now, so it is alive.
         unsafe {
             if window.is_null() {
                 return;
@@ -197,41 +277,39 @@ mod mac {
                 container,
             ];
             for view in views.into_iter().filter(|view| !view.is_null()) {
+                let named = label.to_owned();
                 let block = RcBlock::new(move |notification: *mut AnyObject| {
                     let moved: *mut AnyObject = msg_send![notification, object];
                     let holder: *mut AnyObject = msg_send![moved, window];
                     if holder as usize == window_address {
-                        place(holder);
+                        place(&named, holder);
                     }
                 });
                 let nil: *mut AnyObject = std::ptr::null_mut();
-                let _: *mut AnyObject = msg_send![
+                let watcher: Retained<AnyObject> = msg_send![
                     center,
                     addObserverForName: &*name,
                     object: view,
                     queue: nil,
                     usingBlock: &*block
                 ];
+                keep(label, |kept| kept.watchers.push(watcher));
             }
         }
     }
 
-    pub(super) fn zoomed(window: *mut AnyObject, zoom: f64) {
-        ZOOMS.with_borrow_mut(|zooms| zooms.insert(window as usize, zoom));
-        place(window);
+    pub(super) fn zoomed(label: &str, window: *mut AnyObject, zoom: f64) {
+        keep(label, |kept| kept.zoom = zoom);
+        place(label, window);
     }
 
-    fn zoom_of(window: *mut AnyObject) -> f64 {
-        ZOOMS.with_borrow(|zooms| zooms.get(&(window as usize)).copied().unwrap_or(1.0))
-    }
-
-    pub(super) fn place(window: *mut AnyObject) {
-        if PLACING.with(std::cell::Cell::get) {
+    pub(super) fn place(label: &str, window: *mut AnyObject) {
+        if PLACING.get() {
             return;
         }
-        PLACING.with(|placing| placing.set(true));
-        place_now(window);
-        PLACING.with(|placing| placing.set(false));
+        PLACING.set(true);
+        place_now(window, keep(label, |kept| kept.zoom));
+        PLACING.set(false);
     }
 
     /// Makes the container of the title bar as high as the drawn one.
@@ -252,7 +330,7 @@ mod mac {
         }
     }
 
-    fn place_now(window: *mut AnyObject) {
+    fn place_now(window: *mut AnyObject, drawn: f64) {
         // SAFETY: see `button`.
         unsafe {
             if window.is_null() || full_screen(window) {
@@ -269,7 +347,6 @@ mod mac {
             let Some(content) = content_bounds(window) else {
                 return;
             };
-            let drawn = zoom_of(window);
             raise_bar(msg_send![strip, superview], BAR_HEIGHT * drawn);
             let height = content.size.height;
             for (index, view) in [close, minimize, zoom].into_iter().enumerate() {
@@ -288,7 +365,8 @@ mod mac {
         }
     }
 
-    pub(super) fn measure(window: *mut AnyObject) -> Option<Controls> {
+    #[cfg(debug_assertions)]
+    pub(super) fn measure(window: *mut AnyObject) -> Option<super::Controls> {
         // SAFETY: see `button`.
         unsafe {
             if window.is_null() {
@@ -297,7 +375,7 @@ mod mac {
             let bounds = content_bounds(window)?;
             let height = bounds.size.height;
             let mut buttons = Vec::new();
-            for (index, name) in NAMES.into_iter().enumerate() {
+            for (index, name) in ["close", "minimize", "zoom"].into_iter().enumerate() {
                 let view = button(window, index);
                 if view.is_null() {
                     return None;
@@ -305,8 +383,8 @@ mod mac {
                 let own: NSRect = msg_send![view, bounds];
                 let nil: *mut AnyObject = std::ptr::null_mut();
                 let rect: NSRect = msg_send![view, convertRect: own, toView: nil];
-                let size: NSSize = rect.size;
-                buttons.push(Button {
+                let size = rect.size;
+                buttons.push(super::Button {
                     name,
                     x: rect.origin.x,
                     y: height - rect.origin.y - size.height,
@@ -316,7 +394,7 @@ mod mac {
                     centre_y: height - (rect.origin.y + size.height / 2.0),
                 });
             }
-            Some(Controls {
+            Some(super::Controls {
                 content_width: bounds.size.width,
                 content_height: height,
                 full_screen: full_screen(window),
@@ -329,6 +407,25 @@ mod mac {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_pass_waits_however_many_events_there_are_and_none_once_the_window_is_gone() {
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        let placed = Rc::new(Cell::new(0));
+        let event = |label: &str| {
+            let placed = Rc::clone(&placed);
+            mac::place_again(label, move || placed.set(placed.get() + 1));
+        };
+        for _ in 0..50 {
+            event("main");
+        }
+        event("settings");
+        mac::forget("settings");
+        mac::run_loop(0.5);
+        assert_eq!(placed.get(), 1);
+    }
 
     #[test]
     fn the_buttons_are_centred_on_the_line_the_bar_draws() {

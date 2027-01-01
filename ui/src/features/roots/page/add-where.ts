@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, model } from '@angular/core';
 import { KiRadio, KiRadioGroup } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { RootPageStore } from '../../../state/root-page.store';
+import { RootPageStore } from '../../../state/roots/root-page.store';
 
 export type Where = 'here' | 'template';
 

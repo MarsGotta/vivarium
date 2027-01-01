@@ -1,7 +1,7 @@
 // Plain DOM, no framework: marks the words of a result where she reads them. The marks are drawn by the browser over the text
 // that is already there (CSS custom highlights): nothing is added to what she wrote, and no file is touched.
 import type { SearchRange } from '../../engine/bindings';
-import { placedMatches } from '../../rules/search';
+import { placedMatches } from '../../rules/search/search';
 
 /** What to mark: a sentence with its matches, and the containers where it may be, the closest first. */
 export interface Mark {

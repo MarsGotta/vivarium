@@ -3,6 +3,7 @@ import { KiButton, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TypeInfo, WorkType, WorkTypes } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { WorkTypesStore } from '../../state/tree/work-types.store';
 import { OutlineNameSetting } from './outline-name-setting';
 import { TypeForm } from './type-form';
 import { Waits } from '../../shared/waits';
@@ -29,6 +30,7 @@ const BLANK: Draft = {
 })
 export class TypesSettings {
   private readonly engine = inject(Engine);
+  private readonly own = inject(WorkTypesStore);
   protected readonly copy = es.types;
   protected readonly changed = signal(0);
   protected readonly chosen = signal<string | null>(null);
@@ -111,7 +113,7 @@ export class TypesSettings {
     this.busy.set(true);
     this.problem.set(null);
     try {
-      await this.engine.saveWorkType(work, draft);
+      await this.own.save(work, draft);
       this.editing.set(null);
       this.changed.update((count) => count + 1);
     } catch {
@@ -127,7 +129,7 @@ export class TypesSettings {
     this.busy.set(true);
     this.problem.set(null);
     try {
-      await this.engine.removeWorkType(work, entry.info.id);
+      await this.own.remove(work, entry.info.id);
       this.changed.update((count) => count + 1);
     } catch {
       this.problem.set(this.copy.removeFailed);

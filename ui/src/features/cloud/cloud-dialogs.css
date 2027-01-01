@@ -5,6 +5,18 @@
 ki-dialog.connect {
   --ki-dialog-min-width: 480px;
   --ki-dialog-max-width: 480px;
+  --ki-dialog-footer-padding-block-start: 22px;
+}
+
+/* The number of the step stands over the title, which the dialog draws in a tree of its own: the title leaves it its line. */
+ki-dialog.connect:has(> .vv-eyebrow) {
+  --ki-dialog-heading-padding-block-start: 48px;
+}
+
+ki-dialog.connect > .vv-eyebrow {
+  position: absolute;
+  inset-block-start: 24px;
+  inset-inline-start: 24px;
 }
 
 ki-dialog.sends {
@@ -12,8 +24,13 @@ ki-dialog.sends {
   --ki-dialog-max-width: 440px;
 }
 
-p {
-  margin: 0 0 8px;
+vv-question-dialog.leave {
+  --ki-dialog-min-width: 400px;
+  --ki-dialog-max-width: 400px;
+}
+
+p:not(.vv-eyebrow) {
+  margin: 0;
   font-size: 13px;
   line-height: 20px;
   color: var(--vv-ink-2);
@@ -23,8 +40,15 @@ p {
 .fields {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   margin-top: 16px;
+}
+
+.options {
+  gap: 10px;
+}
+
+.fields > * + ki-input {
+  margin-top: 14px;
 }
 
 .option {
@@ -48,7 +72,7 @@ p {
 .option[aria-pressed='false'] {
   border-color: var(--vv-line-2);
   box-shadow: none;
-  background: transparent;
+  background: var(--vv-raised);
 }
 
 .option b {
@@ -65,10 +89,47 @@ p {
   color: var(--vv-moss);
 }
 
-.group {
-  margin: 12px 0 0;
+.option[aria-pressed='false'] ki-icon {
+  color: var(--vv-ink-3);
+}
+
+/* Its words start where the text above does. */
+ki-button.start {
+  margin-inline-start: -12px;
+}
+
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-3);
+}
+
+.waiting[hidden] {
+  display: none;
+}
+
+ki-progress {
+  display: block;
+  margin: 18px 0 6px;
+}
+
+.counted {
+  display: flex;
+  justify-content: space-between;
+}
+
+p.group {
+  margin-top: 16px;
   font-weight: 600;
   color: var(--vv-ink);
+}
+
+/* The title already leaves it six. */
+p.group:first-child {
+  margin-top: 10px;
 }
 
 .line {
@@ -77,6 +138,7 @@ p {
   padding: 3px 0;
   font-size: 13px;
   line-height: 20px;
+  color: var(--vv-ink-2);
 }
 
 .line ki-icon {
@@ -91,5 +153,17 @@ p {
 }
 
 .no {
+  color: var(--vv-ink-3);
+}
+
+/* What GitHub answered, under the sign-in. */
+p[role='alert'] {
+  margin-top: 14px;
+}
+
+p.policy {
+  margin-top: 16px;
+  font-size: 12px;
+  line-height: 18px;
   color: var(--vv-ink-3);
 }

@@ -2,16 +2,19 @@
 //!
 //! A tree goes whole or it does not go: each move is one rename, or a copy that takes its place only when it is complete.
 
-use std::{
-    ffi::OsString,
-    fs, io,
-    os::fd::AsFd,
-    path::{Path, PathBuf},
-};
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::os::fd::AsFd;
+use std::path::{Path, PathBuf};
 
 use rustix::fs::{CWD, RenameFlags, renameat_with};
+use tempfile::TempDir;
 
 use super::{Directory, SavedFile, Store, creation};
+
+#[cfg(test)]
+use std::cell::Cell;
 
 /// How deep a folder may go, and how many files it may hold, to be brought into the space.
 const DEPTH_LIMIT: usize = 32;
@@ -104,16 +107,13 @@ impl Store {
         self.remember_whole(space, name)
     }
 
-    /// Copies a folder to `name` in the space. The copy takes its place only when it is whole, and the folder it
-    /// was made from is only read. A link, or a repository, is left out of the copy.
-    pub(crate) fn copy_in_whole(
+    /// Puts a copy made by [`copy_aside`] at `name` in the space in one step. Nothing that is there already is replaced.
+    pub(crate) fn take_in(
         &mut self,
         space: &Directory,
-        from: &Path,
+        staging: TempDir,
         name: &str,
     ) -> io::Result<()> {
-        let staging = creation::staging(space.path())?;
-        copy_folder(from, staging.path())?;
         creation::publish(space, staging.path(), Path::new(name))?;
         let _staged = staging.keep();
         self.remember_whole(space, name)
@@ -125,6 +125,30 @@ impl Store {
         self.keep_copies(&tree, &texts);
         Ok(())
     }
+}
+
+/// Copies a folder beside the trees of the space, where it takes no place yet and goes away unless [`Store::take_in`] keeps it. The
+/// folder it was made from is only read. A link, or a repository, is left out of the copy. It asks for no store: copying can take
+/// long, and saves go on meanwhile.
+pub(crate) fn copy_aside(space: &Directory, from: &Path) -> io::Result<TempDir> {
+    let staging = creation::staging(space.path())?;
+    copy_folder(from, staging.path())?;
+    #[cfg(test)]
+    if let Some(hook) = COPIED.take() {
+        hook();
+    }
+    Ok(staging)
+}
+
+#[cfg(test)]
+thread_local! {
+    static COPIED: Cell<Option<Box<dyn FnOnce()>>> = const { Cell::new(None) };
+}
+
+/// Lets a test act once the next copy this thread makes is whole, before it takes its place.
+#[cfg(test)]
+pub(crate) fn on_copied(hook: impl FnOnce() + 'static) {
+    COPIED.set(Some(Box::new(hook)));
 }
 
 fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
@@ -192,7 +216,7 @@ mod tests {
         folder(&from)?;
 
         let directory = Directory::open(space.path())?;
-        Store::default().copy_in_whole(&directory, &from, "faro")?;
+        Store::default().take_in(&directory, copy_aside(&directory, &from)?, "faro")?;
 
         let copy = space.path().join("faro");
         assert_eq!(
@@ -216,7 +240,7 @@ mod tests {
 
         assert!(
             Store::default()
-                .copy_in_whole(&directory, &from, "faro")
+                .take_in(&directory, copy_aside(&directory, &from)?, "faro")
                 .is_err()
         );
         assert!(

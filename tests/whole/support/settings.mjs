@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openSettings, SETTINGS_FILE } from './appearance.mjs';
-import { eventually } from './ui.mjs';
+import { eventually, page } from './ui.mjs';
 
 /** The settings the space keeps, as the file holds them. */
 export function savedSettings(space) {
@@ -17,10 +17,24 @@ export async function openSection(browser, section, ready) {
 }
 
 export async function goToSection(browser, section, ready) {
-  await browser.execute((name) => [...document.querySelectorAll('nav button')]
-    .find((button) => button.textContent.trim() === name).click(), section);
+  await eventually(() => browser.execute((name) => {
+    const button = [...document.querySelectorAll('nav button')].find((one) => one.textContent.trim() === name);
+    button?.click();
+    return Boolean(button);
+  }, section), Boolean, { message: `the window with the section ${section}` });
   await eventually(() => browser.execute((text) => document.querySelector('main').textContent.includes(text), ready),
     Boolean, { message: `the ${section} section showing "${ready}"` });
+}
+
+/**
+ * Waits for the dictation model's row of Salud to be seen. The trees' rows arrive above it when they are read, so it is brought
+ * into view each time it is looked for.
+ */
+export function healthRowsSeen(browser) {
+  return eventually(async () => {
+    await browser.execute(() => [...document.querySelectorAll('vv-health-settings ki-list-item')].at(-1)?.scrollIntoView({ block: 'nearest' }));
+    return page(browser, 'shownText', null);
+  }, (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the health rows' });
 }
 
 export function sections(browser) {
@@ -68,8 +82,8 @@ export async function chooseModel(browser, label, option) {
 
 /** Presses a button of one of the segmented controls of «Apariencia». */
 export async function press(browser, group, label) {
-  await browser.execute((name, text) => [...document.querySelectorAll(`[role="group"][aria-label="${name}"] button`)]
-    .find((button) => button.textContent.trim() === text).click(), group, label);
+  await browser.execute((name, text) => [...document.querySelectorAll(`ki-segmented-control[label="${name}"] ki-segment`)]
+    .find((segment) => segment.textContent.trim() === text).shadowRoot.querySelector('button').click(), group, label);
 }
 
 /** How the editor shows its text now: its typeface, its size and the width of its column. */

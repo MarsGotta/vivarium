@@ -1,15 +1,18 @@
-//! The Vista of the work's documents and of the practice guide (P19): what each view shows, read from the text,
-//! and the two changes a view makes to one paragraph.
+//! The documents of the space and of a work, the tone guide and the outline.
 
 use super::{Reply, blocking};
-use crate::shell;
 use tauri::State;
 use vivarium_engine::{
-    BranchMove, DocumentViewAction, DocumentViewData, DocumentViewReceipt, Engine, GuideViewAction,
-    OutlineChange, OutlineMoveCheck, OutlineNaming, OutlineReceipt,
+    BlockEdit, BranchMove, DocumentViewAction, DocumentViewData, DocumentViewReceipt, Engine,
+    GuideViewAction, OutlineChange, OutlineMoveCheck, OutlineNaming, OutlinePerson, OutlineReceipt,
+    OutlineReference, OutlineStructure, PracticeGuide, SaveReceipt, SpaceDocument,
+    SpaceDocumentView,
 };
 
 area! {
+    outline_structure,
+    outline_references,
+    outline_people,
     document_view,
     guide_view,
     document_view_action,
@@ -19,7 +22,43 @@ area! {
     outline_move_check,
     outline_change,
     outline_undo,
-    how_tos,
+    practice_guide,
+    open_space_document,
+    peek_space_document,
+    save_space_document_edits,
+    create_space_document,
+}
+
+/// The work in reading order, section by section, for the outline's view.
+#[tauri::command]
+async fn outline_structure(engine: State<'_, Engine>, work_id: String) -> Reply<OutlineStructure> {
+    blocking(&engine, move |engine| engine.outline_structure(&work_id)).await
+}
+
+/// The words of the outline's texts that name a branch, for the links it shows.
+#[tauri::command]
+async fn outline_references(
+    engine: State<'_, Engine>,
+    work_id: String,
+    texts: Vec<String>,
+) -> Reply<Vec<Vec<OutlineReference>>> {
+    blocking(&engine, move |engine| {
+        engine.outline_references(&work_id, &texts)
+    })
+    .await
+}
+
+/// The names of the people a table cell of the outline lists, for the links it shows.
+#[tauri::command]
+async fn outline_people(
+    engine: State<'_, Engine>,
+    work_id: String,
+    texts: Vec<String>,
+) -> Reply<Vec<Vec<OutlinePerson>>> {
+    blocking(&engine, move |engine| {
+        engine.outline_people(&work_id, &texts)
+    })
+    .await
 }
 
 /// What the Vista of one of the work's documents shows. Nothing is written.
@@ -30,7 +69,7 @@ async fn document_view(
     document_id: String,
 ) -> Reply<DocumentViewData> {
     blocking(&engine, move |engine| {
-        engine.document_view(&work_id, &document_id, &shell::decision_date())
+        engine.document_view(&work_id, &document_id)
     })
     .await
 }
@@ -51,13 +90,7 @@ async fn document_view_action(
     action: DocumentViewAction,
 ) -> Reply<DocumentViewReceipt> {
     blocking(&engine, move |engine| {
-        engine.document_view_action(
-            &work_id,
-            &document_id,
-            &base,
-            &action,
-            &shell::decision_date(),
-        )
+        engine.document_view_action(&work_id, &document_id, &base, &action)
     })
     .await
 }
@@ -71,7 +104,7 @@ async fn guide_view_action(
     action: GuideViewAction,
 ) -> Reply<DocumentViewReceipt> {
     blocking(&engine, move |engine| {
-        engine.guide_view_action(&base, &action, &shell::decision_date())
+        engine.guide_view_action(&base, &action)
     })
     .await
 }
@@ -131,15 +164,53 @@ async fn outline_undo(engine: State<'_, Engine>, work_id: String, token: String)
     blocking(&engine, move |engine| engine.outline_undo(&work_id, &token)).await
 }
 
-/// The views whose explanation the author has already seen; `seen` adds one and `again` takes one back.
+/// What the author practises now, read from the practice guide.
 #[tauri::command]
-async fn how_tos(
+async fn practice_guide(engine: State<'_, Engine>) -> Reply<PracticeGuide> {
+    blocking(&engine, |engine| engine.practice_guide()).await
+}
+
+/// Reads a document the author keeps in the space itself: the practice guide or its log.
+#[tauri::command]
+async fn open_space_document(
     engine: State<'_, Engine>,
-    seen: Option<String>,
-    again: Option<String>,
-) -> Reply<Vec<String>> {
+    document: SpaceDocument,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| engine.open_space_document(document)).await
+}
+
+/// Reads a document of the space as the file holds it now, while the author's own text still waits to be saved over it.
+#[tauri::command]
+async fn peek_space_document(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| engine.peek_space_document(document)).await
+}
+
+/// Saves what the editor holds for the open document of the space, over the blocks it was read as.
+#[tauri::command]
+async fn save_space_document_edits(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+    edits: Vec<BlockEdit>,
+    base: String,
+    keep_mine: bool,
+) -> Reply<SaveReceipt> {
     blocking(&engine, move |engine| {
-        engine.how_tos(seen.as_deref(), again.as_deref())
+        engine.save_space_document_edits(document, edits, &base, keep_mine)
+    })
+    .await
+}
+
+/// Creates a document of the space from the kit's starting text, unless it exists.
+#[tauri::command]
+async fn create_space_document(
+    engine: State<'_, Engine>,
+    document: SpaceDocument,
+) -> Reply<SpaceDocumentView> {
+    blocking(&engine, move |engine| {
+        engine.create_space_document(document)
     })
     .await
 }

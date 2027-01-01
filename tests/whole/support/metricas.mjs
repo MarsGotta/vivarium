@@ -78,7 +78,7 @@ export function until(browser, ok, message, selector) {
 export async function click(browser, selector, text) {
   await eventually(() => browser.execute((selector, text) => {
     const found = [...document.querySelectorAll(selector)].find((item) => !text || item.textContent.trim() === text || item.getAttribute('aria-label') === text);
-    found?.click();
+    (found?.localName === 'ki-segment' ? found.shadowRoot.querySelector('button') : found)?.click();
     return Boolean(found);
   }, selector, text ?? null), Boolean, { message: `pressing ${text ?? selector}` });
 }

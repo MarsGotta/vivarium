@@ -1,26 +1,50 @@
 //! The pre-image of an accepted proposal, kept so that the author can take the acceptance back while the file
-//! still holds exactly what the acceptance wrote. Everything goes through the store; nothing is deleted.
+//! still holds exactly what the acceptance wrote, or, for a change to the header alone, the header it left.
+//! Everything goes through the store; nothing is deleted.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use vivarium_core::split;
 
-use crate::error::EngineError;
-use crate::store::{self, Directory, Store, review::Sidecar};
+use crate::base::error::EngineError;
+use crate::store::review::Sidecar;
+use crate::store::{self, Directory, Store};
 
 const FOLDER: &str = ".vivarium/proposals/undo";
 
 #[derive(Serialize, Deserialize)]
-struct PreImage {
+pub(crate) struct PreImage {
     /// The work-relative file the acceptance wrote.
-    target: String,
+    pub(crate) target: String,
     /// What the file held before.
-    before: String,
+    pub(crate) before: String,
     /// The hash of what the acceptance wrote.
-    after: String,
+    pub(crate) after: String,
     /// Taken back already.
     #[serde(default)]
     used: bool,
+    /// The hash of the header that was left, when only the header was changed: the text under it may move on.
+    #[serde(default)]
+    header: Option<String>,
+}
+
+/// What stands before the text of a file.
+fn header(source: &str) -> &str {
+    &source[..source.len() - split(source).body.len()]
+}
+
+impl PreImage {
+    /// The file taken back, when it holds `current`: as it was, or its earlier header over the text it has now.
+    fn taken_back(&self, current: &[u8]) -> Option<String> {
+        if store::hash(current) == self.after {
+            return Some(self.before.clone());
+        }
+        let current = std::str::from_utf8(current).ok()?;
+        let left = self.header.as_deref()?;
+        (store::hash(header(current).as_bytes()) == left)
+            .then(|| format!("{}{}", header(&self.before), split(current).body))
+    }
 }
 
 fn file(work: &Directory, id: &str) -> Result<Sidecar, EngineError> {
@@ -50,27 +74,47 @@ pub(crate) fn keep(
         before: before.to_owned(),
         after: after.to_owned(),
         used: false,
+        header: None,
     };
     file.save(store, &data).map_err(EngineError::from)
 }
 
-/// The file a kept pre-image is of.
-pub(crate) fn target(work: &Directory, id: &str) -> Result<String, EngineError> {
+/// Says that the change kept as `id` wrote the header alone, so that the text may move on before it is taken back. One that wrote the
+/// text too can only be taken back whole.
+pub(crate) fn of_header(store: &mut Store, work: &Directory, id: &str) -> Result<(), EngineError> {
+    let mut file = file(work, id)?;
+    let mut data = file
+        .decode::<PreImage>()?
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    let left = work.read(Path::new(&data.target))?;
+    // A file written since it was kept says nothing of the header that was left.
+    if store::hash(&left) == data.after {
+        data.header = std::str::from_utf8(&left)
+            .ok()
+            .filter(|left| split(left).body == split(&data.before).body)
+            .map(|left| store::hash(header(left).as_bytes()));
+        file.save(store, &data)?;
+    }
+    Ok(())
+}
+
+/// What an acceptance wrote, while it has not been taken back.
+pub(crate) fn pre_image(work: &Directory, id: &str) -> Result<PreImage, EngineError> {
     file(work, id)?
         .decode::<PreImage>()?
-        .map(|data| data.target)
+        .filter(|data| !data.used)
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))
 }
 
-/// The file a kept pre-image is of, while the file still holds exactly what the acceptance wrote.
-pub(crate) fn stands(work: &Directory, id: &str) -> Option<String> {
-    let data = file(work, id)
-        .ok()?
-        .decode::<PreImage>()
-        .ok()?
-        .filter(|data| !data.used)?;
-    let current = work.read(Path::new(&data.target)).ok()?;
-    (store::hash(&current) == data.after).then_some(data.target)
+/// The pre-image was put back: it is not put back twice. Returns the file it is of.
+pub(crate) fn spend(store: &mut Store, work: &Directory, id: &str) -> Result<String, EngineError> {
+    let mut file = file(work, id)?;
+    let mut data = file
+        .decode::<PreImage>()?
+        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    data.used = true;
+    file.save(store, &data)?;
+    Ok(data.target)
 }
 
 /// Puts the pre-image back, only when the file still holds exactly what the acceptance wrote.
@@ -80,26 +124,20 @@ pub(crate) fn restore(
     work: &Directory,
     id: &str,
 ) -> Result<String, EngineError> {
-    let mut file = file(work, id)?;
-    let mut data = file
-        .decode::<PreImage>()?
-        .filter(|data| !data.used)
-        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
+    let data = pre_image(work, id)?;
     let current = work.read(Path::new(&data.target))?;
-    if store::hash(&current) != data.after {
+    let Some(restored) = data.taken_back(&current) else {
         return Err(EngineError::ExternalEditConflict);
-    }
+    };
     store
         .write_proposal(
             work,
             Path::new(&data.target),
-            data.before.as_bytes(),
-            Some(&data.after),
+            restored.as_bytes(),
+            Some(&store::hash(&current)),
         )
         .map_err(|_| EngineError::ExternalEditConflict)?;
-    data.used = true;
-    file.save(store, &data)?;
-    Ok(data.target)
+    spend(store, work, id)
 }
 
 /// The pre-images that exist for a proposal, whatever revision of its id it has now: they go in the version
@@ -132,7 +170,7 @@ pub(crate) fn next_id(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{keep, next_id, restore};
-    use crate::error::EngineError;
+    use crate::base::error::EngineError;
     use crate::store::{self, Directory, Store};
 
     #[test]

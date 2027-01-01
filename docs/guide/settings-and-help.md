@@ -10,12 +10,12 @@ Open «Ajustes…» with ⌘, or from the menu under your name.
 |---|---|
 | «Conexiones» | Claude, Codex, local dictation, and «Conectar un iPhone o iPad». |
 | «Modelos y salud» | The model and effort for each task, «Segunda lectura antes de aprobar», and «Salud del proyecto». |
-| «Voz» | «Pulir mi voz» (help polish my voice) and «Exportar tu voz como skill». |
+| «Voz» | «Pulir mi voz» (help polish my voice), «Abrir Tu voz» (go to your voice's own page) and «Exportar tu voz como skill». |
 | «Skills» | Which of your skills the assistants use. |
 | «Memoria del equipo» | What the assistants are told and remember. |
 | «Dictado» | The shortcut («Cambiar», «Restablecer» to change or reset), the local model and «Idioma» (language). |
 | «Ortografía» | Your dictionary («Añadir»), «Revisar ortografía al escribir», and the «Reglas de norma» (style rules: dialogue dash, quotes, opening marks, ellipses, double spaces). |
-| «Tipos» | The levels and root types of each tree. |
+| «Tipos» | The types the branches of each tree can have, and the name of its outline. |
 | «Apariencia» | «Tema» («Claro», «Oscuro», «Como el sistema»: light, dark, system), «Letra del texto» (font), «Ancho del texto» (text width) and «Tamaño» (size of the whole app, 80 to 200%). |
 | «Espacio de autoría» | The folder, «Mostrar en el Finder», whether versions are kept, the copy in the cloud, and «Elegir otra carpeta…» (switch space). |
 
@@ -26,7 +26,7 @@ Choose «Ajustes del árbol…» in the «Árbol» menu. They apply to that work
 | Setting | Meaning |
 |---|---|
 | «Especie» | «Cambiar de especie…» changes the kind of work. It keeps your levels, templates and names, and saves a version first. |
-| «Cómo se divide» | The levels. Adding one above puts everything inside it. Removing one keeps the names in a note. It refuses if something published or archived is inside. |
+| «Cómo se divide» | The levels. Adding one above puts everything inside it. Removing one keeps the names, and every text written in what it removes, in a note. It refuses if something published or archived is inside. |
 | «Números» | Numbered («3.2») or «Sin números». |
 | «El orden se llama» | The name of the outline. |
 | «Cómo sale» | «Todo junto» or «Por entregas». |
@@ -58,6 +58,8 @@ Choose «Ajustes del árbol…» in the «Árbol» menu. They apply to that work
 | ⌘Return | Open a root, detail or link |
 | ⌃⌘D | Look up a word |
 | ⌥⌘; | Show or hide spelling underlines |
+| ⌃⌘S | Show or hide the sidebar |
+| ⌥⌘0 | Show or hide the panel |
 | ⌥↑, ⌥↓ | Move a branch, a card or the chosen block |
 | ⌘D | Duplicate the chosen block |
 | `/`, `@`, `[[` | Blocks, roots, parts |
@@ -70,7 +72,8 @@ Vivarium checks your files without AI and never stops you writing. When somethin
 
 | What you see | What it means | What to do |
 |---|---|---|
-| «Sin guardar» | The last text is not on disk yet. | Wait a moment. If it stays, check that the folder is there and writable. |
+| «Sin guardar» | The last text is not on disk yet. | Wait a moment. If it stays, check that the folder is there and writable. Vivarium asks before it closes without it. |
+| «Lo que escribes no está entrando en ninguna versión» in «Salud» | Your text is saved, but you cannot go back to what it said. Another program is using the history of your folder, or was cut while it used it. | Quit any other program that works with git in that folder: Vivarium tries again by itself. A lock that nobody has touched for a day, Vivarium deletes itself. If the notice stays and no program is running, delete `.git/index.lock` from the folder (⇧⌘. shows hidden files in the Finder). |
 | «No encontramos su carpeta» | A tree's folder moved or was renamed. | Press «Buscar la carpeta» and choose it. |
 | «… ha cambiado fuera de Vivarium» | Another program edited the file. | «Ver qué cambió», or «Volver a la de antes». |
 | «Hay dos versiones de …» | Your unsaved text and the file differ. | Choose one, or «Ver diferencias» first. |

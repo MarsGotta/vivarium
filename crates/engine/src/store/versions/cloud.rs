@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use super::chosen;
 use super::phone::{Bytes, Held, commit_tree, saved_files};
-use super::{Prepared, Scratch, base_tree, changes_of, stage_changes, tree_of};
+use super::{Prepared, Scratch, base_tree, changes_of, chosen, stage_changes, tree_of};
+use crate::store::version_names;
 
 /// The copy's version that is being taken in.
 pub(crate) struct Theirs<'a> {
@@ -27,7 +27,7 @@ fn kept_side(held: &Held, theirs: &Theirs<'_>) -> Option<String> {
     let tree = format!("{}^{{tree}}", theirs.commit);
     let tree = held.git().read(&["rev-parse", &tree], &[])?;
     let tree = String::from_utf8(tree).ok()?;
-    let subject = format!("Versión de {}", theirs.device);
+    let subject = version_names::kept_from(theirs.device);
     let markers: Vec<String> = theirs
         .kept
         .iter()
@@ -67,7 +67,7 @@ pub(crate) fn record_join(
     let id = match &head.oid {
         Some(ours) if !theirs.ahead => {
             let tree = tree_of(&git, &index)?;
-            let subject = format!("Traído de {}", theirs.device);
+            let subject = version_names::brought_from(theirs.device);
             commit_tree(&git, &tree, &[ours, &kept], &[&subject], (None, None))?
         }
         _ => theirs.commit.to_owned(),

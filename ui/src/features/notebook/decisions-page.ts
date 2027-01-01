@@ -2,17 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal, ef
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { DecisionMark, NotebookEntry, NotebookSection, RetiredPlace } from '../../engine/bindings';
-import { type Standing, type WorkPlaces, countStandings, opensInWindow } from '../../rules/notebook';
+import { type Standing, type WorkPlaces, countStandings, opensInWindow } from '../../rules/notebook/notebook';
 import { MarkdownLine } from '../../shared/markdown-line';
 import { Side } from '../../shared/side';
-import { NotebookStore } from '../../state/notebook.store';
-import { WorkStore } from '../../state/work.store';
+import { NoticeColumn } from '../base';
+import { NotebookStore } from '../../state/notebook/notebook.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { DecisionNew } from './decision-new';
 import { detailChoice } from './detail-choice';
 import { NotebookEntryCard } from './notebook-entry';
 import { NotebookFailed } from './notebook-failed';
 import { returnFocus } from './return-focus';
-import { type PartChoice, decisionFace } from './notebook-rules';
+import { type PartChoice, decisionFace } from '../../rules/notebook/entries';
 
 type Filter = 'all' | 'pending' | 'retired';
 
@@ -39,7 +41,7 @@ interface Row {
 @Component({
   selector: 'vv-decisions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecisionNew, KiButton, MarkdownLine, NotebookEntryCard, NotebookFailed, Side],
+  imports: [DecisionNew, KiButton, MarkdownLine, NoticeColumn, NotebookEntryCard, NotebookFailed, Side],
   host: { '(keydown.escape)': 'choice.close()' },
   templateUrl: './decisions-page.html',
   styleUrls: ['./notebook-pages.css', './notebook-detail.css'],
@@ -49,6 +51,7 @@ export class DecisionsPage {
   readonly parts = input.required<readonly PartChoice[]>();
   protected readonly store = inject(NotebookStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.notebook.pages;
   protected readonly lead = es.notebook.sections.decision.hint;
   protected readonly heading = es.notebook.sections.decision.name;
@@ -57,7 +60,7 @@ export class DecisionsPage {
   protected readonly empty = es.notebook.sections.decision.empty;
   protected readonly filter = signal<Filter>('all');
   private readonly older = signal(false);
-  private readonly places = computed<WorkPlaces>(() => ({ nodes: this.work.work()?.nodes ?? [], documents: this.work.work()?.documents ?? [] }));
+  private readonly places = computed<WorkPlaces>(() => ({ nodes: this.openWork.work()?.nodes ?? [], documents: this.openWork.work()?.documents ?? [] }));
   private readonly all = computed<Row[]>(() => this.section().entries.map((entry) => this.row(entry)));
   private readonly filtered = computed(() => {
     const filter = this.filter();
@@ -77,7 +80,7 @@ export class DecisionsPage {
     ];
   });
 
-  protected readonly choice = detailChoice(computed(() => this.filtered().map((row) => row.entry.id)), computed(() => this.all().map((row) => row.entry.id)), this.store.selected);
+  protected readonly choice = detailChoice(computed(() => this.filtered().map((row) => row.entry.id)), computed(() => this.all().map((row) => row.entry.id)), this.store);
   /** The decision shown at the right: one, or none once closed. */
   protected readonly detail = computed(() => this.all().filter((row) => row.entry.id === this.choice.openId()));
 
@@ -98,8 +101,8 @@ export class DecisionsPage {
       untracked(() => {
         this.filter.set('all');
         this.older.set(true);
-        this.choice.show(asked);
-        this.store.reveal.set(null);
+        this.choice.reveal(asked);
+        this.store.askToRead(null);
       });
     });
   }

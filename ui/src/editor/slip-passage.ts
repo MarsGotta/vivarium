@@ -2,8 +2,8 @@
 // changed here. Plain TypeScript over ProseMirror; no Angular.
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import type { NormSlip } from '../engine/bindings';
-import { FIXED } from '../rules/blocks';
-import { type Change, type PassagePiece, passageAround } from '../rules/passage';
+import { FIXED } from '../rules/writing/blocks';
+import { type Change, type PassagePiece, passageAround } from '../rules/writing/passage';
 import { wordsOf } from './block-text';
 import { blocksById } from './norm-marks';
 import type { SpellingTarget } from './spelling-marks';

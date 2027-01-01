@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { KiButton, KiIcon, KiInput } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 
 /** The name of the work: read from the folder's index, or from its name, and the author's to change before applying. */
 @Component({

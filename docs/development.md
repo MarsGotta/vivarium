@@ -38,6 +38,8 @@ cd mobile && pnpm ios
 
 [Mobile](mobile.md) explains what each piece is.
 
+The bridge's TypeScript, generated into `mobile/native/` and not committed, grows old in a working copy without a word, and the phone's `tsc` then fails far from the cause. `sh gdd/checks/mobile.sh` makes it again every time; a `tsc` of your own does not, so after a change in Rust run `cd mobile/native && pnpm ubrn:ios` first.
+
 ## Change something
 
 1. **Find what must be true.** The [specification](../gdd/context/v1-spec.md) describes each screen, the [scenarios](../gdd/context/v1-scenarios.md) say what must happen, and the [decisions](../gdd/context/owner-decisions.md) say what changed since and why. When two of them disagree, the latest decision wins.
@@ -48,8 +50,8 @@ cd mobile && pnpm ios
 
 Some rules are easy to break without noticing:
 
-- Every text the author reads is in `ui/src/copy` or, when only the phone says it, in the `*copy.ts` files of `mobile/src/model`. The app speaks Spanish; the code, the documents and the commits are in English.
-- Words of one kind of writing (chapter, character, secret) come from the kit. A journey runs the app on the bread guide and fails if one of them appears.
+- Every text the author reads is in `ui/src/copy` or, when only the phone says it, in `mobile/src/copy`. The app speaks Spanish; the code, the documents and the commits are in English.
+- Words of one kind of writing (chapter, character, secret) come from the kit. A journey runs the app on the bread guide and fails if it says episode, chapter, scene or character.
 - An error the author can meet has a code in the engine and its words in the interface.
 - A warning is not silenced from the code: no `#[allow]` on a lint the gate denies, no `eslint-disable`, no `@ts-ignore`.
 
@@ -58,7 +60,7 @@ Some rules are easy to break without noticing:
 | What decides the outcome | Where the test goes | How it runs |
 |---|---|---|
 | A rule over data in memory | `crates/core`, beside the code or in `crates/core/tests` | `cargo test -p vivarium-core` |
-| Disk, git, SQLite, agents, sync | `crates/engine/src/engine/*_tests.rs` and beside each module, with real temporary folders and repositories | `cargo test -p vivarium-engine` |
+| Disk, git, SQLite, agents, sync | Beside each module, and in `<domain>/api/tests` when it goes through the engine, with real temporary folders and repositories | `cargo test -p vivarium-engine` |
 | A command, macOS, the window | `src-tauri` | `cargo test -p vivarium-app` |
 | What the phone's bridge offers | `crates/mobile/tests` | `cargo test -p vivarium-mobile` |
 | A decision of the interface | `tests/whole/journeys/*-rules.test.mjs`, which import `ui/src/rules` as it is | `node --test <file>` |
@@ -78,7 +80,7 @@ sh gdd/checks/build-debug.sh gdd/checks/tauri.gate.json
 node --test --test-concurrency=1 tests/whole/journeys/autosave.test.mjs
 ```
 
-The app opens outside every screen and does not take the keyboard, so you can go on working. Each launch has its own home folder, Trash and record.
+The app opens outside every screen and does not take the keyboard, so you can go on working. Each launch has its own home folder, Trash and record, and ends with the run, even one you interrupt.
 
 Some need more than a build:
 
@@ -99,18 +101,22 @@ A gate is a command that decides whether a change can go in. They are defined in
 | `start` | The built app opens a folder and shows what is in it | In `gates.yaml` |
 | `journeys` | The scenarios, on the built app | In `gates.yaml` |
 | `design` | The screens, against the drawn ones | In `gates.yaml` |
-| `mobile` | The bridge, its iOS code, the phone's types and tests | `sh gdd/checks/mobile.sh` |
+| `mobile` | The bridge, its iOS code, the phone's types, lint and tests | `sh gdd/checks/mobile.sh` |
+| `rust-tests` | The Rust tests, among them the ones that hold the order of the domains | `cargo test --workspace --locked --no-fail-fast` |
+| `rules` | The tests that open no window: the rules and the layers of the interface and the phone, the words of the copy, the paths the pages name | `node ui/scripts/test.mjs` |
 | `release` | Nothing meant for tests is in the app people install | `sh gdd/checks/release.sh` |
 | `gitignore` | No build output is published and no source is left out | `sh gdd/checks/gitignore.sh gdd/checks/gitignore.rules` |
-| `cfg-guard` | The judge behind the previous one still works | In `gates.yaml` |
+| `cfg-guard` | The judge behind `release` still works | In `gates.yaml` |
 
-`seal`, `review` and `person-review` belong to the method and not to the code; `AGENTS.md` says how they are used.
+`seal`, `review` and `person-review` belong to the method and not to the code: the `gdd` skill runs them, and [`gdd/constitution.md`](../gdd/constitution.md) says when a change waits for the product owner.
 
-No gate runs the Rust tests of the core, the engine and the app. Run them yourself before you propose a change:
+One command runs what `rust-tests` and `rules` run, without a build of the app. Run it before you propose a change:
 
 ```sh
 pnpm test
 ```
+
+`ui/scripts/test.mjs` finds the tests of `tests/whole` that open no window. One of those, `tests/whole/journeys/paths-rules.test.mjs`, fails when a page, a comment or a test names a file of the repository that is not there.
 
 There is no continuous integration. The gates run on the computer of whoever makes the change.
 
@@ -131,13 +137,13 @@ A debug build reads these variables. The installed app does not contain them: th
 | `VIVARIUM_DEBUG_SPELLING`, `VIVARIUM_DEBUG_DICTIONARY` | Fixed answers in place of the Mac's checker and dictionary |
 | `VIVARIUM_DEBUG_LISTEN`, `VIVARIUM_DEBUG_DICTATION` | Stand-ins for the voices and the microphone |
 
-There are a few more, used by one test each. `git grep VIVARIUM_DEBUG_` finds them all, and each one is explained where it is read.
+There are a few more, for particular tests. `git grep VIVARIUM_DEBUG_` finds them all, and each one is explained where it is read.
 
 ## When something goes wrong
 
-The installed app writes a record of failures, one file a day, in `~/Library/Logs/Vivarium`. It holds codes, numbers and ids, never a word the author wrote. `crates/engine/src/trouble_log` is the only code that writes it. A failure worth knowing about is noted there with a fixed word for the area and another for what happened.
+The installed app writes a record of failures, one file a day, in `~/Library/Logs/Vivarium`. It holds codes, numbers and ids, never a word the author wrote. `crates/engine/src/base/trouble_log` is the only code that writes it. A failure worth knowing about is noted there with a fixed word for the area and another for what happened.
 
-A debug build writes it in the temporary folder, or where `VIVARIUM_DEBUG_LOG_DIR` says.
+A debug build writes it in the temporary folder, or where `VIVARIUM_DEBUG_LOG_DIR` says. One copy of the app runs for each folder of the record: a second one ends at once and leaves the first in front. To have two debug builds open, give each a `VIVARIUM_DEBUG_LOG_DIR` of its own.
 
 ## Propose the change
 

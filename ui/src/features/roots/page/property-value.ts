@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es } from '../../../copy/es';
-import { type Kind, kindOf, latest, resolvePath, sameName } from '../../../rules/properties';
-import { sinceLine } from '../../../rules/root-page';
-import { momentWords } from '../../../rules/seasons';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
+import { type Kind, kindOf, latest, resolvePath, sameName } from '../../../rules/roots/properties';
+import { sinceLine } from '../../../rules/roots/root-page';
+import { momentWords } from '../../../rules/story/seasons';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
 import { ValueBoxes } from './value-boxes';
 import { ValueLinks } from './value-links';
 import { ValuePeople } from './value-people';

@@ -48,6 +48,8 @@
 .root-menu {
   /* It hangs from the group's heading, whose weight and case are not its own (MenusRaices). */
   font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
   position: fixed;
   width: 246px;
   max-height: calc(100vh - 80px);
@@ -61,8 +63,10 @@
   color: var(--vv-moss-ink);
 }
 
+/* The menu of a root with how it goes to the team is wider than the one of MenusRaices (EstadosContextoRaiz). */
 .root-context {
   position: fixed;
-  width: 240px;
+  width: 280px;
+  line-height: calc(20px * var(--vv-text-scale, 1));
   z-index: 4;
 }

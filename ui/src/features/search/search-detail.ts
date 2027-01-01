@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { SearchResult } from '../../engine/bindings';
-import { piecesOf } from '../../rules/search';
-import { type FaceWork, contextLine, headOf, saidAs, shortName } from '../../rules/search-faces';
+import { piecesOf } from '../../rules/search/search';
+import { type FaceWork, contextLine, headOf, saidAs, shortName } from '../../rules/search/search-faces';
 import { Side } from '../../shared/side';
-import type { Verdict } from '../../state/search.store';
-import { WorkStore } from '../../state/work.store';
+import type { Verdict } from '../../state/search/search.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 /** The chosen result at the right: its sentence between the one before and the one after, or what became of it (E91, E97). */
 @Component({
@@ -26,7 +26,7 @@ export class SearchDetail {
   readonly opened = output<SearchResult>();
   readonly closed = output<void>();
   readonly removed = output<void>();
-  private readonly store = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.search;
   protected readonly head = computed(() => headOf(this.result(), this.work()));
   protected readonly pieces = computed(() => piecesOf(this.result().text, this.result().matches));
@@ -44,7 +44,7 @@ export class SearchDetail {
   /** «Abrir la parte», in the words of the work's kit. */
   protected readonly openChanged = computed(() => {
     const place = this.result().place;
-    const node = place.area === 'branches' ? this.store.work()?.nodes.find((one) => one.id === place.branchId) : undefined;
+    const node = place.area === 'branches' ? this.openWork.work()?.nodes.find((one) => one.id === place.branchId) : undefined;
     if (!node) return this.copy.open;
     return fill(es.calendar.open, { the: es.calendar.the[node.level.gender], noun: node.level.noun });
   });

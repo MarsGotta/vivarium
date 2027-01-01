@@ -4,9 +4,9 @@
 import { placed, removeBlocks } from '../../ui/src/editor/block-ops';
 import { isKept, toggleRelease } from '../../ui/src/editor/work-marks';
 import type { ProseEditor } from '../../ui/src/editor/prose-editor';
-import { FIXED, MEDIA } from '../../ui/src/rules/blocks';
-import { MARK } from '../../ui/src/rules/release';
-import { DRAWN } from '../../ui/src/rules/rich';
+import { FIXED, MEDIA } from '../../ui/src/rules/writing/blocks';
+import { MARK } from '../../ui/src/rules/writing/release';
+import { DRAWN } from '../../ui/src/rules/writing/rich';
 import type { HeldBlock } from './protocol';
 
 export const HOLD_MS = 500;

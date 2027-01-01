@@ -55,6 +55,7 @@ h2 {
 
 .mention-empty p {
   margin: 0;
+  line-height: calc(20px * var(--vv-text-scale, 1));
   color: var(--vv-ink-2);
 }
 
@@ -65,21 +66,6 @@ h2 {
 .mention-pending [role="status"] {
   margin-top: auto;
 }
-
-.mention-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vv-s3);
-}
-
-.mention-skeleton span {
-  block-size: var(--vv-s3);
-  border-radius: var(--vv-s1);
-  background: var(--vv-panel-2);
-}
-
-.mention-skeleton span:nth-child(2) { inline-size: 92%; }
-.mention-skeleton span:nth-child(3) { inline-size: 70%; }
 
 .renamed-mentions {
   display: block;

@@ -1,0 +1,24 @@
+/* The row is 8 and 12 and 16 around the names, and a line under it once the thread has scrolled. */
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vv-s2);
+  min-width: 0;
+  padding: var(--vv-s2) var(--vv-s3) var(--vv-s2) var(--vv-s4);
+}
+.title { flex: 0 1 auto; min-width: 0; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pick-place { display: none; }
+.unfold { flex: none; }
+.tools ki-tooltip { display: flex; }
+.tools { flex: none; display: flex; align-items: center; gap: var(--vv-s2); margin-inline-start: auto; }
+/* The thread passes under the title row: a line shows once it has scrolled. */
+
+:host { border-bottom: 1px solid transparent; }
+:host(.scrolled) { border-bottom-color: var(--vv-line); }
+
+/* The narrow panel (Main): the name opens the conversations, the controls are small and together, and the line is always there. */
+:host(.narrow) { padding: 10px var(--vv-s4); border-bottom-color: var(--vv-line); }
+:host(.narrow) .title { display: none; }
+:host(.narrow) .pick-place { display: inline-flex; }
+:host(.narrow) .tools { gap: 2px; }

@@ -3,7 +3,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 
-import { keepInPhotos, pickPicture } from '../src/lib/cover-sources';
+import { keepInPhotos, pickPicture } from '../src/features/writing/cover-sources';
 
 const mockPickFile = jest.fn();
 jest.mock('expo-file-system', () => ({ File: { pickFileAsync: () => mockPickFile() } }));

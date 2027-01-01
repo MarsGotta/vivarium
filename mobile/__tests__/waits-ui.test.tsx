@@ -7,7 +7,7 @@ import { AccessibilityInfo, Animated, Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { es } from '@ui/copy/es';
 
-import { LONG_AFTER, SHOW_AFTER, STUCK_AFTER, type Outcome } from '../src/model/waits';
+import { LONG_AFTER, SHOW_AFTER, STUCK_AFTER, type Outcome } from '../src/platform/waits';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import { AfterPaint, DocumentGaps } from '../src/ui/skeletons';
 import { AnswerWait, Gap, Skeleton, WaitButton, WaitIcon } from '../src/ui/waits';

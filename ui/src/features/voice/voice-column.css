@@ -1,16 +1,21 @@
 :host { display: block; min-width: 0; }
 section { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 section p { margin: 0; }
-.add { align-self: flex-start; }
+/* The line under a heading is 2 below it and 10 over what it names: the section's gap of 8 is taken back above and added below. */
+.vz-h + .vv-meta { margin: -6px 0 2px; }
+.add { display: flex; padding-top: var(--vv-s2); border-top: 1px solid var(--vv-line); }
+.add ki-button { margin-left: calc(-1 * var(--vv-s2)); }
 .kept { font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
-.declared { font-family: var(--vv-font-prose); font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(24px * var(--vv-text-scale, 1)); }
+section .declared { margin-bottom: var(--vv-s1); padding-top: 11px; border-top: 1px solid var(--vv-line); font-family: var(--vv-font-prose); font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(24px * var(--vv-text-scale, 1)); }
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px 16px; border: 1px solid var(--vv-line); border-radius: 12px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
 .empty > ki-icon { width: 20px; height: 20px; color: var(--vv-ink-3); }
 .empty strong { font-size: 15px; font-weight: 600; color: var(--vv-ink); }
 .gap { display: flex; flex-direction: column; gap: 4px; padding: 11px 0; border-top: 1px solid var(--vv-line); font-size: 13px; line-height: 20px; }
 .gap b { font-weight: 600; }
 .gap p { font-family: var(--vv-font-prose); font-size: calc(14px * var(--vv-text-scale, 1)); line-height: calc(22px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
-.log-h { margin-top: var(--vv-s3); }
+/* 24 under the last gap, whose own room under its words is given up. */
+.log-h { margin-top: var(--vv-s4); }
+.gap:has(+ .log-h) { padding-bottom: 0; }
 .log { display: flex; flex-direction: column; font-size: 13px; line-height: 20px; }
-.log-row { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--vv-line); }
+.log-row { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px solid var(--vv-line); }
 .log-row > :first-child { white-space: nowrap; font-size: 12px; color: var(--vv-ink-3); }

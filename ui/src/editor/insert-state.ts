@@ -1,9 +1,9 @@
 // What the author is typing after «/», «@» or «[[», and the menu it calls for: which rows, which one is chosen, and the second
 // step of a view of the roots. Plain state over ProseMirror's; insert-menu.ts wires it to the keys and the screen.
 import { type EditorState, PluginKey } from '@tiptap/pm/state';
-import { PARAGRAPH } from '../rules/blocks';
-import { type InsertContext, type InsertMenu, type Named, inOneLine, insertMenu, namesMenu, rowsOf } from '../rules/insert';
-import { TABLE_CELL, TABLE_HEADER } from '../rules/rich';
+import { PARAGRAPH } from '../rules/writing/blocks';
+import { type InsertContext, type InsertMenu, type Named, inOneLine, insertMenu, namesMenu, rowsOf } from '../rules/writing/insert';
+import { TABLE_CELL, TABLE_HEADER } from '../rules/writing/rich';
 
 export interface Trigger {
   readonly kind: 'block' | 'root' | 'part';

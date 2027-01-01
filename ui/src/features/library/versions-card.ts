@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { folderName } from '../../rules/library';
-import { SpaceStore } from '../../state/space.store';
+import { folderName } from '../../rules/library/library';
+import { SpaceStore } from '../../state/library/space.store';
 
 /** The question of a space that keeps no versions: «Guardar versiones en …», answered with «Permitir» or «Ahora no». */
 @Component({

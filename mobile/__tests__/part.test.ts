@@ -1,6 +1,6 @@
 import type { Preparation } from '@engine/bindings';
 
-import { metaLine, parsePart, prepareLine, saveStateWord, type PartRecord , metaParts } from '../src/model/part';
+import { metaLine, parsePart, prepareLine, saveStateWord, type PartRecord , metaParts } from '../src/features/writing/part';
 
 const record = (over: Partial<PartRecord> = {}): PartRecord => ({
   id: 'branches/ep1/ch-08-nora/part-3.md',
@@ -12,6 +12,7 @@ const record = (over: Partial<PartRecord> = {}): PartRecord => ({
   locked: false,
   blocksJson: '[]',
   words: 1240,
+  verse: false,
   readingMinutes: 6,
   revision: 'r',
   modifiedAt: 1,
@@ -66,13 +67,19 @@ describe('the Preparar line', () => {
   };
 
   it('folds the plan, who comes out and what to practise into one line', () => {
-    const line = prepareLine(parsePart(record({ preparationJson: JSON.stringify(context) })), []);
+    const line = prepareLine(parsePart(record({ preparationJson: JSON.stringify(context) })), [], true);
     expect(line).toBe('La cena en el faro · Practicar practicar subtexto');
   });
 
+  it('names the plan in the line of a part with nothing to say while the work keeps plans, as the Mac does', () => {
+    const bare = parsePart(record({ preparationJson: JSON.stringify({ ...context, plan: null, part_item: null, practice: null, practice_now: null, roots: [] }) }));
+    expect(prepareLine(bare, [], true)).toBe('Plan, quién sale y qué practicar');
+    expect(prepareLine(bare, [], false)).toBe('Quién sale y qué practicar');
+  });
+
   it('draws nothing when the engine has no context or the part is no longer being written', () => {
-    expect(prepareLine(parsePart(record()), [])).toBeNull();
-    expect(prepareLine(parsePart(record({ status: 'published', preparationJson: JSON.stringify(context) })), [])).toBeNull();
+    expect(prepareLine(parsePart(record()), [], true)).toBeNull();
+    expect(prepareLine(parsePart(record({ status: 'published', preparationJson: JSON.stringify(context) })), [], true)).toBeNull();
   });
 });
 
@@ -83,8 +90,8 @@ describe('the sentence cutter Hermes lacks', () => {
     intl.Segmenter = undefined;
     try {
       jest.isolateModules(() => {
-        require('../src/lib/segmenter');
-        const { firstSentences } = require('@ui/rules/preparation') as typeof import('@ui/rules/preparation');
+        require('../src/platform/segmenter');
+        const { firstSentences } = require('@ui/rules/documents/preparation') as typeof import('@ui/rules/documents/preparation');
         expect(intl.Segmenter).not.toBe(real);
         expect(firstSentences('La cena en el faro. Nora no cuenta nada. Clara espera.', 2)).toBe('La cena en el faro. Nora no cuenta nada.');
         expect(firstSentences('Sin punto final', 1)).toBe('Sin punto final');

@@ -3,12 +3,13 @@
 import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
+import { ScrollView } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { CycleClose as Close } from '@engine/bindings';
 
-import type { Standing } from '../src/model/ai';
-import { close as words } from '../src/model/copy';
+import type { Standing } from '../src/features/team/ai';
+import { close as words } from '../src/copy/copy';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import closeJson from './payloads/review/close.json';
 
@@ -29,22 +30,22 @@ const mockClient = {
 };
 const mockSync = { now: jest.fn() };
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ client: mockClient, standing: mockStanding }) }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => mockSync }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ client: mockClient, standing: mockStanding }) }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => mockSync }));
 const mockDiscoveries = {
   readerOnly: false,
   people: [{ id: 'nora', name: 'Nora Vance' }, { id: 'iris', name: 'Iris Calloway' }],
   parts: [{ id: 'a.md', label: '1' }, { id: 'b.md', label: '2' }, { id: 'c.md', label: '3' }],
 };
 const mockSpace = { discoveries: () => JSON.stringify(mockDiscoveries) };
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockSpace }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { CycleClose } = require('../src/review/close') as typeof import('../src/review/close');
+const { CycleClose } = require('../src/features/review/close') as typeof import('../src/features/review/close');
 
 const held = (close: Close, over: object = {}): Asked => ({ kind: 'reply', reply: { type: 'close', running: false, stage: null, close, ...over } });
 const onClose = jest.fn();
@@ -119,6 +120,31 @@ it('finishes on the Mac and closes only when the Mac did it', async () => {
   mockAnswer = () => held(mockClose);
   await press(tree, 'close-finish');
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('says that something is still to decide when she presses «Terminar» before, where she pressed and not under the list', async () => {
+  const tree = await draw();
+  expect(pressable(tree, 'close-finish')!.props.disabled).toBe(false);
+  await press(tree, 'close-finish');
+  const note = find(tree, 'close-note')!;
+  expect(note.props.children).toBe('Para guardar el cierre, acepta o rechaza las propuestas pendientes.');
+  for (let over = note.parent; over; over = over.parent) expect(over.type).not.toBe(ScrollView);
+  expect(mockCalls.some(({ call }) => call.step.kind === 'finish')).toBe(false);
+  expect(onClose).not.toHaveBeenCalled();
+  // What she does next leaves it behind.
+  await press(tree, `accept-${prepared.proposals[0]!.id}`);
+  expect(find(tree, 'close-note')).toBeUndefined();
+});
+
+it.each([
+  ['nothing prepared it yet', { ...prepared, prepared: false, proposals: [] }, {}],
+  ['the Mac is preparing it', prepared, { running: true }],
+  ['the files were touched meanwhile', prepared, { stage: 'integrityError' }],
+  ['the space keeps no versions', { ...prepared, keepsVersions: false }, {}],
+] as const)('offers no «Terminar» when %s', async (_why, close, over) => {
+  mockAnswer = () => held(close as Close, over);
+  const tree = await draw();
+  expect(pressable(tree, 'close-finish')!.props.disabled).toBe(true);
 });
 
 it('has the Mac prepare the close, and shows it when it is there', async () => {

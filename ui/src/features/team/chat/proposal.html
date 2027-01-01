@@ -1,0 +1,47 @@
+<div class="card" [class.settled]="status() !== 'open'" [class.editing]="editing()" [class.brief]="brief()" [class.wide]="wide()">
+  <p [class]="wide() && !editing() ? 'vv-meta heading' : 'vv-eyebrow'" [hidden]="brief() && !proposal()">{{ editing() ? copy.editing : heading() }}</p>
+  @if (decision()) {
+    <pre class="entry" tabindex="0" [hidden]="status() !== 'open' || editing()" [attr.aria-label]="copy.plotDecisionText">{{ entry() }}</pre>
+  } @else {
+    @let change = markup();
+    <p class="diff" [hidden]="status() !== 'open' || editing()">{{ change.prefix }}@if (change.removed) {<del class="vv-del">{{ change.removed }}</del>}@if (change.added) {<ins class="vv-add">{{ change.added }}</ins>}{{ change.suffix }}</p>
+  }
+  <p class="vv-meta gone" role="status" [hidden]="placed() || status() !== 'open'">{{ gone }}</p>
+  @if (editing()) {
+    <textarea #replacement [attr.aria-label]="copy.replacement" [value]="edited()" rows="2"
+      spellcheck="false" autocorrect="off" autocapitalize="off" (input)="edited.set(replacement.value)"></textarea>
+  }
+  @if (reason() !== null && status() === 'open') {
+    <ki-textarea #why class="reason" spellcheck="false" [label]="copy.rejectReason" [rows]="2" [value]="reason() ?? ''" (input)="reason.set(why.value ?? '')" />
+  }
+  @if (status() === 'open') {
+    <div class="actions">
+      @if (pending()?.applied) {
+        <ki-button variant="primary" size="sm" [disabled]="chat.blocked()" (click)="accept()">{{ copy.retry }}</ki-button>
+      } @else if (pending()?.replacement === null) {
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.retry }}</ki-button>
+      } @else if (reason() !== null) {
+        <ki-button variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.rejectConfirm }}</ki-button>
+        <ki-button variant="quaternary" size="sm" (click)="reason.drop()">{{ copy.cancel }}</ki-button>
+      } @else if (editing()) {
+        <ki-button variant="primary" size="xs" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ copy.acceptEdited }}</ki-button>
+        <ki-button variant="quaternary" size="xs" (click)="edited.drop()">{{ copy.cancel }}</ki-button>
+      } @else if (brief()) {
+        <ki-button variant="secondary" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ focusCopy.apply }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ focusCopy.discard }}</ki-button>
+      } @else {
+        <ki-button [variant]="wide() ? 'secondary' : 'primary'" size="sm" [disabled]="chat.blocked() || !placed()" (click)="accept()">{{ copy.accept }}</ki-button>
+        <ki-button [variant]="wide() ? 'quaternary' : 'secondary'" size="sm" [disabled]="chat.blocked() || !placed()" (click)="edit()">{{ copy.edit }}</ki-button>
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.reject }}</ki-button>
+        @if (seeIn(); as there) { <ki-button class="see" variant="quaternary" size="sm" (click)="see()">{{ there }}</ki-button> }
+      }
+    </div>
+  } @else {
+    <span class="decided" [class.accepted]="status() === 'accepted'">
+      <ki-icon [name]="status() === 'accepted' ? 'check' : 'x'" aria-hidden="true" />{{ decidedLine() }}
+    </span>
+    @if (undoable()) {
+      <ki-button class="undo" variant="ghost" size="xs" [disabled]="chat.blocked()" (click)="chat.undo(proposal()!.id)">{{ copy.undo }}</ki-button>
+    }
+  }
+</div>

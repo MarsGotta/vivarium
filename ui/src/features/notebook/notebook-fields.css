@@ -16,6 +16,10 @@ dd {
   overflow-wrap: anywhere;
 }
 
+/* In the narrow detail at the right the value goes under its name, and the line is under the two (see notebook-entry.css). */
+:host-context(.vv-side) dt { padding: 10px 0 0; border-bottom: 0; }
+:host-context(.vv-side) dd { padding: var(--vv-s1) 0 10px; }
+
 input, textarea {
   border: 0;
   background: transparent;

@@ -8,12 +8,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { removeSpace, text } from '../support/space.mjs';
+import { notice, said, undo } from '../support/library-page.mjs';
+import { clipboard } from '../support/publish.mjs';
 import { chooseFromSpaceMenu, eventually, openWork, page, type } from '../support/ui.mjs';
 import { launchAt } from '../support/resume.mjs';
-import { WORDS, dictationApp, modelFolder, pressShortcut, serveModel } from '../support/dictation.mjs';
+import { PILL_OF_A_FIELD, WORDS, dictationApp, modelFolder, pressShortcut, serveModel } from '../support/dictation.mjs';
 import { DECISION, PROPOSAL, SEED, ZEED_FILE, inView, seededSpace } from '../support/document-views.mjs';
 
 const NOW = new Date(2026, 11, 19, 10, 0, 0);
@@ -64,7 +66,7 @@ async function inSeed(journey, source = SEED, launch = (space) => launchAt(space
 
 /** Opens the card's paragraph in place and types at its end. */
 async function typeInCard(browser, title = CARD, words = TYPED) {
-  await inView(browser, 'dblclickCard', title);
+  await inView(browser, 'pressCard', title);
   await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: `«${title}» open in place` });
   await inView(browser, 'caretAtEndOfInPlace');
   await type(browser, words);
@@ -87,9 +89,171 @@ test('a pause saves the paragraph open in place, which stays open with the caret
   const view = await inView(browser, 'read');
   assert.equal(view.editing.length, 1, 'the paragraph closed when it was saved');
   assert.ok(view.editing[0].endsWith('Y nada más. De momento.'), `the typing went on in ${JSON.stringify(view.editing)}`);
-  await inView(browser, 'pressEscapeInPlace');
-  await holds(space, SEED.replace(DECISION, `${EDITED} De momento.`), 'the rest saved by Escape');
+  await inView(browser, 'pressInPlace', 'Enter');
+  await holds(space, SEED.replace(DECISION, `${EDITED} De momento.`), 'the rest saved by ↵');
   await eventually(() => inView(browser, 'read'), (read) => read.editing.length === 0 && read.cards[0].body.endsWith('De momento.'), { message: 'the card with the new text' });
+}));
+
+const cards = async (browser) => (await inView(browser, 'read')).cards.map((card) => card.title);
+
+// v1-spec.md, «Six gestures»: ↵ ends and Esc leaves it as it was.
+test('Esc leaves the paragraph as it was, with what a pause had saved of it, and the focus on its pencil', () => inSeed(async ({ browser, space }) => {
+  await typeInCard(browser);
+  await holds(space, SEED.replace(DECISION, EDITED), 'the words saved on a pause');
+  await type(browser, ' De momento.');
+  await inView(browser, 'pressInPlace', 'Escape');
+  await holds(space, SEED, 'the paragraph as it was');
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0 && view.cards[0].body === 'Lo demás lo cuenta el farero.', { message: 'the card as it was' });
+  await sleep(1500);
+  assert.equal(text(space, ZEED_FILE), SEED, 'what she let go was written later');
+  const pencil = await browser.execute(() => document.activeElement?.closest('.ds-card')?.textContent.includes('Lo demás lo cuenta el farero.') ?? false);
+  assert.ok(pencil, 'the keyboard lost its place');
+}));
+
+test('Esc on a new paragraph adds nothing, though a pause had saved it', () => inSeed(async ({ browser, space }) => {
+  const before = await cards(browser);
+  await browser.execute(() => document.querySelector('vv-zeed-decisions .sec-add ki-button').click());
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'the new decision open in place' });
+  await inView(browser, 'caretAtEndOfInPlace');
+  await type(browser, ' Nora calla.');
+  await eventually(() => text(space, ZEED_FILE), (source) => source.includes('Nora calla.'), { timeout: 9000, message: 'the new decision saved on a pause' });
+  await inView(browser, 'pressInPlace', 'Escape');
+  await holds(space, SEED, 'the file without the decision she let go');
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0, { message: 'the new paragraph closed' });
+  assert.deepEqual(await cards(browser), before);
+}));
+
+const LET_GO = 'El texto se queda como estaba.';
+const NOT_BACK = 'No se ha podido deshacer';
+
+/** Whether the notice at the foot is drawn: one said as another is pressed could be there and not be seen. */
+const inSight = (browser) => browser.execute(() => [...document.querySelectorAll('vv-notices ki-toast')].some((toast) => getComputedStyle(toast).display !== 'none'));
+
+/** Types in the decision, waits for a pause to save it and lets it go with Esc. */
+async function letGoOfTheDecision({ browser, space }) {
+  await typeInCard(browser);
+  await holds(space, SEED.replace(DECISION, EDITED), 'the words saved on a pause');
+  await inView(browser, 'pressInPlace', 'Escape');
+  await said(browser, LET_GO);
+  await holds(space, SEED, 'the paragraph as it was');
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0, { message: 'the paragraph closed' });
+}
+
+test('what Esc lets go comes back with «Deshacer», saved in its paragraph', () => inSeed(async (seed) => {
+  const { browser, space } = seed;
+  await letGoOfTheDecision(seed);
+  assert.equal((await notice(browser)).undo, true, 'the notice has no way back');
+  await undo(browser);
+  await holds(space, SEED.replace(DECISION, EDITED), 'the words she had let go');
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0 && view.cards[0].body.endsWith('Y nada más.'), { message: 'the card with her words' });
+}));
+
+test('a new paragraph Esc lets go comes back with «Deshacer», where it was added', () => inSeed(async ({ browser, space }) => {
+  await browser.execute(() => document.querySelector('vv-zeed-decisions .sec-add ki-button').click());
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'the new decision open in place' });
+  await inView(browser, 'caretAtEndOfInPlace');
+  await type(browser, ' Nora calla.');
+  await inView(browser, 'pressInPlace', 'Escape');
+  await said(browser, LET_GO);
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0, { message: 'the new paragraph closed' });
+  assert.equal(text(space, ZEED_FILE), SEED);
+  await undo(browser);
+  const written = await eventually(() => text(space, ZEED_FILE), (source) => source.includes('Nora calla.'), { timeout: 9000, message: 'the new decision back' });
+  const blocks = written.split('\n\n');
+  const at = blocks.findIndex((block) => block.includes('Nora calla.'));
+  assert.equal(blocks[at - 1], PROPOSAL, 'the new decision is not after the last one');
+  assert.equal(written.replace(`${blocks[at]}\n\n`, ''), SEED, 'something else changed');
+}));
+
+test('Esc with nothing typed says nothing', () => inSeed(async ({ browser }) => {
+  await inView(browser, 'pressCard', CARD);
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'the paragraph open in place' });
+  await inView(browser, 'pressInPlace', 'Escape');
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0, { message: 'the paragraph closed' });
+  assert.equal(await notice(browser), null);
+}));
+
+test('a paragraph changed outside after Esc is not written over by «Deshacer»: the notice says so and gives what she typed to copy', () => inSeed(async (seed) => {
+  const { browser, space } = seed;
+  await letGoOfTheDecision(seed);
+  const outside = SEED.replace('Lo demás lo cuenta el farero.', 'Lo demás lo cuenta Nora.');
+  writeOutside(space, outside);
+  await eventually(() => inView(browser, 'read'), (view) => view.cards[0].body === 'Lo demás lo cuenta Nora.', { timeout: 9000, message: 'the Vista of the outside version' });
+  await undo(browser);
+  await said(browser, NOT_BACK);
+  await sleep(1500);
+  assert.ok(await inSight(browser), 'the notice that says why is not drawn');
+  assert.equal(text(space, ZEED_FILE), outside, 'the paragraph changed outside was written over');
+  // It waits for her: it is all that still holds what she typed.
+  await sleep(10_500);
+  await browser.execute(() => [...document.querySelectorAll('vv-notices ki-button')].find((button) => button.textContent.trim() === 'Copiar lo escrito').click());
+  await eventually(() => clipboard().text ?? '', (copied) => copied.endsWith('Y nada más.'), { message: 'what she typed, on the clipboard' });
+}));
+
+// A paragraph added at the end of a text with nothing in it could go back at the end of any text.
+test('with another document open «Deshacer» writes into neither', () => inSeed(async ({ browser, space }) => {
+  writeOutside(space, '---\ntype: Zeed\n---\n');
+  await eventually(() => inView(browser, 'read'), (view) => view.cards.length === 0, { timeout: 9000, message: 'the Vista of an empty Semilla' });
+  await browser.execute(() => document.querySelector('vv-zeed-decisions .sec-add ki-button').click());
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'the new decision open in place' });
+  await inView(browser, 'caretAtEndOfInPlace');
+  await type(browser, ' Nora calla.');
+  await inView(browser, 'pressInPlace', 'Escape');
+  await said(browser, LET_GO);
+  await page(browser, 'click', 'Tono', 'navigator');
+  await eventually(() => inView(browser, 'read'), (view) => view.view === 'vv-doc-tone-view', { message: 'the Tono' });
+  await undo(browser);
+  await said(browser, NOT_BACK);
+  await sleep(1500);
+  const files = readdirSync(space, { recursive: true }).filter((name) => name.endsWith('.md'));
+  assert.ok(!files.some((name) => readFileSync(path.join(space, name), 'utf8').includes('Nora calla.')), 'her words were written into a document');
+}));
+
+test('an Esc that cannot be saved leaves the paragraph open, and ↵ still saves what is on the screen', () => inSeed(async ({ browser, space }) => {
+  await typeInCard(browser);
+  await holds(space, SEED.replace(DECISION, EDITED), 'the words saved on a pause');
+  const folder = path.dirname(path.join(space, ZEED_FILE));
+  chmodSync(folder, 0o555);
+  try {
+    await inView(browser, 'pressInPlace', 'Escape');
+    await sleep(1500);
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+  const view = await inView(browser, 'read');
+  assert.ok(view.editing[0]?.endsWith('Y nada más.'), `her words are not on the screen: ${JSON.stringify(view.editing)}`);
+  assert.equal(await notice(browser), null, 'the notice of a paragraph that stayed as it was');
+  await inView(browser, 'pressInPlace', 'Enter');
+  await eventually(() => inView(browser, 'read'), (read) => read.editing.length === 0, { message: 'the paragraph closed' });
+  await holds(space, SEED.replace(DECISION, EDITED), 'the words she saw on the screen');
+}));
+
+test('⇧↵ goes on to another paragraph, and ↵ ends', () => inSeed(async ({ browser, space }) => {
+  await typeInCard(browser);
+  await inView(browser, 'pressInPlace', 'Enter', { shiftKey: true });
+  await type(browser, 'Otra cosa.');
+  await inView(browser, 'pressInPlace', 'Enter');
+  await holds(space, SEED.replace(DECISION, `${EDITED}\n\nOtra cosa.`), 'the two paragraphs');
+}));
+
+test('a press on another card saves the one that was open and opens that one', () => inSeed(async ({ browser, space }) => {
+  await typeInCard(browser);
+  await inView(browser, 'pressCard', 'La duda de Iris');
+  await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1 && view.editing[0].includes('cada carta que encuentra'), { message: 'the card she pressed open in place' });
+  assert.equal(text(space, ZEED_FILE), SEED.replace(DECISION, EDITED));
+}));
+
+test('a press on a button of the card, or that ends a selection of its words, does not write in it', () => inSeed(async ({ browser }) => {
+  await inView(browser, 'pressOnCard', 'Iris Calloway, más cerca del faro', 'Descartar');
+  await eventually(() => inView(browser, 'read'), (view) => view.asking !== null, { message: 'the question before discarding' });
+  assert.deepEqual((await inView(browser, 'read')).editing, [], 'the card opened under its button');
+  await browser.execute(() => {
+    const words = document.querySelector('.ds-card p');
+    getSelection().selectAllChildren(words);
+  });
+  await inView(browser, 'pressCard', CARD);
+  await sleep(400);
+  assert.deepEqual((await inView(browser, 'read')).editing, [], 'the card opened over the words she had selected');
 }));
 
 test('going back with ⌘[ and choosing another document keep what was typed in place', () => inSeed(async ({ browser, space }) => {
@@ -111,7 +275,7 @@ test('a paragraph that only moved outside takes her words where it is now, with 
   await holds(space, moved(SEED).replace(DECISION, EDITED), 'the edit in the paragraph she opened, below the one that arrived');
   assert.deepEqual(await question(browser), [], 'she was asked about a paragraph that only moved');
   await type(browser, ' De momento.');
-  await inView(browser, 'pressEscapeInPlace');
+  await inView(browser, 'pressInPlace', 'Enter');
   await holds(space, moved(SEED).replace(DECISION, `${EDITED} De momento.`), 'what she typed after the move');
   await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0 && view.notes.includes(ARRIVED), { message: 'the Vista with the note that arrived' });
 }));
@@ -124,7 +288,7 @@ test('a paragraph saved in place and then moved outside still takes what she typ
   writeOutside(space, moved(saved));
   await sleep(1500);
   await type(browser, ' De momento.');
-  await inView(browser, 'pressEscapeInPlace');
+  await inView(browser, 'pressInPlace', 'Enter');
   await holds(space, moved(saved).replace(EDITED, `${EDITED} De momento.`), 'the second edit in the same paragraph');
 }));
 
@@ -176,7 +340,7 @@ test('«Añadir» puts the new paragraph after the one it was added to, wherever
   assert.equal(blocks[at - 1], PROPOSAL, 'the new decision is not after the last one');
   assert.equal(written.replace(`${blocks[at]}\n\n`, ''), moved(SEED), 'something else changed');
   assert.deepEqual(await question(browser), []);
-  await inView(browser, 'pressEscapeInPlace');
+  await inView(browser, 'pressInPlace', 'Enter');
   await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0 && view.cards.length === 6, { message: 'the new decision as a card' });
   await sleep(500);
 
@@ -191,7 +355,7 @@ test('«Añadir» puts the new paragraph after the one it was added to, wherever
 }));
 
 test('a word made bold in place is saved, though the words are the same', () => inSeed(async ({ browser, space }) => {
-  await inView(browser, 'dblclickCard', CARD);
+  await inView(browser, 'pressCard', CARD);
   await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'the paragraph open in place' });
   await browser.execute(() => {
     const editor = document.querySelector('.vv-in-place-editor [contenteditable="true"]');
@@ -203,7 +367,7 @@ test('a word made bold in place is saved, though the words are the same', () => 
   await sleep(200);
   await key(browser, 'b', 'KeyB');
   await sleep(200);
-  await inView(browser, 'pressEscapeInPlace');
+  await inView(browser, 'pressInPlace', 'Enter');
   await holds(space, SEED.replace(DECISION, DECISION.replace('farero', '**farero**')), 'the bold word');
 }));
 
@@ -259,7 +423,7 @@ test('words dictated with the caret in a paragraph open in place go into that pa
   await inSeed(async ({ browser, space }) => {
     await typeInCard(browser);
     await pressShortcut(browser);
-    await eventually(() => page(browser, 'shownText', null), (shown) => shown.includes('Dictando en'), { message: 'the dictation' });
+    await eventually(() => page(browser, 'find', PILL_OF_A_FIELD), (hits) => hits.length > 0, { message: 'the dictation' });
     await pressShortcut(browser);
     await holds(space, SEED.replace(DECISION, `${EDITED} ${WORDS}`), 'the dictated words after hers');
   }, SEED, (space) => dictationApp(space, model));

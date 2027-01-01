@@ -2,7 +2,7 @@
 // no sign of Markdown, each change told as it is made.
 import { createNoteHost } from '../../editor-web/note-host';
 import type { FromEditor, NotePlace, NoteShown } from '../../editor-web/protocol';
-import type { Block } from '../../src/model/blocks';
+import type { Block } from '../../src/platform/blocks';
 
 const run = (text: string, bold = false) => ({ text, bold, italic: false, strike: false, code: false, link: null });
 const paragraph = (id: string, ...runs: ReturnType<typeof run>[]): Block => ({ kind: 'paragraph', id, runs });
@@ -39,6 +39,20 @@ it('tells the title and each place as she changes them', () => {
   expect(edit).toMatchObject({ type: 'noteEdit', at: 0 });
   expect(JSON.stringify(edit)).toContain('Ocho.');
   host.destroy();
+});
+
+it('tells a change of scene as one, so that a note given back is drawn as she left it', () => {
+  const breaks = ['***', '- - -', '***\n<!-- scene: noche -->'];
+  const blocks = [paragraph('b0', run('Siete barcas.')), ...breaks.map((text, at): Block => ({ kind: 'fixed', id: `f${at}`, text, rule: true })), { kind: 'fixed', id: 'f9', text: '<!-- una nota -->', rule: false } as Block];
+  const { root, host, posted } = drawn(note([place(null, blocks)]));
+  const lines = root.querySelectorAll('hr, .vv-scene').length;
+  host.receive({ type: 'insert', text: 'Ocho. ' });
+  const told = posted.find((one): one is Extract<FromEditor, { type: 'noteEdit' }> => one.type === 'noteEdit')!;
+  expect(told.held.slice(1)).toEqual(blocks.slice(1));
+  host.destroy();
+  const again = drawn(note([{ ...place(null, blocks), held: told.held }]));
+  expect(again.root.querySelectorAll('hr, .vv-scene').length).toBe(lines);
+  again.host.destroy();
 });
 
 it('says under the title that her words are not saved, with the way to try again', () => {

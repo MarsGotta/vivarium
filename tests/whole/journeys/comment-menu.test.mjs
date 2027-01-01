@@ -57,6 +57,7 @@ test('commentmenu-2 · deleting asks first, removes only the record and logs it'
     await chooseFromCard(browser, voice.id, 'delete');
     await waitForText(browser, 'Tu texto no cambia.', 'panel');
     assert.equal(leaves(space).length, 2, 'nothing is deleted before the author confirms');
+    assert.equal(await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-button')].find((button) => button.textContent.trim() === 'Borrar').getAttribute('tone')), 'danger');
     await browser.execute(() => [...document.querySelectorAll('ki-dialog[open] ki-button')].find((button) => button.textContent.trim() === 'Borrar').shadowRoot.querySelector('button').click());
     await eventually(() => leaves(space).map(({ id }) => id), (ids) => !ids.includes(voice.id), { message: 'the record removed' });
     assert.deepEqual(bytes(space, PART_2), prose);

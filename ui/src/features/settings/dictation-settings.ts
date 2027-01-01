@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { progressOf, sizeOf } from '../../rules/dictation';
-import { DictationStore } from '../../state/dictation.store';
+import { progressOf, sizeOf } from '../../rules/language/dictation';
+import { DictationStore } from '../../state/language/dictation.store';
 import { DictationLanguage } from './dictation-language';
 import { DictationShortcut } from './dictation-shortcut';
 

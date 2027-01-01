@@ -73,10 +73,10 @@ fn fake_claude() -> Result<&'static Path, Box<dyn std::error::Error>> {
     if let Some(folder) = FAKE.get() {
         return Ok(folder);
     }
-    let folder = tempfile::Builder::new()
-        .prefix("vivarium-fake-claude-")
-        .tempdir()?
-        .keep();
+    // It outlives every test of this binary, so it is in Cargo's folder for them and each run makes it anew.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fake-claude-new-tree");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder)?;
     let shell = write_fake(&folder)?;
     // SAFETY: set once, before any thread of this test binary reads them for a run; every test that needs them takes a turn.
     unsafe {
@@ -131,7 +131,8 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Result<String, Box<dyn std::err
     let code = payload.encode()?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if hub.view().confirm.is_some_and(|asked| asked.code == digits) {
                 hub.confirm_pairing();
                 return;
@@ -159,7 +160,7 @@ fn open_hub(folder: &Path, engine: &Engine) -> Result<Hub, Box<dyn std::error::E
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine.clone())),
+        host: Some(Arc::new(engine.clone())),
     })?)
 }
 

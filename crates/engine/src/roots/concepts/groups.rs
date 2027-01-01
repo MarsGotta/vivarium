@@ -3,13 +3,13 @@ use std::path::{Path, PathBuf};
 
 use vivarium_core::{RootHeader, quote, split};
 
-use super::{
-    DIRECTORY, OpenRoot, concept, reference_path, root_slug, supersession, visible_component,
-};
-use crate::EngineError;
-use crate::engine::refused;
-use crate::payload::{RootGroup, RootType};
+use super::{OpenRoot, reference_path, root_slug, supersession};
+use crate::base::error::EngineError;
+use crate::kit::payload::RootType;
+use crate::roots;
+use crate::roots::payload::RootGroup;
 use crate::store::assets::{self, AssetsMove};
+use crate::store::layout::{DIRECTORY, concept, visible_component};
 use crate::store::{self, Directory, Store};
 
 const GROUP_INDEX: &str = "index.md";
@@ -57,6 +57,20 @@ pub(super) fn catalogue(work: &Path, types: &[RootType]) -> Result<Vec<RootGroup
     }
     groups.sort_by_cached_key(|group| (group.name.to_lowercase(), group.id.clone()));
     Ok(groups)
+}
+
+/// Where the groups of the roots are named, whether such a file is there or not, by its place in the work.
+pub(crate) fn index_files(work: &Directory) -> Vec<PathBuf> {
+    let folders = |parent: PathBuf| -> Vec<PathBuf> {
+        let entries = work.entries(&parent).unwrap_or_default();
+        let folders = entries.into_iter().filter(|(_, folder)| *folder);
+        folders.map(|(name, _)| parent.join(name)).collect()
+    };
+    folders(DIRECTORY.into())
+        .into_iter()
+        .flat_map(folders)
+        .map(|group| group.join(GROUP_INDEX))
+        .collect()
 }
 
 /// A folder that holds the media of the root beside it (`nora-vance.assets`), not a group of roots.
@@ -132,9 +146,7 @@ pub(crate) fn move_to_group(
         EngineError::Invalid("the root has metadata that cannot be moved independently".to_owned())
     })?;
     let carrying = carried.as_ref().map(|folder| (pictures.as_slice(), folder));
-    store
-        .relocate_root(work, (from, &to), base, (moved, stub), carrying)
-        .map_err(refused)?;
+    store.relocate_root(work, (from, &to), base, (moved, stub), carrying)?;
     OpenRoot::read(work.path(), id)
 }
 
@@ -249,7 +261,7 @@ fn rebase(
         let rewritten = RootHeader::read(&front)?.rewrite_paths(&field.key, &columns, path)?;
         front = rewritten;
     }
-    let front = crate::roots::rebase_new(&front, resource)?;
+    let front = roots::rebase_new(&front, resource)?;
     media_paths(
         &format!("{}{front}{}", parts.bom, parts.body),
         (from, to, carried),
@@ -262,8 +274,8 @@ fn media_paths(
     (from, to, carried): (&str, &str, Option<&AssetsMove>),
 ) -> Option<String> {
     match carried {
-        Some(folder) => crate::roots::carry_paths(source, folder.names()?),
-        None => crate::roots::follow_move(source, from, to),
+        Some(folder) => roots::carry_paths(source, folder.names()?),
+        None => roots::follow_move(source, from, to),
     }
 }
 

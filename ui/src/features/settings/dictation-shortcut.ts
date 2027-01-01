@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { DEFAULT_SHORTCUT, problemOfShortcut, shortcutKeys, shortcutOf, type ShortcutProblem } from '../../rules/dictation';
-import { DictationStore } from '../../state/dictation.store';
+import { DEFAULT_SHORTCUT, problemOfShortcut, shortcutKeys, shortcutOf, type ShortcutProblem } from '../../rules/language/dictation';
+import { DictationStore } from '../../state/language/dictation.store';
 
 /** The «Atajo para dictar» row: the keys, «Cambiar» to choose others by pressing them, and «Restablecer». */
 @Component({

@@ -33,7 +33,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -45,6 +44,7 @@
           "hint": "Qué edad tiene y dónde está en su vida",
           "key": "x-vivarium-age",
           "label": "Edad y curso",
+          "property": "Edad",
           "references": [],
           "separator": null,
           "structured": false
@@ -65,6 +65,7 @@
           "hint": "Qué papel tiene en la historia",
           "key": "x-vivarium-role",
           "label": "Papel",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -85,6 +86,7 @@
           "hint": "Cómo se reconoce",
           "key": "x-vivarium-appearance",
           "label": "Aspecto",
+          "property": "Cómo es",
           "references": [],
           "separator": null,
           "structured": false
@@ -103,6 +105,7 @@
           "hint": "Lo que persigue y lo que evita",
           "key": "x-vivarium-desire",
           "label": "Qué quiere",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -123,6 +126,7 @@
           "hint": "Lo que calla, y a quién",
           "key": "x-vivarium-hides",
           "label": "Qué esconde",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -149,6 +153,7 @@
           "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
           "key": "x-vivarium-alias-used-by",
           "label": "Apodos que solo usan algunos",
+          "property": "Apodos que solo usan algunos",
           "references": [
             "root",
             "branch"
@@ -172,6 +177,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -182,6 +188,7 @@
         "values": []
       }
     ],
+    "given": "f6908d98c0cbfeebd6af997af6d960c21638289c28a9526aacea9a552293e6c5",
     "media": {
       "cover": null,
       "items": [],
@@ -196,6 +203,7 @@
         "Iris Calloway",
         "la farera"
       ],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -245,7 +253,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -257,6 +264,7 @@
           "hint": "Qué edad tiene y dónde está en su vida",
           "key": "x-vivarium-age",
           "label": "Edad y curso",
+          "property": "Edad",
           "references": [],
           "separator": null,
           "structured": false
@@ -275,6 +283,7 @@
           "hint": "Qué papel tiene en la historia",
           "key": "x-vivarium-role",
           "label": "Papel",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -295,6 +304,7 @@
           "hint": "Cómo se reconoce",
           "key": "x-vivarium-appearance",
           "label": "Aspecto",
+          "property": "Cómo es",
           "references": [],
           "separator": null,
           "structured": false
@@ -313,6 +323,7 @@
           "hint": "Lo que persigue y lo que evita",
           "key": "x-vivarium-desire",
           "label": "Qué quiere",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -331,6 +342,7 @@
           "hint": "Lo que calla, y a quién",
           "key": "x-vivarium-hides",
           "label": "Qué esconde",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -357,6 +369,7 @@
           "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
           "key": "x-vivarium-alias-used-by",
           "label": "Apodos que solo usan algunos",
+          "property": "Apodos que solo usan algunos",
           "references": [
             "root",
             "branch"
@@ -380,6 +393,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -390,6 +404,7 @@
         "values": []
       }
     ],
+    "given": "28bd0a0d40cb6f94c85bc5c2b79b53335c1709c2002d1d9d12ae184efc99f10a",
     "media": {
       "cover": null,
       "items": [],
@@ -403,6 +418,7 @@
       "aliases": [
         "Marta Quiroga"
       ],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -468,7 +484,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -480,6 +495,7 @@
           "hint": "Qué edad tiene y dónde está en su vida",
           "key": "x-vivarium-age",
           "label": "Edad y curso",
+          "property": "Edad",
           "references": [],
           "separator": null,
           "structured": false
@@ -500,6 +516,7 @@
           "hint": "Qué papel tiene en la historia",
           "key": "x-vivarium-role",
           "label": "Papel",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -520,6 +537,7 @@
           "hint": "Cómo se reconoce",
           "key": "x-vivarium-appearance",
           "label": "Aspecto",
+          "property": "Cómo es",
           "references": [],
           "separator": null,
           "structured": false
@@ -538,6 +556,7 @@
           "hint": "Lo que persigue y lo que evita",
           "key": "x-vivarium-desire",
           "label": "Qué quiere",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -558,6 +577,7 @@
           "hint": "Lo que calla, y a quién",
           "key": "x-vivarium-hides",
           "label": "Qué esconde",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -586,6 +606,7 @@
           "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
           "key": "x-vivarium-alias-used-by",
           "label": "Apodos que solo usan algunos",
+          "property": "Apodos que solo usan algunos",
           "references": [
             "root",
             "branch"
@@ -609,6 +630,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -619,6 +641,7 @@
         "values": []
       }
     ],
+    "given": "a2e795e768b48f5d0ab379f3c678ad99b5de21fa48738cc998bebf2532a537bf",
     "media": {
       "cover": null,
       "items": [],
@@ -633,6 +656,7 @@
         "Nora Vance",
         "la recién llegada"
       ],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -648,7 +672,7 @@
     "unreadable": null,
     "verifiedAt": null
   },
-  "roots/characters/tomas.md": {
+  "roots/characters/simon.md": {
     "aliasEditable": true,
     "blocks": [
       {
@@ -661,12 +685,11 @@
             "italic": false,
             "link": null,
             "strike": false,
-            "text": "Tomás lee los pregones."
+            "text": "Simón repara redes en el muelle."
           }
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -678,6 +701,7 @@
           "hint": "Qué edad tiene y dónde está en su vida",
           "key": "x-vivarium-age",
           "label": "Edad y curso",
+          "property": "Edad",
           "references": [],
           "separator": null,
           "structured": false
@@ -696,6 +720,7 @@
           "hint": "Qué papel tiene en la historia",
           "key": "x-vivarium-role",
           "label": "Papel",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -703,9 +728,7 @@
         "fromText": false,
         "own": null,
         "records": [],
-        "values": [
-          "Lee los pregones"
-        ]
+        "values": []
       },
       {
         "editable": true,
@@ -716,6 +739,7 @@
           "hint": "Cómo se reconoce",
           "key": "x-vivarium-appearance",
           "label": "Aspecto",
+          "property": "Cómo es",
           "references": [],
           "separator": null,
           "structured": false
@@ -734,6 +758,7 @@
           "hint": "Lo que persigue y lo que evita",
           "key": "x-vivarium-desire",
           "label": "Qué quiere",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -752,6 +777,7 @@
           "hint": "Lo que calla, y a quién",
           "key": "x-vivarium-hides",
           "label": "Qué esconde",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -778,6 +804,7 @@
           "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
           "key": "x-vivarium-alias-used-by",
           "label": "Apodos que solo usan algunos",
+          "property": "Apodos que solo usan algunos",
           "references": [
             "root",
             "branch"
@@ -801,6 +828,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -811,6 +839,204 @@
         "values": []
       }
     ],
+    "given": "e9a4d5c9c0f4062c06eae62395c2ebffdbbd262b3d2386bf7dc3046ee59783ad",
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "e9a4d5c9c0f4062c06eae62395c2ebffdbbd262b3d2386bf7dc3046ee59783ad",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "context": "detected",
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/characters/simon.md",
+      "malformed": false,
+      "name": "Simón",
+      "order": null,
+      "picture": null,
+      "revision": "e9a4d5c9c0f4062c06eae62395c2ebffdbbd262b3d2386bf7dc3046ee59783ad",
+      "typeId": "Character",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/characters/tomas.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "Tomás lee los pregones."
+          }
+        ]
+      }
+    ],
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué edad tiene y dónde está en su vida",
+          "key": "x-vivarium-age",
+          "label": "Edad y curso",
+          "property": "Edad",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Qué papel tiene en la historia",
+          "key": "x-vivarium-role",
+          "label": "Papel",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": [
+          "Lee los pregones"
+        ]
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo se reconoce",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "property": "Cómo es",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que persigue y lo que evita",
+          "key": "x-vivarium-desire",
+          "label": "Qué quiere",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Lo que calla, y a quién",
+          "key": "x-vivarium-hides",
+          "label": "Qué esconde",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [
+            "Quién",
+            "Desde dónde",
+            "Apodo"
+          ],
+          "columns": [
+            "who",
+            "since",
+            "alias"
+          ],
+          "editable": true,
+          "hint": "Un apodo, quién lo usa y desde dónde. Si lo dice otro personaje, Comprobar te avisa",
+          "key": "x-vivarium-alias-used-by",
+          "label": "Apodos que solo usan algunos",
+          "property": "Apodos que solo usan algunos",
+          "references": [
+            "root",
+            "branch"
+          ],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "given": "8a940c2adbf25905d18e1967e93c5ef810669c67c9a1d07904725df009a61112",
     "media": {
       "cover": null,
       "items": [],
@@ -824,6 +1050,7 @@
       "aliases": [
         "Tomás Arce"
       ],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -857,7 +1084,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -869,6 +1095,7 @@
           "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»",
           "key": "x-vivarium-when",
           "label": "Cuándo",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -889,6 +1116,7 @@
           "hint": "Dónde ocurre",
           "key": "x-vivarium-where",
           "label": "Dónde",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -909,6 +1137,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -919,6 +1148,7 @@
         "values": []
       }
     ],
+    "given": "3e9278a66a8f96b1c29671590df375bb266e7403d3395b15e6c74fabde2e03ff",
     "media": {
       "cover": null,
       "items": [],
@@ -930,6 +1160,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -963,7 +1194,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -975,6 +1205,7 @@
           "hint": "Con tus palabras: «día 3 · noche», «otoño del año 2»",
           "key": "x-vivarium-when",
           "label": "Cuándo",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -995,6 +1226,7 @@
           "hint": "Dónde ocurre",
           "key": "x-vivarium-where",
           "label": "Dónde",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1015,6 +1247,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1025,6 +1258,7 @@
         "values": []
       }
     ],
+    "given": "6da6d7d6e10de85ecb0d81232fa3e0dc36126f7d56e6e9acb95ca053235369d2",
     "media": {
       "cover": null,
       "items": [],
@@ -1036,6 +1270,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1046,6 +1281,133 @@
       "picture": null,
       "revision": "6da6d7d6e10de85ecb0d81232fa3e0dc36126f7d56e6e9acb95ca053235369d2",
       "typeId": "Event",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/objects/la-boya-roja.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "La boya roja que marca la entrada del puerto."
+          }
+        ]
+      }
+    ],
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Cómo es y qué lo distingue",
+          "key": "x-vivarium-appearance",
+          "label": "Aspecto",
+          "property": "Cómo es",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Quién lo tiene o lo guarda",
+          "key": "x-vivarium-owner",
+          "label": "De quién es",
+          "property": "Quién lo tiene",
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
+          "key": "x-vivarium-state",
+          "label": "Estado",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "given": "c2c57224d57677e85169b78e460756f2fbc5921ed93e2dbea6fc0c404a095940",
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "c2c57224d57677e85169b78e460756f2fbc5921ed93e2dbea6fc0c404a095940",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [],
+      "context": "detected",
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/objects/la-boya-roja.md",
+      "malformed": false,
+      "name": "La boya roja",
+      "order": null,
+      "picture": null,
+      "revision": "c2c57224d57677e85169b78e460756f2fbc5921ed93e2dbea6fc0c404a095940",
+      "typeId": "Object",
       "uncountedAliases": []
     },
     "unreadable": null,
@@ -1069,7 +1431,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1081,6 +1442,7 @@
           "hint": "Cómo es y qué lo distingue",
           "key": "x-vivarium-appearance",
           "label": "Aspecto",
+          "property": "Cómo es",
           "references": [],
           "separator": null,
           "structured": false
@@ -1099,6 +1461,7 @@
           "hint": "Quién lo tiene o lo guarda",
           "key": "x-vivarium-owner",
           "label": "De quién es",
+          "property": "Quién lo tiene",
           "references": [],
           "separator": null,
           "structured": false
@@ -1119,6 +1482,7 @@
           "hint": "abierto, cumplido o abandonado: si ya ha servido a la historia",
           "key": "x-vivarium-state",
           "label": "Estado",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1139,6 +1503,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1149,6 +1514,7 @@
         "values": []
       }
     ],
+    "given": "8f1a2b9cd45ed768c30b16744b76e0d37b0b3c2879ddfa716f4e025128daf26d",
     "media": {
       "cover": null,
       "items": [],
@@ -1160,6 +1526,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1193,7 +1560,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1205,6 +1571,7 @@
           "hint": "Barrio, ciudad, a cuánto de los demás lugares",
           "key": "x-vivarium-location",
           "label": "Dónde está",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1225,6 +1592,7 @@
           "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
           "key": "x-vivarium-atmosphere",
           "label": "Cómo se siente estar ahí",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1243,6 +1611,7 @@
           "hint": "Enlaza los personajes que suelen estar",
           "key": "x-vivarium-visitors",
           "label": "Quién va",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1261,6 +1630,7 @@
           "hint": "Escenas y hechos, con la rama de la que salen",
           "key": "x-vivarium-events-here",
           "label": "Qué ha pasado aquí",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1281,6 +1651,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1291,6 +1662,7 @@
         "values": []
       }
     ],
+    "given": "93a1f820ea4f4c4b737a481d22ec9b1be0582ef5843613819aba80781ae62bc8",
     "media": {
       "cover": null,
       "items": [],
@@ -1302,6 +1674,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1311,6 +1684,154 @@
       "order": null,
       "picture": null,
       "revision": "93a1f820ea4f4c4b737a481d22ec9b1be0582ef5843613819aba80781ae62bc8",
+      "typeId": "Place",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/places/el-embarcadero.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "El embarcadero de madera donde Nora amarra la barca."
+          }
+        ]
+      }
+    ],
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+          "key": "x-vivarium-location",
+          "label": "Dónde está",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+          "key": "x-vivarium-atmosphere",
+          "label": "Cómo se siente estar ahí",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Enlaza los personajes que suelen estar",
+          "key": "x-vivarium-visitors",
+          "label": "Quién va",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Escenas y hechos, con la rama de la que salen",
+          "key": "x-vivarium-events-here",
+          "label": "Qué ha pasado aquí",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "given": "800fd25af052b0590db993d41387c342b1ad0f45e6802cfe74f0c2d295edc3fd",
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "800fd25af052b0590db993d41387c342b1ad0f45e6802cfe74f0c2d295edc3fd",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [
+        "el muelle"
+      ],
+      "context": "detected",
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/places/el-embarcadero.md",
+      "malformed": false,
+      "name": "El embarcadero",
+      "order": null,
+      "picture": null,
+      "revision": "800fd25af052b0590db993d41387c342b1ad0f45e6802cfe74f0c2d295edc3fd",
       "typeId": "Place",
       "uncountedAliases": []
     },
@@ -1335,7 +1856,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1347,6 +1867,7 @@
           "hint": "Barrio, ciudad, a cuánto de los demás lugares",
           "key": "x-vivarium-location",
           "label": "Dónde está",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1367,6 +1888,7 @@
           "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
           "key": "x-vivarium-atmosphere",
           "label": "Cómo se siente estar ahí",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1385,6 +1907,7 @@
           "hint": "Enlaza los personajes que suelen estar",
           "key": "x-vivarium-visitors",
           "label": "Quién va",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1403,6 +1926,7 @@
           "hint": "Escenas y hechos, con la rama de la que salen",
           "key": "x-vivarium-events-here",
           "label": "Qué ha pasado aquí",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1423,6 +1947,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1433,6 +1958,7 @@
         "values": []
       }
     ],
+    "given": "6bf4f9b48d8c603ddb84f23ef1f2c9378a244a4f66629fd69d5d8cbec8db3492",
     "media": {
       "cover": null,
       "items": [],
@@ -1444,6 +1970,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1477,7 +2004,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1489,6 +2015,7 @@
           "hint": "Barrio, ciudad, a cuánto de los demás lugares",
           "key": "x-vivarium-location",
           "label": "Dónde está",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1509,6 +2036,7 @@
           "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
           "key": "x-vivarium-atmosphere",
           "label": "Cómo se siente estar ahí",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1527,6 +2055,7 @@
           "hint": "Enlaza los personajes que suelen estar",
           "key": "x-vivarium-visitors",
           "label": "Quién va",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1545,6 +2074,7 @@
           "hint": "Escenas y hechos, con la rama de la que salen",
           "key": "x-vivarium-events-here",
           "label": "Qué ha pasado aquí",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1565,6 +2095,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1575,6 +2106,7 @@
         "values": []
       }
     ],
+    "given": "025cd61915b60f84c083d88418706f886b9eaae571b1c5163d882cc53113ac8f",
     "media": {
       "cover": null,
       "items": [],
@@ -1586,6 +2118,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1595,6 +2128,154 @@
       "order": null,
       "picture": null,
       "revision": "025cd61915b60f84c083d88418706f886b9eaae571b1c5163d882cc53113ac8f",
+      "typeId": "Place",
+      "uncountedAliases": []
+    },
+    "unreadable": null,
+    "verifiedAt": null
+  },
+  "roots/places/la-lonja.md": {
+    "aliasEditable": true,
+    "blocks": [
+      {
+        "id": "b0",
+        "kind": "paragraph",
+        "runs": [
+          {
+            "bold": false,
+            "code": false,
+            "italic": false,
+            "link": null,
+            "strike": false,
+            "text": "La lonja donde se vende el pescado al amanecer."
+          }
+        ]
+      }
+    ],
+    "fault": null,
+    "fields": [
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Barrio, ciudad, a cuánto de los demás lugares",
+          "key": "x-vivarium-location",
+          "label": "Dónde está",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Luz, olor, ruido. Lo que notaría alguien al entrar",
+          "key": "x-vivarium-atmosphere",
+          "label": "Cómo se siente estar ahí",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Enlaza los personajes que suelen estar",
+          "key": "x-vivarium-visitors",
+          "label": "Quién va",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": true,
+        "field": {
+          "columnLabels": [],
+          "columns": [],
+          "editable": false,
+          "hint": "Escenas y hechos, con la rama de la que salen",
+          "key": "x-vivarium-events-here",
+          "label": "Qué ha pasado aquí",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": false
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      },
+      {
+        "editable": false,
+        "field": {
+          "columnLabels": [],
+          "columns": [
+            "resource"
+          ],
+          "editable": false,
+          "hint": "De dónde sale este dato",
+          "key": "sources",
+          "label": "Fuente",
+          "property": null,
+          "references": [],
+          "separator": null,
+          "structured": true
+        },
+        "fromText": false,
+        "own": null,
+        "records": [],
+        "values": []
+      }
+    ],
+    "given": "a344301fe48ec8c6b804750a90325ec1e292f6f467d1a2694d8338a4993b94c2",
+    "media": {
+      "cover": null,
+      "items": [],
+      "pictureAlt": null
+    },
+    "replaces": [],
+    "revision": "a344301fe48ec8c6b804750a90325ec1e292f6f467d1a2694d8338a4993b94c2",
+    "sheet": false,
+    "status": "stable",
+    "summary": {
+      "aliases": [
+        "el muelle"
+      ],
+      "context": "detected",
+      "deprecated": false,
+      "formerNames": [],
+      "groupId": null,
+      "id": "roots/places/la-lonja.md",
+      "malformed": false,
+      "name": "La lonja",
+      "order": null,
+      "picture": null,
+      "revision": "a344301fe48ec8c6b804750a90325ec1e292f6f467d1a2694d8338a4993b94c2",
       "typeId": "Place",
       "uncountedAliases": []
     },
@@ -1619,7 +2300,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1631,6 +2311,7 @@
           "hint": "Las raíces que forman la relación",
           "key": "x-vivarium-between",
           "label": "Entre",
+          "property": "Entre",
           "references": [
             "root"
           ],
@@ -1666,6 +2347,7 @@
           "hint": "Cómo se tratan",
           "key": "x-vivarium-label",
           "label": "Etiqueta",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1688,6 +2370,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1698,6 +2381,7 @@
         "values": []
       }
     ],
+    "given": "eeb17d32135cdb415b1f8d692cc5974600cd2caee114c0521d3d935dd470d5b0",
     "media": {
       "cover": null,
       "items": [],
@@ -1709,6 +2393,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1742,7 +2427,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1754,6 +2438,7 @@
           "hint": "Las raíces que forman la relación",
           "key": "x-vivarium-between",
           "label": "Entre",
+          "property": "Entre",
           "references": [
             "root"
           ],
@@ -1789,6 +2474,7 @@
           "hint": "Cómo se tratan",
           "key": "x-vivarium-label",
           "label": "Etiqueta",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -1811,6 +2497,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1821,6 +2508,7 @@
         "values": []
       }
     ],
+    "given": "a450bf3b2b112cc8ca7af4fa9fd2fc631c91d4c2d16b86e10bc5237c7f2fe3d7",
     "media": {
       "cover": null,
       "items": [],
@@ -1832,6 +2520,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -1865,7 +2554,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -1883,6 +2571,7 @@
           "hint": "Quién lo sabe y desde dónde",
           "key": "x-vivarium-known-by",
           "label": "Quién lo sabe",
+          "property": "Quién lo sabe",
           "references": [
             "root",
             "branch"
@@ -1917,6 +2606,7 @@
           "hint": "Quién aún no lo sabe",
           "key": "x-vivarium-unknown-by",
           "label": "Quién no",
+          "property": "Quién lo sabe",
           "references": [
             "root"
           ],
@@ -1947,6 +2637,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -1957,6 +2648,7 @@
         "values": []
       }
     ],
+    "given": "a315724f5c9cab9f3e1eb9c265720f7c8d726f8d16870a42b04d622a703b3ad9",
     "media": {
       "cover": null,
       "items": [],
@@ -1968,6 +2660,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -2001,7 +2694,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -2013,6 +2705,7 @@
           "hint": "Lo que la historia deja abierto y tendrá que cerrar",
           "key": "x-vivarium-opened",
           "label": "Qué abre",
+          "property": "Qué promete",
           "references": [],
           "separator": null,
           "structured": false
@@ -2031,6 +2724,7 @@
           "hint": "En qué momento o escena se abre",
           "key": "x-vivarium-planted",
           "label": "Dónde se planta",
+          "property": "Se planta",
           "references": [],
           "separator": null,
           "structured": false
@@ -2049,6 +2743,7 @@
           "hint": "Cómo piensas resolverlo",
           "key": "x-vivarium-closes",
           "label": "Cómo debería cerrarse",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -2067,6 +2762,7 @@
           "hint": "abierto, cerrado (o cumplido) o abandonado",
           "key": "x-vivarium-state",
           "label": "Estado",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -2087,6 +2783,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -2097,6 +2794,7 @@
         "values": []
       }
     ],
+    "given": "6822c178b2c47fa7e1eb4b09b7d2305369620012b133ae22c5c3efac0826dbd0",
     "media": {
       "cover": null,
       "items": [],
@@ -2108,6 +2806,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,
@@ -2141,7 +2840,6 @@
         ]
       }
     ],
-    "context": "detected",
     "fault": null,
     "fields": [
       {
@@ -2153,6 +2851,7 @@
           "hint": "Lo que la historia deja abierto y tendrá que cerrar",
           "key": "x-vivarium-opened",
           "label": "Qué abre",
+          "property": "Qué promete",
           "references": [],
           "separator": null,
           "structured": false
@@ -2173,6 +2872,7 @@
           "hint": "En qué momento o escena se abre",
           "key": "x-vivarium-planted",
           "label": "Dónde se planta",
+          "property": "Se planta",
           "references": [],
           "separator": null,
           "structured": false
@@ -2193,6 +2893,7 @@
           "hint": "Cómo piensas resolverlo",
           "key": "x-vivarium-closes",
           "label": "Cómo debería cerrarse",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -2213,6 +2914,7 @@
           "hint": "abierto, cerrado (o cumplido) o abandonado",
           "key": "x-vivarium-state",
           "label": "Estado",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": false
@@ -2235,6 +2937,7 @@
           "hint": "De dónde sale este dato",
           "key": "sources",
           "label": "Fuente",
+          "property": null,
           "references": [],
           "separator": null,
           "structured": true
@@ -2245,6 +2948,7 @@
         "values": []
       }
     ],
+    "given": "44d4471a15fb56367386b9bf42615585e83222acb8399a7d5111795728a96fb3",
     "media": {
       "cover": null,
       "items": [],
@@ -2256,6 +2960,7 @@
     "status": "stable",
     "summary": {
       "aliases": [],
+      "context": "detected",
       "deprecated": false,
       "formerNames": [],
       "groupId": null,

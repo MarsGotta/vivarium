@@ -90,7 +90,7 @@ impl<'a> Front<'a> {
 fn later<'a>(one: &'a str, other: &'a str) -> &'a str {
     let moment = |line: &str| {
         let value = line.split_once(':').map_or("", |(_, value)| value);
-        crate::instant_of(value.trim().trim_matches(['"', '\'']))
+        crate::base::calendar::instant_of(value.trim().trim_matches(['"', '\'']))
     };
     std::cmp::max_by_key(one, other, |line| (moment(line), *line))
 }

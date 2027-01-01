@@ -1,6 +1,9 @@
 //! E115 and E155 · what goes out, by the species and by the mark of each block.
 
-use vivarium_core::{BlockMark, Document, Edit, GoesOut, html_output, pdf_output};
+use vivarium_core::{
+    BlockMark, Document, Edit, GoesOut, Item, List, ListKind, Quiet, RichNode, RichText, Run,
+    html_output, pdf_output,
+};
 
 const SOURCE: &str = "---\ntype: Branch\n---\n\nAntes.\n\n| Día | Hora |\n| --- | --- |\n| Lunes | 11 |\n\n- [ ] Preguntar a Iris\n\n***\n\nDespués. <!-- un comentario -->\n";
 
@@ -99,4 +102,51 @@ fn a_new_mark_is_written_right_above_its_block() {
         next.as_deref(),
         Ok("Antes.\n\n<!-- vivarium: only-me -->\nDespués.\n")
     );
+}
+
+#[test]
+fn e155_a_list_kept_for_the_author_stays_whole_when_the_file_is_opened_again() {
+    let item = |lines: &[&str]| Item {
+        checked: None,
+        content: lines
+            .iter()
+            .map(|line| RichNode::Paragraph(RichText::new(vec![Run::plain(line)])))
+            .collect(),
+        style: Quiet::default(),
+    };
+    for items in [
+        vec![item(&["Uno", "Lunes"])],
+        vec![item(&["Uno", "Lunes"]), item(&["Dos"])],
+        vec![item(&["Uno"]), item(&["Dos", "Lunes", "Lunes"])],
+    ] {
+        let document = Document::parse("Antes.\n\nDespués.\n".to_owned());
+        let [first, last] = document.blocks() else {
+            unreachable!("two paragraphs");
+        };
+        let saved = document.compose(&[
+            document.unchanged_edit(first),
+            Edit::NewFixed {
+                id: "m".to_owned(),
+                text: "<!-- vivarium: only-me -->".to_owned(),
+            },
+            Edit::Rich {
+                id: "l".to_owned(),
+                node: RichNode::List(List {
+                    kind: ListKind::Bullet,
+                    start: 1,
+                    items,
+                    style: Quiet::default(),
+                }),
+            },
+            document.unchanged_edit(last),
+        ]);
+        let source = saved.map_or_else(|error| error.to_string(), |next| next.source().to_owned());
+        let (plain, html, pdf) = sent(&source, GoesOut::All);
+        for out in [plain, html, pdf] {
+            assert!(
+                !out.contains("Lunes") && out.contains("Despu"),
+                "{source}\n{out}"
+            );
+        }
+    }
 }

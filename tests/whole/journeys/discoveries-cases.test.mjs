@@ -19,7 +19,7 @@ const extra = (number) => `branches/ep4-low-tide/ch-06-nora/part-${number}.md`;
 const inner = (browser, selector) => browser.execute((selector) => [...document.querySelectorAll(selector)].map((item) => item.innerText.replace(/\s+/g, ' ').trim()).join(' | '), selector);
 const branch = (level, order, number, text, status = 'draft') =>
   `---\ntype: Branch\nx-vivarium-level: ${level}\nstatus: ${status}\nx-vivarium-order: ${order}\n${number ? `x-vivarium-number: ${number}\n` : ''}---\n\n${text}\n`;
-const byPath = (browser) => press(browser, 'vv-who-knows .vv-seg button', 'Recorrido');
+const byPath = (browser) => press(browser, 'vv-who-knows .vv-seg ki-segment', 'Recorrido');
 const openWaiting = (browser, id, name) => press(browser, `vv-who-knows [data-group="${id}"] button.row`, name);
 
 const person = (space, name) => write(space, `${WORK}/roots/characters/${name.toLowerCase()}.md`, root('Character', name));
@@ -84,7 +84,7 @@ test('case «Sospechar también es un momento» and «Quitar a alguien» · the 
   await press(browser, 'vv-who-knows aside button.turn');
   await press(browser, 'vv-who-knows aside [role="menu"] button', 'Quitar a Lena');
   await until(() => toast(browser), 'Lena ya no sale en «La llave»');
-  await press(browser, 'vv-who-knows vv-toast ki-button', 'Deshacer');
+  await press(browser, 'vv-notices ki-button', 'Deshacer');
   await eventually(() => file(space), (text) => text === before, { message: 'back again' });
 }));
 
@@ -123,6 +123,17 @@ test('case «Dos en el mismo episodio» and «Muchos a la vez» · circles join,
   for (const name of people) person(space, name);
   write(space, `${WORK}/branches/ep4-low-tide/ch-07-iris/branch.md`, branch('chapter', 7, 7, ''));
   write(space, `${WORK}/branches/ep4-low-tide/ch-07-iris/part-1.md`, branch('part', 1, null, 'Nada todavía.'));
+}));
+
+test('case «Ya has publicado la parte», where what is published is a masculine noun · the mark agrees with it', () => inDiscoveries(async (browser) => {
+  await until(() => said(browser), '¿Lena se entera aquí?');
+  const marks = await inner(browser, 'vv-discovery-glances .when span');
+  assert.match(marks, /publicado/);
+  assert.doesNotMatch(marks, /publicada/);
+}, (space) => {
+  story(space, value('reader', 'knows', PART.one) + waits('lena', PART.one));
+  const type = (id, label, plural) => ({ id, label, noun: label.toLowerCase(), plural, gender: 'masculine', numbering: { mode: 'work', numerals: 'arabic' }, groups: id !== 'part', publishable: id === 'part' });
+  write(space, `${WORK}/.vivarium/types.json`, JSON.stringify({ types: [type('episode', 'Episodio', 'episodios'), type('chapter', 'Capítulo', 'capítulos'), type('part', 'Tema', 'temas')] }));
 }));
 
 test('case «Ya has publicado la parte» · it asks once: both answers leave it answered', () => inDiscoveries(async (browser, space) => {
@@ -202,7 +213,7 @@ test('case «No se ha guardado» · it says so, offers to try again and the mome
   assert.equal(file(space), before);
   await until(() => group(browser, 'undecided'), 'Lena se entera.');
   chmodSync(folder, 0o755);
-  await press(browser, 'vv-who-knows vv-toast ki-button', 'Volver a intentarlo');
+  await press(browser, 'vv-notices ki-button', 'Volver a intentarlo');
   await until(() => group(browser, 'coming'), 'Lena se entera.');
 }));
 
@@ -286,7 +297,7 @@ const proposing = (run) => withClose({ review: 'close-discovery', prepare: (spac
 test('E172 · what the close proposes can be changed in its card, and accepting writes what the author left', () => proposing(async ({ browser, space, before, card }) => {
   await press(browser, OWN, 'Editar');
   await press(browser, 'vv-close-found .vv-chip', 'Lena');
-  await press(browser, 'vv-close-found .vv-seg button', 'Lo sabe');
+  await press(browser, 'vv-close-found .vv-seg ki-segment', 'Lo sabe');
   await press(browser, 'vv-close-found ki-button', '5 (II)');
   await press(browser, 'vv-discovery-parts button', '6 (II)');
   await until(card, 'Lena lo sabe desde 6 (II)');

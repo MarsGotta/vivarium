@@ -24,7 +24,7 @@
       }
 
       @for (former of formerMentions(); track former.name) {
-        <ki-alert tone="info" [heading]="former.heading">{{ copy.formerDetail }}
+        <ki-alert tone="info" [heading]="former.heading">{{ formerDetail() }}
           <ki-button slot="actions" variant="secondary" size="sm" (click)="openComments(former.first)">{{ former.action }}</ki-button>
         </ki-alert>
       }
@@ -60,7 +60,7 @@
           @if (mentioned(); as view) {
             <vv-root-mentions [rootId]="view.summary.id" [name]="view.summary.name"
               [aliasEditable]="view.aliasEditable" [renamed]="renamed()" [data]="report.hasValue() ? report.value() : null"
-              [loading]="report.isLoading()" (addAlias)="roots.aliasRequest.set(view.summary.id)" />
+              [loading]="report.isLoading()" (addAlias)="roots.askAlias(view.summary.id)" />
           }
           <vv-root-aside [quiet]="rail() !== null || !written()" />
         </div>
@@ -74,6 +74,4 @@
 @if (selected() && !roots.draft()) {
   <vv-property-panel />
 }
-<vv-root-notice />
 
-<vv-root-retired />

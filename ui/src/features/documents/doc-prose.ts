@@ -1,7 +1,7 @@
 import { Directive, ElementRef, Pipe, type PipeTransform, effect, inject, input } from '@angular/core';
 import { richElement } from '../../editor/rich-view';
 import { breakElement } from '../../editor/scene-breaks';
-import { DrawnViews } from '../drawn';
+import { DrawnViews } from './drawn';
 import type { Block, Run } from '../../engine/bindings';
 import { spanishDays } from '../../rules/dates';
 

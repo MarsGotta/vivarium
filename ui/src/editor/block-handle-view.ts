@@ -5,10 +5,10 @@ import { type RootSelection, wholeBlock } from './root-marks';
 import type { EditorView } from '@tiptap/pm/view';
 import { Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { es } from '../copy/es';
-import { type BlockRange, hasBreak, isPinned, placed, removeBlocks, slashBelow } from './block-ops';
+import { type BlockRange, hasBreak, isPinned, placeAbove, placed, rangeAfterMove, removeBlocks, slashBelow } from './block-ops';
 import { type Scope, blockScope, itemScope } from './item-ops';
-import { BLOCK_ID, FIXED } from '../rules/blocks';
-import { isSceneMarker } from '../rules/scenes';
+import { BLOCK_ID, FIXED } from '../rules/writing/blocks';
+import { isSceneMarker } from '../rules/writing/scenes';
 import { BLOCKS_KEY, patchBlocks, selectedRange } from './block-state';
 import { HandleMenu, formOf } from './block-handle-menu';
 import { type Form, convertBlock } from './block-convert';
@@ -28,9 +28,9 @@ export interface HandleHooks {
   hasScenes: () => boolean;
   /** Takes away the scene break with this id by joining its two scenes. */
   removeBreak: (blockId: string) => void;
-  /** A block dragged onto a row of the navigator: whether the part or document `to` takes it, and what is done when it is dropped there. */
   /** «Añadir a una raíz» with the words of the blocks, or the whole block. */
   addToRoot?: (selection: RootSelection) => void;
+  /** A block dragged onto a row of the navigator: whether the part or document `to` takes it, and what is done when it is dropped there. */
   across?: { accepts: (to: string) => boolean; move: (to: string, blockIds: string[]) => void };
 }
 
@@ -85,7 +85,6 @@ interface Press {
 }
 
 export class HandleView {
-  private readonly copy = es.blocks;
   private readonly host: HTMLElement;
   private readonly box = document.createElement('div');
   private readonly add = button('vv-handle-add', es.blocks.add, 'plus');
@@ -173,7 +172,7 @@ export class HandleView {
   /** A press in the margin left of the text selects the block beside it; dragging down or up selects every block in between. */
   private marginPressed(event: PointerEvent): void {
     if (event.button !== 0 || !this.view.editable || this.press) return;
-    if (event.target instanceof Element && event.target.closest('.vv-handle, ki-menu')) return;
+    if (event.target instanceof Element && event.target.closest('.vv-handle, .vv-root-mark, ki-menu')) return;
     if (event.clientX >= this.view.dom.getBoundingClientRect().left - 2) return;
     const at = this.blockAt(event.clientY);
     if (at === null) return;
@@ -296,6 +295,15 @@ export class HandleView {
     return !isPinned(this.view.state.doc.child(index), index);
   }
 
+  /** Left of the text, and left of the mark a root keeps beside the block when the margin has room for both. */
+  private leftOf(element: HTMLElement, text: DOMRect): number {
+    const beside = text.left - HANDLE_GAP - HANDLE_WIDTH;
+    const mark = element.querySelector('.vv-root-mark')?.getBoundingClientRect();
+    if (!mark) return beside;
+    const past = Math.min(beside, mark.left - 2 - HANDLE_WIDTH);
+    return past >= (scrollBox(this.host)?.getBoundingClientRect().left ?? 0) ? past : beside;
+  }
+
   /** The handle's place: left of the block, level with its first line. */
   private place(index: number): void {
     const block = this.item === null ? placed(this.view.state.doc)[index] : this.scope().siblings[this.item];
@@ -309,7 +317,7 @@ export class HandleView {
     const box = element.getBoundingClientRect();
     const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
     const first = Number.isFinite(lineHeight) ? Math.min(lineHeight, box.height) : Math.min(24, box.height);
-    this.box.style.left = `${Math.round(text.left - frame.left - HANDLE_WIDTH - HANDLE_GAP)}px`;
+    this.box.style.left = `${Math.round(this.leftOf(element, text) - frame.left)}px`;
     this.box.style.top = `${Math.round(box.top - frame.top + (first - HANDLE_HEIGHT) / 2)}px`;
   }
 
@@ -502,9 +510,10 @@ export class HandleView {
   private drop(range: BlockRange, to: number): void {
     const tr = this.scope().move(this.view.state, range, to);
     if (!tr) return;
-    const count = range.to - range.from + 1;
-    const from = to > range.to ? to - count : to;
-    if (this.item === null) tr.setMeta(BLOCKS_KEY, { anchor: from, head: from + count - 1, selected: true, lifted: null });
+    if (this.item === null) {
+      const { from: anchor, to: head } = rangeAfterMove(this.view.state.doc, range, to);
+      tr.setMeta(BLOCKS_KEY, { anchor, head, selected: true, lifted: null });
+    }
     this.view.dispatch(tr);
     this.view.focus();
   }
@@ -574,7 +583,7 @@ export class HandleView {
     const form = formOf(action);
     const changes: Record<string, () => Transaction | null | undefined> = {
       comment: () => this.comment(range),
-      up: () => scope.move(state, range, range.from - 1),
+      up: () => scope.move(state, range, scope.inside ? range.from - 1 : placeAbove(state.doc, range)),
       down: () => scope.move(state, range, range.to + 2),
       duplicate: () => scope.duplicate(state, range)?.tr,
       remove: () => this.remove(range, scope),

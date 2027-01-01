@@ -7,9 +7,9 @@ import { TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { ConflictSheet } from '../src/screens/ConflictSheet';
-import { Decisions } from '../src/screens/Decisions';
-import { Composer } from '../src/screens/new-tree-parts';
+import { ConflictSheet } from '../src/features/phone/ConflictSheet';
+import { Decisions } from '../src/features/notebook/Decisions';
+import { Composer } from '../src/features/library/new-tree/new-tree-parts';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import retired from './payloads/retired-tidewater.json';
 import book from './payloads/notebook-tidewater.json';
@@ -30,10 +30,10 @@ let mockCurrent: { id: string; title: string } = work;
 let mockConflicts: Conflict[] = [];
 const mockResolved: [string, string, string, string | null | undefined][] = [];
 
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockCurrent], views: { [mockCurrent.id]: mockView } }, current: mockCurrent }),
 }));
-jest.mock('../src/lib/use-sync', () => ({
+jest.mock('../src/features/phone/use-sync', () => ({
   useSync: () => {
     const [list, setList] = jest.requireActual<typeof import('react')>('react').useState(mockConflicts);
     const resolve = (path: string, choice: string, stamp: string, noteId?: string | null) => {

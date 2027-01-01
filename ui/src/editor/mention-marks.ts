@@ -3,13 +3,13 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { MentionParagraph } from '../engine/bindings';
-import { BLOCK_ID } from '../rules/blocks';
+import { BLOCK_ID } from '../rules/writing/blocks';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
-import type { MentionGroup } from '../rules/mention-groups';
+import type { MentionGroup } from '../rules/writing/mention-groups';
 import { onceWhole } from './half-written';
 
-export type { MentionGroup } from '../rules/mention-groups';
-export { groupMentions } from '../rules/mention-groups';
+export type { MentionGroup } from '../rules/writing/mention-groups';
+export { groupMentions } from '../rules/writing/mention-groups';
 
 export const MENTION_KEY = new PluginKey<DecorationSet>('vivarium-mentions');
 

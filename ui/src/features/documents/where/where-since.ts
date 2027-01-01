@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { es } from '../../../copy/es';
 import type { WhereWeAreView } from '../../../engine/bindings';
-import { type FeedLine, type Unit, feedLines, sinceHeading } from '../../../rules/where-we-are';
+import { type FeedLine, type Unit, feedLines, sinceHeading } from '../../../rules/documents/where-we-are';
 
 /** How a line of the week is marked: a full dot for what came out, a ring for what closed, the decision's thread colour for a decision. */
 const MARKS = { published: null, decided: 'dec', closed: 'close' } as const;

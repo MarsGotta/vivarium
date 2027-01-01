@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { type HeldPlace, heldForm } from '../../state/held-forms';
-import { withPhrase, withoutPhrase } from './notebook-rules';
+import { type HeldPlace, heldForm } from '../../state/library/held-forms';
+import { withPhrase, withoutPhrase } from '../../rules/notebook/entries';
 
 /** The retired phrases of an entry as chips, each with the way to take it away, and a field to add one. */
 @Component({

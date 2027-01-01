@@ -23,7 +23,6 @@ export const decisionsCopy = {
       clear: 'Lo anterior ya no se cuenta en ningún sitio.',
       noPhrases: 'Anota cómo se contaba lo anterior en «Frases retiradas» y Vivarium lo busca en toda la obra.',
       retired: 'Esta decisión está retirada: Vivarium ya no la vigila.',
-      published: 'Publicado',
       paragraph: 'Párrafo {n}',
       goTo: 'Ir a la frase',
       propose: 'Proponer los cambios',

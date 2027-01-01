@@ -14,6 +14,7 @@ import { bytes } from '../support/space.mjs';
 import { waitForMarks } from '../support/spelling.mjs';
 import { DICTIONARY, choose, menuOn, press, pressInCard, readCard, said, textMenu, waitForCard, waitForMenu, waitForNoMenu } from '../support/text-menu.mjs';
 import { eventually, openBranch, page } from '../support/ui.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const BODY = 'Detrás, el farol seguía encendido.\n\nNora cerró la ventana con una alegria que no.\n';
 const KNOWN = 'Detrás el farol seguía encendido cerró la ventana con una que no alegría';
@@ -144,6 +145,19 @@ test('text-menu-9 · a word the dictionary does not have can be looked for in th
   await pressInCard(browser, 'Crear una raíz');
   await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-add-to-root input, vv-add-to-root ki-input')].map((field) => field.value)),
     (values) => values.some((value) => value?.toLowerCase() === 'encendido'), { message: 'the new root named after the word' });
+});
+
+test('text-menu-13 · a menu asked for while a card\'s word is still on its way to the web stays when it gets there', async (t) => {
+  const { browser } = await start(t);
+  await menuOn(browser, 'encendido');
+  await choose(browser, 'Consultar');
+  await waitForCard(browser);
+  await slow(browser, 'open_word', 1500);
+  await pressInCard(browser, 'Buscar en la web');
+  await eventually(() => answersHeld(browser), Boolean, { interval: 20, message: 'the web on its way' });
+  await menuOn(browser, 'farol');
+  await eventually(() => answersHeld(browser), (held) => held === 0, { message: 'the web there' });
+  assert.deepEqual(said(await textMenu(browser)), dimmed(FIVE('farol'), 'Cortar', 'Copiar'));
 });
 
 test('text-menu-10 · «Desactivar la ortografía» takes the underlines of this tree away; Revisar still finds them, and it can be undone', async (t) => {

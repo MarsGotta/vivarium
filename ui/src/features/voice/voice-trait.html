@@ -1,8 +1,8 @@
 @if (item() || fresh()) {
-  <article>
+  <article [attr.data-stands-for]="howKey() + ' ' + (item()?.name ?? '')">
     <div class="head">
-      <input #name class="name" type="text" [value]="item()?.name ?? ''" [placeholder]="copy.namePlaceholder" [attr.aria-label]="copy.nameLabel"
-        (change)="named(name)" (keydown.enter)="named(name)" />
+      <textarea #name class="name" rows="1" [value]="item()?.name ?? ''" [placeholder]="copy.namePlaceholder" [attr.aria-label]="copy.nameLabel"
+        (paste)="pasted($event)" (keydown)="entered($event, name)" (change)="named(name)"></textarea>
       @if (item()) {
         <ki-icon-button id="voice-trait-more" variant="quaternary" size="sm" [label]="copy.more"><ki-icon name="ellipsis" /></ki-icon-button>
         <ki-menu anchor="voice-trait-more" [label]="copy.more" (ki-select)="chose($event)">
@@ -18,7 +18,7 @@
     </section>
     <section class="when">
       <p class="vz-lab">{{ copy.whenNot }} <span>{{ copy.optional }}</span></p>
-      <vv-voice-field [key]="whenKey()" [blocks]="item()?.whenBlocks ?? none" [markdown]="item()?.whenNot ?? ''" [label]="copy.whenNot" [save]="saveWhen()" />
+      <vv-voice-field [key]="whenKey()" [blocks]="item()?.whenBlocks ?? none" [markdown]="item()?.whenNot ?? ''" [label]="copy.whenNot" [placeholder]="copy.whenPlaceholder" [save]="saveWhen()" />
     </section>
     <section class="sounds">
       <p class="vz-lab">{{ copy.sounds }} <span>{{ copy.soundsHint }}</span></p>
@@ -28,7 +28,7 @@
       @if (adding(); as how) {
         <vv-voice-passage-add [mode]="how" [kind]="kindId()" [index]="openIndex()" (closed)="adding.set(null)" />
       }
-      <div class="row">
+      <div class="row" [class.saved]="!fresh()">
         <ki-button [variant]="fresh() ? 'secondary' : 'quaternary'" [size]="fresh() ? 'xs' : 'sm'" (click)="add('search')">
           <ki-icon slot="start" [name]="fresh() ? 'search' : 'plus'" />{{ fresh() ? copy.findPassage : copy.addPassage }}
         </ki-button>
@@ -38,10 +38,7 @@
     @if (item(); as item) {
       <footer>
         <span>{{ copy.keepQuestion }}</span>
-        <div class="vv-seg" role="group" [attr.aria-label]="copy.keepQuestion">
-          <button type="button" [attr.aria-pressed]="!item.change" (click)="mark(false)">{{ copy.keep }}</button>
-          <button type="button" [attr.aria-pressed]="item.change" (click)="mark(true)">{{ copy.change }}</button>
-        </div>
+        <vv-segments [segments]="keeping" [value]="item.change ? 'change' : 'keep'" [label]="copy.keepQuestion" (chosen)="mark($event === 'change')" />
         <span class="vv-meta">{{ copy.changeHint }}</span>
       </footer>
       <vv-voice-trait-dialogs [name]="item.name" [confirming]="confirming()" [versions]="versions()"

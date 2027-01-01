@@ -3,7 +3,7 @@
 import { Extension } from '@tiptap/core';
 import { Plugin, Selection, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { type BlockRange, currentIndex, duplicateBlocks, hasBreak, isPinned, moveBlocks, placed, rangeAfterMove, removeBlocks } from './block-ops';
+import { type BlockRange, currentIndex, duplicateBlocks, hasBreak, isPinned, moveBlocks, placeAbove, placed, rangeAfterMove, removeBlocks } from './block-ops';
 import { BLOCKS_KEY, type BlockState, EMPTY, type Marked, type Patch, actingRange, liftedRange, patchBlocks, selectedRange } from './block-state';
 import { type HandleHooks, HandleView } from './block-handle-view';
 import { currentItem, itemScope } from './item-ops';
@@ -32,11 +32,11 @@ function moveBy(view: EditorView, direction: -1 | 1): boolean {
   const inItem = selectedRange(view.state) ? null : currentItem(view.state);
   if (inItem) return moveItem(view, inItem, direction);
   const range = acting(view.state);
-  const to = direction < 0 ? range.from - 1 : range.to + 2;
+  const to = direction < 0 ? placeAbove(view.state.doc, range) : range.to + 2;
   const tr = moveBlocks(view.state, range, to);
   if (!tr) return true;
   if (selectedRange(view.state)) {
-    const next = rangeAfterMove(range, to);
+    const next = rangeAfterMove(view.state.doc, range, to);
     tr.setMeta(BLOCKS_KEY, { anchor: next.from, head: next.to, selected: true } satisfies Patch);
   }
   view.dispatch(tr);

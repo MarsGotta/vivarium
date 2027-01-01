@@ -53,3 +53,9 @@ export function daysBefore(then: number, now: number): number {
   };
   return Math.max(0, Math.round((midnight(now) - midnight(then)) / MILLISECONDS_IN_A_DAY));
 }
+
+/** The day of a moment in the author's own clock, as `YYYY-MM-DD`. */
+export function dayOf(moment: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+}

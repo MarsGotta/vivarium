@@ -16,10 +16,10 @@
   } @else {
     <p class="vv-meta">{{ copy.idealHint }}</p>
     @if (kind.declared) { <p class="declared">{{ line(kind.declared) }}</p> }
-    @if (kind.passages.at(-1); as passage) {
+    @if (newest(); as passage) {
       <blockquote class="vz-q">{{ line(passage.text) }}</blockquote>
       <p class="vv-meta">{{ marked(passage) }}</p>
-      <button type="button" class="vz-link" (click)="open('passages')">{{ link() }}</button>
+      <button type="button" class="vz-link vv-meta" (click)="open('passages')">{{ link() }}</button>
     }
   }
 </section>

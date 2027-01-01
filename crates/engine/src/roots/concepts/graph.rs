@@ -1,4 +1,4 @@
-//! The roots of a work and the typed links between them, as the agents walk them: derived from the
+//! The roots of a work and the typed links between them, as the assistants walk them: derived from the
 //! author's saved files each time, with a line for each root and never its whole text.
 
 use std::collections::BTreeSet;
@@ -12,7 +12,7 @@ use super::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, RootSource, live_id, reference_path, root_sources,
     withheld,
 };
-use crate::payload::RootType;
+use crate::kit::payload::RootType;
 use crate::roots::format::{Telling, old_fields_of};
 use crate::store::Directory;
 

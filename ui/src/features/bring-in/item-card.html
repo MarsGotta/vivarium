@@ -25,6 +25,8 @@
       <span class="vv-meta">{{ fieldName(field.kind) }}</span>
       @if (field.kind === 'fromBible') {
         <span class="quote">«{{ field.value }}»</span>
+      } @else if (field.kind === 'published') {
+        <span>{{ shortDayYear(field.value) }}</span>
       } @else {
         <span>{{ field.value }}</span>
       }

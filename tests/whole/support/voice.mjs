@@ -104,17 +104,25 @@ export async function writeInField(browser, label, value) {
   }, field(label), value), Boolean, { message: `the field «${label}»` });
 }
 
+/** Gives the open trait a name, which saves it when it had none. */
+export const nameTrait = (browser, value) => browser.execute((words) => {
+  const name = document.querySelector('vv-voice-trait .name');
+  name.value = words;
+  name.dispatchEvent(new Event('change', { bubbles: true }));
+}, value);
+
 /** What a field of the voice shows, or null while it is not there. */
 export const fieldWords = (browser, label) => browser.execute((selector) => document.querySelector(selector)?.innerText.trim() ?? null, field(label));
 
 /** Presses the control of Tu voz that says `words`, or is named so. */
 export async function pressIn(browser, words, scope = 'vv-voice') {
   await eventually(() => browser.execute((within, wanted) => {
-    const controls = [...document.querySelectorAll(`${within} button, ${within} ki-button, ${within} ki-icon-button, ${within} a, ${within} ki-menu-item, ${within} ki-radio`)];
+    const controls = [...document.querySelectorAll(`${within} button, ${within} ki-button, ${within} ki-icon-button, ${within} a, ${within} ki-menu-item, ${within} ki-radio, ${within} ki-segment`)];
     const found = controls.find((item) => [item.textContent, item.getAttribute('label'), item.getAttribute('aria-label')]
       .some((said) => said?.replace(/\s+/g, ' ').trim() === wanted));
     if (!found) return false;
-    found.click();
+    // A segment answers to the button inside it.
+    (found.localName === 'ki-segment' ? found.shadowRoot.querySelector('button') : found).click();
     return true;
   }, scope, words), Boolean, { message: `«${words}» on Tu voz` });
 }

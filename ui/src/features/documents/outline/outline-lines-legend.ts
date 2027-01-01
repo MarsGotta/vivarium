@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, signal } from '@angular/core';
 import { es } from '../../../copy/es';
 import type { OutlineView } from '../../../engine/bindings';
-import { visibleLines } from '../../../rules/outline-views';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
+import { visibleLines } from '../../../rules/documents/outline-views';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
 
 /** Under the Índice of another species: what its two marks say, and which of the author's roots are drawn as lines. */
 @Component({

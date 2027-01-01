@@ -1,5 +1,10 @@
-import { Decisions } from '../../screens/Decisions';
+import { EachWork } from '../../space/each-work';
+import { Decisions } from '../../features/notebook/Decisions';
 
 export default function Screen() {
-  return <Decisions />;
+  return (
+    <EachWork>
+      <Decisions />
+    </EachWork>
+  );
 }

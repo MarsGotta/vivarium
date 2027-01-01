@@ -49,9 +49,8 @@ impl Space {
         &self,
         work_id: String,
         document_id: String,
-        today: String,
     ) -> Result<String, MobileError> {
-        json(&self.engine.document_view(&work_id, &document_id, &today)?)
+        json(&self.engine.document_view(&work_id, &document_id)?)
     }
 
     /// What the Vista of the practice guide shows (`DocumentViewData`), as JSON. Nothing is written.
@@ -60,14 +59,13 @@ impl Space {
     }
 
     /// «Decidir», «Descartar» or a dial on one paragraph of a document (`DocumentViewAction` as JSON), over the revision the view was
-    /// read from, with `today` as `YYYY-MM-DD`.
+    /// read from.
     pub fn document_view_action(
         &self,
         work_id: String,
         document_id: String,
         base: String,
         action_json: String,
-        today: String,
     ) -> Result<ViewChange, MobileError> {
         let action: DocumentViewAction = parsed(&action_json)?;
         Ok(change_of(self.engine.document_view_action(
@@ -75,7 +73,6 @@ impl Space {
             &document_id,
             &base,
             &action,
-            &today,
         )))
     }
 
@@ -116,12 +113,9 @@ impl Space {
         &self,
         base: String,
         action_json: String,
-        today: String,
     ) -> Result<ViewChange, MobileError> {
         let action: GuideViewAction = parsed(&action_json)?;
-        Ok(change_of(
-            self.engine.guide_view_action(&base, &action, &today),
-        ))
+        Ok(change_of(self.engine.guide_view_action(&base, &action)))
     }
 }
 
@@ -148,6 +142,7 @@ pub(crate) fn open_guide(space: &Space) -> Result<PartView, MobileError> {
         narrator: None,
         published_on: None,
         blocks_json: json(&view.blocks)?,
+        verse: false,
         words,
         reading_minutes: words.div_ceil(200).max(1),
         revision: view.revision,
@@ -185,18 +180,7 @@ pub(crate) fn save_guide(
         revision,
         keep_mine,
     ) {
-        Ok(receipt) => {
-            let text = space
-                .engine
-                .peek_space_document(SpaceDocument::PracticeGuide)?
-                .text;
-            Ok(SaveOutcome::Saved {
-                revision: receipt.revision,
-                reading_minutes: receipt.reading_minutes,
-                words: u32::try_from(text.split_whitespace().count()).unwrap_or(u32::MAX),
-                modified_at: 0,
-            })
-        }
+        Ok(receipt) => Ok(SaveOutcome::from(receipt)),
         Err(EngineError::ExternalEditConflict) => Ok(SaveOutcome::Conflict),
         Err(EngineError::SaveFailed(detail)) => Ok(SaveOutcome::Failed { detail }),
         Err(other) => Err(other.into()),

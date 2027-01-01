@@ -24,11 +24,8 @@
 use tauri::utils::config::BackgroundThrottlingPolicy;
 use tauri::{App, Builder, Context, Runtime, WebviewWindow, WebviewWindowBuilder};
 
-#[cfg(target_os = "macos")]
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
-#[cfg(target_os = "macos")]
 use objc2::{class, msg_send, sel};
-#[cfg(target_os = "macos")]
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 /// The setting's name, and the one value it takes.
@@ -49,7 +46,6 @@ pub(crate) fn offscreen() -> bool {
 
 /// The app does not take the focus at launch, whichever app holds it.
 pub(crate) fn builder<R: Runtime>(builder: Builder<R>) -> Builder<R> {
-    #[cfg(target_os = "macos")]
     if offscreen() {
         return builder.activate_ignoring_other_apps(false);
     }
@@ -75,7 +71,6 @@ pub(crate) fn context<R: Runtime>(context: &mut Context<R>) {
     // Before any window is made: stop AppKit constraining frames back onto a screen, so the window the
     // configuration puts far away stays there from the moment it opens, never on a screen even for a
     // moment while Tauri sets its position.
-    #[cfg(target_os = "macos")]
     leave_frame_unconstrained();
 }
 
@@ -96,42 +91,34 @@ pub(crate) fn secondary_window<'a, R: Runtime, M: tauri::Manager<R>>(
 /// it runs: Tao applies the activation policy as the app finishes launching, before any setup hook, so the
 /// policy must be set on the runtime beforehand to hold from the moment the app registers with the system.
 pub(crate) fn app<R: Runtime>(app: &mut App<R>) {
-    #[cfg(target_os = "macos")]
     if offscreen() {
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = app;
 }
 
 /// The window is put outside the union of every screen's frame, not only the main one. AppKit is already
 /// stopped from pulling it back onto a screen (`context` overrode the frame constraint before it opened),
 /// so it stays where it is put.
 pub(crate) fn place_offscreen<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        let ns_window = window.ns_window()?;
-        if !ns_window.is_null() {
-            move_outside_every_screen(ns_window.cast());
-        }
-        // macOS makes a Touch Bar window (a TUINSWindow) for the app a little after its own window opens.
-        // It is not the author's window, but it is a window of the app all the same, so it is put outside
-        // every screen too. It appears after this runs, so it is looked for and moved for a short while.
-        let later = window.clone();
-        std::thread::spawn(move || {
-            for _ in 0..75 {
-                std::thread::sleep(std::time::Duration::from_millis(40));
-                if later
-                    .run_on_main_thread(move_app_windows_offscreen)
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        });
+    let ns_window = window.ns_window()?;
+    if !ns_window.is_null() {
+        move_outside_every_screen(ns_window.cast());
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = window;
+    // macOS makes a Touch Bar window (a TUINSWindow) for the app a little after its own window opens.
+    // It is not the author's window, but it is a window of the app all the same, so it is put outside
+    // every screen too. It appears after this runs, so it is looked for and moved for a short while.
+    let later = window.clone();
+    std::thread::spawn(move || {
+        for _ in 0..75 {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            if later
+                .run_on_main_thread(move_app_windows_offscreen)
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
     Ok(())
 }
 
@@ -139,16 +126,12 @@ pub(crate) fn place_offscreen<R: Runtime>(window: &WebviewWindow<R>) -> tauri::R
 /// stops its rendering and holds back its timers. Asking its web view to leave the window's occlusion out
 /// of that judgement keeps the page "visible", as the author's own window is.
 pub(crate) fn keep_visible<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
-    #[cfg(target_os = "macos")]
     window.with_webview(|webview| leave_occlusion_out(webview.inner()))?;
-    #[cfg(not(target_os = "macos"))]
-    let _ = window;
     Ok(())
 }
 
 /// Puts every window the app has outside the union of every screen's frame. The Touch Bar window is made
 /// after the app's own window, so this is run once more after it exists.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn move_app_windows_offscreen() {
     // SAFETY: the app's windows are read and their frames set on the main thread, where they live.
@@ -165,7 +148,6 @@ fn move_app_windows_offscreen() {
 
 /// Puts the window outside the union of every screen's frame, keeping its size. The frame constraint is
 /// already overridden, so AppKit leaves it where it is put.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn move_outside_every_screen(window: *mut AnyObject) {
     // SAFETY: the window is a valid NSWindow on the main thread, and it lives as long as the app does.
@@ -182,7 +164,6 @@ fn move_outside_every_screen(window: *mut AnyObject) {
 /// set, through `constrainFrameRect:toScreen:`. Overriding that method to leave the frame as proposed is
 /// what lets the window stay outside every screen. It is overridden on NSWindow itself, before any window
 /// is made, so the window Tauri opens far away is never pulled back, not even for a moment as it opens.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn leave_frame_unconstrained() {
     // SAFETY: NSWindow is a valid class. The override is installed with NSWindow's own type encoding for
@@ -204,7 +185,6 @@ fn leave_frame_unconstrained() {
 }
 
 /// The override itself: leave the frame exactly as proposed, so AppKit never pulls the window onto a screen.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 unsafe extern "C" fn keep_frame(
     _window: *mut AnyObject,
@@ -218,7 +198,6 @@ unsafe extern "C" fn keep_frame(
 /// A point for the window's bottom-left corner that lies outside the union of every screen's frame: below
 /// and to the left of the lowest, left-most corner any screen reaches, so no arrangement of displays
 /// touches it.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn clear_of_every_screen(size: NSSize) -> NSPoint {
     // SAFETY: NSScreen's list and each frame are read on the main thread; nothing is mutated.
@@ -245,7 +224,6 @@ fn clear_of_every_screen(size: NSSize) -> NSPoint {
 /// WebKit's own switch, which its public API does not offer: `-[WKWebView _setWindowOcclusionDetectionEnabled:]`.
 /// WebKit judges the page again only when something about the view changes, so the view is hidden and shown
 /// once, right after the switch. A WebKit without the switch is left as it is.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn leave_occlusion_out(web_view: *mut std::ffi::c_void) {
     let web_view: *mut AnyObject = web_view.cast();

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { KiBadge, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { TogetherMember, TogetherPart, TogetherScene } from '../../engine/bindings';
-import { presenceLine, sceneNameOf } from '../../rules/together';
+import { presenceLine, sceneNameOf } from '../../rules/roots/together';
 import { type SaidChoice, SceneDetail } from './root-scene-detail';
 
 /** A scene of the latest ones the two share: where it is, which scene, why both count, and whether it is published. */
@@ -12,12 +12,12 @@ export interface LatestScene {
   readonly scene: TogetherScene;
   /** Whether its part is firm: published, or approved where the work comes out together. */
   readonly published: boolean;
-  /** The word for an approved part, which is not «publicada». */
-  readonly approved: string | null;
+  /** The word beside a firm part, as its level says it. */
+  readonly word: string;
 }
 
 /**
- * «Últimas escenas juntas» (PropRelacion): one row for each of the latest scenes, with the part in short («8 · Aida (III)»), the
+ * «Últimas escenas juntas» (Relacion): one row for each of the latest scenes, with the part in short («8 · Aida (III)»), the
  * scene by its title and who is in it in plain words («narra Aida, se hablan»), and a draft with its badge. A quiet button at the
  * end of a row opens the scene's detail, where who is in it is corrected.
  */
@@ -32,7 +32,7 @@ export interface LatestScene {
         <span class="scene-line"><button type="button" class="scene-name" [attr.aria-label]="name(row)" (click)="opened.emit(row.scene)">{{ label(row) }}</button>@if (presence(row); as line) { · <span class="vv-meta">{{ line }}</span>}</span>
         <span class="scene-end">
           @if (row.published) {
-            <span class="vv-meta">{{ row.approved ?? copy.published }}</span>
+            <span class="vv-meta">{{ row.word }}</span>
           } @else {
             <ki-badge size="xs">{{ copy.draftBadge }}</ki-badge>
           }

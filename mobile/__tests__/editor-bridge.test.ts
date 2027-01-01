@@ -1,16 +1,16 @@
-import type { Block } from '../src/model/blocks';
+import type { Block } from '../src/platform/blocks';
 import { parseFromEditor, scriptFor } from '../src/editor/bridge';
-import { chunkText, differingChunks, sameBytes, utf8Bytes } from '../src/model/proof';
+import { chunkText, differingChunks, sameBytes, utf8Bytes } from '../src/e2e/proof';
 
 describe('the message channel to the editor page', () => {
   it('hands the page exactly the message it was given, whatever the author wrote', () => {
     const hostile = 'Dijo: "no", \\ y </script> ` ${x}     \'\' 😀 — «¿qué?»';
     const blocks: Block[] = [{ kind: 'paragraph', id: 'b0', runs: [{ text: hostile, bold: false, italic: false, strike: false, code: false, link: null }] }];
     let received = '';
-    const script = scriptFor({ type: 'load', blocks, verse: false });
+    const script = scriptFor({ type: 'load', text: 1, blocks, verse: false });
     // eslint-disable-next-line no-new-func
     new Function('window', script)({ vivariumEditor: { receive: (json: string) => (received = json) } });
-    expect(JSON.parse(received)).toEqual({ type: 'load', blocks, verse: false });
+    expect(JSON.parse(received)).toEqual({ type: 'load', text: 1, blocks, verse: false });
     expect(script.endsWith(';true;')).toBe(true);
   });
 

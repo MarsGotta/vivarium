@@ -2,32 +2,30 @@
 import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import type { ReactNode } from 'react';
-import { Text } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import type { SearchResult } from '@engine/bindings';
 
-import { SearchContext } from '../src/lib/search-context';
-import type { SearchSession } from '../src/model/search';
-import { DiscoveriesScreen } from '../src/screens/Discoveries';
-import { openResult } from '../src/search/open';
+import { SearchContext } from '../src/features/search/search-context';
+import type { SearchSession } from '../src/features/search/search-model';
+import { DiscoveriesScreen } from '../src/features/story/discoveries/Discoveries';
+import { openResult } from '../src/features/search/open';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ work: 'mareas' }), useFocusEffect: () => undefined, router: { navigate: (to: unknown) => mockNavigate(to), back: jest.fn() } }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reading: null, current: null }) }));
-jest.mock('../src/search/strip', () => ({
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reading: null, current: null }) }));
+jest.mock('../src/features/search/strip', () => ({
   SearchStrip: ({ here }: { here: (result: SearchResult) => boolean }) => {
-    const { useTrip } = jest.requireActual('../src/lib/search-context');
+    const { useTrip } = jest.requireActual('../src/features/search/search-context');
     const { Text: Line } = jest.requireActual('react-native');
     return useTrip(here) ? <Line>the strip</Line> : null;
   },
 }));
 jest.mock('../src/shell/bar', () => ({ WideBar: () => null }));
-jest.mock('../src/shell/wide', () => ({ Detail: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../src/shell/phone', () => ({ NavBar: () => null, PhoneScreen: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../src/screens/Roots', () => ({ openRoot: jest.fn() }));
-jest.mock('../src/screens/NewRoot', () => ({ NewRoot: () => null }));
-jest.mock('../src/screens/RootChat', () => ({ RootChat: () => null }));
+jest.mock('../src/ui/wide', () => ({ Detail: ({ children }: { children: ReactNode }) => children }));
+jest.mock('../src/ui/phone', () => ({ NavBar: () => null, PhoneScreen: ({ children }: { children: ReactNode }) => children }));
+jest.mock('../src/features/roots/NewRoot', () => ({ NewRoot: () => null }));
+jest.mock('../src/features/roots/RootChat', () => ({ RootChat: () => null }));
 
 /** A sentence of a note that the view of the roots keeps, under a kind the code does not know. */
 const result = {

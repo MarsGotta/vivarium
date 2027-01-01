@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, vi
 import { KiButton, KiCard, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { WorkSummary } from '../../engine/bindings';
-import { cardState, followingLine, resumeLabel, treeLine } from '../../rules/library';
+import { cardState, followingLine, resumeLabel, treeLine } from '../../rules/library/library';
 import { markdownLine } from '../../rules/markdown';
-import { shortPlannedLine } from '../../rules/planned';
-import { TreesStore } from '../../state/trees.store';
+import { shortPlannedLine } from '../../rules/publishing/planned';
+import { TreesStore } from '../../state/library/trees.store';
 import { TreeMenu } from './tree-menu';
 import { TreeName } from './tree-name';
 import { TreeStateButton } from './tree-state';

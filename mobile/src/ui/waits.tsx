@@ -1,6 +1,6 @@
 // The way of waiting, in one place (the board «Las esperas»): the gaps with the shape of what comes, which breathe and have no shine; the
 // button that turns off, spins and tells how it ended; and what is said when an answer takes long or does not come. The times and the
-// rules are `model/waits.ts`.
+// rules are `platform/waits.ts`.
 import { KiProgress } from '@kimen/react-native/ki-progress';
 import { KiSkeleton } from '@kimen/react-native/ki-skeleton';
 import { KiSpinner } from '@kimen/react-native/ki-spinner';
@@ -11,8 +11,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import { es, fill } from '@ui/copy/es';
 
-import { useLate, usePress, useStage, type Work } from '../lib/use-wait';
-import { appearsAtEnd, BREATH, SHOW_AFTER, wordOf, type ButtonState } from '../model/waits';
+import { useLate, usePress, useStage, type Work } from '../platform/use-wait';
+import { appearsAtEnd, BREATH, SHOW_AFTER, wordOf, type ButtonState } from '../platform/waits';
 import { paletteFor, usePalette } from '../theme/palette';
 import { selectVivariumTheme, vivariumGroup } from '../theme/vivarium-theme';
 import { Icon } from './Icon';
@@ -26,11 +26,11 @@ function tinted(group: NativeTokenGroup, colours: (scheme: 'light' | 'dark') => 
   return { ...own, select: (options) => ({ ...own.select(options), ...colours(options.scheme ?? 'light') }) };
 }
 
-// `.vv-sk` is sunk on the paper and a line in the sidebar.
-const GAPS = {
-  page: [tinted(skeletonTokens, (scheme) => ({ 'ki-skeleton-bg': paletteFor(scheme).sunk }))],
-  sidebar: [tinted(skeletonTokens, (scheme) => ({ 'ki-skeleton-bg': paletteFor(scheme).line }))],
-};
+// `.vv-sk` is sunk on the paper and a line in the sidebar; at night both take the lighter line, or they would not be seen.
+const gaps = (light: 'sunk' | 'line') => [
+  tinted(skeletonTokens, (scheme) => ({ 'ki-skeleton-bg': paletteFor(scheme)[scheme === 'dark' ? 'line2' : light] })),
+];
+const GAPS = { page: gaps('sunk'), sidebar: gaps('line') };
 
 const ring = (ink: Ink) => [
   tinted(spinnerTokens, (scheme) => ({ 'ki-spinner-indicator': paletteFor(scheme)[ink], 'ki-spinner-track': paletteFor(scheme).line2 })),

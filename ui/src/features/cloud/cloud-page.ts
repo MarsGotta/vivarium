@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { type ChangeRow, changeGroups, deviceIcon, whenWords } from '../../rules/cloud';
-import { Toast } from '../../shared/toast';
-import { CloudGithubStore } from '../../state/cloud-github.store';
-import { CloudConnectStore } from '../../state/cloud-connect.store';
-import { CloudStore } from '../../state/cloud.store';
-import { SpaceStore } from '../../state/space.store';
+import { type ChangeRow, changeGroups, deviceIcon, whenWords } from '../../rules/cloud/cloud';
+import { CloudGithubStore } from '../../state/cloud/cloud-github.store';
+import { CloudConnectStore } from '../../state/cloud/cloud-connect.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { SpaceStore } from '../../state/library/space.store';
 import { CloudChanges } from './cloud-changes';
 import { CloudDetail } from './cloud-detail';
 import { CloudDialogs } from './cloud-dialogs';
@@ -22,7 +21,7 @@ import { CloudState } from './cloud-state';
 @Component({
   selector: 'vv-cloud-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloudChanges, CloudDetail, CloudDialogs, CloudQuestions, CloudState, KiButton, KiIcon, KiIconButton, Toast],
+  imports: [CloudChanges, CloudDetail, CloudDialogs, CloudQuestions, CloudState, KiButton, KiIcon, KiIconButton],
   templateUrl: './cloud-page.html',
   styleUrl: './cloud-page.css',
   host: { '[class.vv-window]': '!framed()', '[class.framed]': 'framed()', '(keydown.escape)': 'escape()' },

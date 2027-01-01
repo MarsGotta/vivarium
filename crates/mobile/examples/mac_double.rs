@@ -43,14 +43,7 @@ fn action_of(step: &Act) -> Result<CommentAction, Box<dyn std::error::Error>> {
 fn act(engine: &Engine, step: &Act) -> Result<(), Box<dyn std::error::Error>> {
     for _ in 0..10 {
         let shown = engine.open_branch(&step.work, &step.part)?;
-        let done = engine.comment_action(
-            &step.work,
-            &step.part,
-            &shown.revision,
-            action_of(step)?,
-            "2026-12-15",
-            "2026-12-15T10:00:00Z",
-        );
+        let done = engine.comment_action(&step.work, &step.part, &shown.revision, action_of(step)?);
         match done {
             Err(EngineError::StaleComment) => std::thread::sleep(Duration::from_millis(500)),
             other => return other.map(|_| ()).map_err(Into::into),
@@ -104,7 +97,7 @@ fn hub(space: &Path, folder: &Path) -> Result<(Engine, Hub), Box<dyn std::error:
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine.clone())),
+        host: Some(Arc::new(engine.clone())),
     })?;
     Ok((engine, hub))
 }

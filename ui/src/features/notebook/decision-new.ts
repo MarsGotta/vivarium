@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, output, untracked, viewChild } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { heldForm } from '../../state/held-forms';
-import { NotebookStore } from '../../state/notebook.store';
-import { WorkStore } from '../../state/work.store';
+import { heldForm } from '../../state/library/held-forms';
+import { NotebookStore } from '../../state/notebook/notebook.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 /** Where a new decision is written: a line at the top of the page that opens where it is (P16). */
 @Component({
@@ -27,7 +28,7 @@ import { WorkStore } from '../../state/work.store';
   `,
   styleUrl: './notebook-pages.css',
   styles: `
-    .closed { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--vv-line); border-radius: 12px; background: var(--vv-raised); font-size: calc(14px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
+    .closed { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 20px; padding: var(--vv-s2) 14px; border: 1px solid var(--vv-line); border-radius: 12px; background: var(--vv-raised); font-size: calc(14px * var(--vv-text-scale, 1)); color: var(--vv-ink-3); }
     .closed:hover { border-color: var(--vv-line-2); }
     .closed ki-icon { width: 16px; height: 16px; color: var(--vv-moss); }
   `,
@@ -35,11 +36,12 @@ import { WorkStore } from '../../state/work.store';
 export class DecisionNew {
   protected readonly store = inject(NotebookStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.notebook.pages;
   readonly written = output<string>();
-  protected readonly form = heldForm(() => `new-decision/${this.work.work()?.id ?? ''}`, () => {
-    const id = this.work.work()?.id ?? '';
-    return { name: es.notebook.pages.written, show: () => this.work.openRequested(id, { place: { kind: 'entry', id: '' } }) };
+  protected readonly form = heldForm(() => `new-decision/${this.openWork.id() ?? ''}`, () => {
+    const id = this.openWork.id() ?? '';
+    return { name: es.notebook.pages.written, show: () => this.work.openRequested(id, { form: () => this.work.openNotebook(null, 'decision') }) };
   }, '');
   protected readonly open = computed(() => this.store.creating() === 'decision' || this.form() !== '');
   private readonly field = viewChild<ElementRef<HTMLTextAreaElement>>('field');
@@ -50,14 +52,17 @@ export class DecisionNew {
       const draft = this.store.draft();
       if (!draft) return;
       untracked(() => {
-        this.form.set(draft);
-        this.store.draft.set('');
+        // What she had half written stays, and the draft goes on a line of its own after it.
+        const written = this.form().trimEnd();
+        if (!written) this.form.set(draft);
+        else if (!written.includes(draft)) this.form.set(`${written}\n${draft}`);
+        this.store.begin('');
       });
     });
   }
 
   protected write(event: Event): void {
-    this.store.creating.set('decision');
+    this.store.writing('decision');
     this.form.set((event.target as HTMLTextAreaElement).value);
   }
 

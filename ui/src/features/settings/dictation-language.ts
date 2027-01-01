@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { KiOption, KiSelect } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { DictationStore } from '../../state/dictation.store';
+import { DictationStore } from '../../state/language/dictation.store';
 
 /** The languages the shipped model understands, as the engine knows them, by their Spanish names. */
 const LANGUAGES = (Object.keys(es.dictation.languages) as (keyof typeof es.dictation.languages)[])

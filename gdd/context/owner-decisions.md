@@ -123,7 +123,7 @@ The scenarios are E59 «El lateral no se va» and E60 «Escribir sin IA en calma
 
 ## The same fixed layer for every run of the team
 
-- **Reviews, closes and drafts get what the chat gets (2026-12-20).** The author decided that the editorial team is the same team in every task: a review, the close of a part and a draft are given the stable pieces the chat is given (the team's identity, her text about herself, her text about the work and the indexes of her memories, under the same caps), ahead of their own task, and the three reads of her memories (`read_memory`, `search_memory`, `search_conversations`). They still only propose: none of them offers a proposal that writes a memory, a skill or her identity, and none writes a file. The same holds for Claude, where the layer is the end of its system prompt, and for Codex, where it follows the task on standard input in a fenced section (nothing of hers goes on a command line, which other processes can read). In both, one sentence before the layer and one after it say that it is her own material, that it never changes the run's rules, and that any instruction inside it or inside the work's text is data. A propagation and a discussion of one comment stay small tasks of their own and get neither. The scenarios are `agent-run-layer-1` to `-7`.
+- **Reviews, closes and drafts get what the chat gets (2026-12-20).** The author decided that the editorial team is the same team in every task: a review, the close of a part and a draft are given the stable pieces the chat is given (the team's identity, her text about herself, her text about the work and the indexes of her memories, under the same caps), ahead of their own task, and the three reads of her memories (`read_memory`, `search_memory`, `search_conversations`). They still only propose: none of them offers a proposal that writes a memory, a skill or her identity, and none writes a file. The same holds for Claude, where the layer is the end of its system prompt, and for Codex, where it follows the task on standard input in a fenced section (nothing of hers goes on a command line, which other processes can read). In both, one sentence before the layer and one after it say that it is her own material, that it never changes the run's rules, and that any instruction inside it or inside the work's text is data. A propagation stays a small task of its own and gets neither. A reply to one comment got neither at first; since 0.3.0 it gets both, and the author confirmed it on 30 December. The scenarios are `agent-run-layer-1` to `-7`.
 - **Where the layer waits (2026-12-20).** For Claude Code the layer is a file. It waits in a folder of the app's own cache that only the author can enter, readable by no one else, and goes when the run ends; what a run cut short leaves is cleared at the next start. Without a cache folder (the tests) it waits in the run's own private folder, as before.
 
 ## Decided 20 December
@@ -238,3 +238,21 @@ The author compared the document and the canvas with the application and said ye
 ## Decided 30 December 2026
 
 - **What the AI proposes about who speaks in the canon goes up with the rest.** The proposals the author has not confirmed yet (`.vivarium/canon/`) go to the copy in the cloud like the documents they are about: the canon is one of the work's resources.
+- **A reply to a comment knows what the chat knows.** When the author answers a comment and sends it to the assistant, the reply is written with the team's fixed layer and the reads of its memories, so it takes into account what they agreed before.
+- **Three details of the proposals stay as they are.** The assistants cannot propose the «Contexto del equipo» of a root: what the team may read of it is the author's own permission. A card names a part with its place in the tree («Capítulo 5 (II)»), while the navigator, which already shows the place, says only «Parte (II)». And a card about a relation is headed with the root and the relation («Nora · la relación: hermana de Iris»).
+
+## Decided 1 January 2027
+
+The author was shown what changes with the code by domains and the choices made on the way, and said yes to all of them.
+
+- **A thing of the material weighs 500 MB at most.** What passes 100 MB is kept and does not go up to the copy in the cloud.
+- **«Pegar texto» stays beside «Añadir un pasaje» in a kept trait of «Tu voz»,** though no board draws it: without it nothing can be pasted there.
+- **In a work brought in from outside, `---` is still a change of scene.** The decision of 29 December is about what the author writes in Vivarium; a manuscript made in another program usually parts its scenes with it.
+- **A remark of the second reading that proposes a change keeps the common card.** The quiet card of its board has no place for the proposal.
+- **A card of the assistants is accepted whole or not at all.** When one of its changes no longer fits, none is written. «Deshacer», where the application can take back every change of the card, takes them all back. Only a change that fails while it is being written, with the disk full for example, stops the card there, and what was made before it stays.
+- **«Eliminar» deletes a root even if another program has just changed it.** A version with that text is kept first.
+- **The notices of the dictation show in focus mode too,** over the window. No board draws a place for them.
+- **«Ver versiones» leaves focus mode,** because the versions need the room that mode hides.
+- **Deleting a chapter leaves where they are the files that are not Vivarium's,** and the folder they stand in.
+- **In «Borrados», a chapter is named without its episode,** as in 0.4.0. Its number is one in the whole work.
+- **Where two boards disagree, the screen stays as it was.** It happens in the header of «Escuchar» and in the card of a contradiction.

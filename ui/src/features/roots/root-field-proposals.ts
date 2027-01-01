@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { RootStore } from '../../state/root.store';
+import { RootStore } from '../../state/roots/root.store';
 import { RootProposals } from './root-proposals';
 
-/** A page that draws no card (a relationship's, PropRelacion) still shows what the AI proposes for each of its fields. */
+/** A page that draws no card (a relationship's, Relacion) still shows what the AI proposes for each of its fields. */
 @Component({
   selector: 'vv-root-field-proposals',
   changeDetection: ChangeDetectionStrategy.OnPush,

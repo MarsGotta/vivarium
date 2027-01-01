@@ -24,7 +24,7 @@ pub(super) fn markdown_files(directory: &Directory, folder: &Path) -> BTreeSet<P
     files
 }
 
-pub(super) fn is_markdown(path: &Path) -> bool {
+pub(crate) fn is_markdown(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
         && !path

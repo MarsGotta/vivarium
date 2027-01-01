@@ -1,11 +1,14 @@
 // gdd:rename-6
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
+import { slipShown } from '../support/drag-slip.mjs';
 import { editInput } from '../support/roots.mjs';
 import { matchesBoard } from '../support/same-words.mjs';
-import { confirmName, dragRoot, inRenameSpace, openRename, startGroup } from '../support/roots-rename-and-groups.mjs';
+import { ROSE, confirmName, dragRoot, inRenameSpace, openRename, startGroup } from '../support/roots-rename-and-groups.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 function dialogAppearance() {
@@ -45,6 +48,31 @@ function dropAppearance() {
   return [css.backgroundColor, css.borderRadius, css.boxShadow, css.padding];
 }
 
+/** How RaizRenombrar draws «Nombres anteriores»: one more row of the list of fields, in its two columns, with its line and air around the old name. */
+function drawnFormerRow() {
+  const line = getComputedStyle(document.querySelector('.st-dl dt'));
+  return [0, 0, `${line.borderBottomWidth} ${line.borderBottomStyle}`, true, getComputedStyle(document.querySelector('.st-dl .vv-add')).paddingLeft, true, 0];
+}
+
+/** The same row in the app, against the first row of the list under it: where its words stand, its line, its air, its height and the room between them. */
+function formerRow() {
+  const row = document.querySelector('vv-root-properties .former');
+  const field = document.querySelector('vv-property-list .row');
+  const name = row.querySelector('.vv-add');
+  const left = (element) => element.getBoundingClientRect().left;
+  const css = getComputedStyle(row);
+  return [Math.round(left(row.firstElementChild) - left(field.querySelector('.name'))), Math.round(left(name) - left(field.querySelector('.value'))),
+    `${css.borderTopWidth} ${css.borderTopStyle}`, css.borderTopColor === getComputedStyle(field, '::before').backgroundColor,
+    getComputedStyle(name).paddingLeft, Math.abs(row.getBoundingClientRect().height - field.getBoundingClientRect().height - 1) <= 1,
+    Math.round(field.getBoundingClientRect().top - row.getBoundingClientRect().bottom)];
+}
+
+/** A property of Rose's own, so that the list her former names are one more row of has a row under them. */
+function withProperty(space) {
+  const file = path.join(space, ROSE);
+  writeFileSync(file, readFileSync(file, 'utf8').replace('x-other: "kept"\r\n', 'x-other: "kept"\r\nx-vivarium-properties:\r\n  - name: Papel\r\n    holds: text\r\n    values:\r\n      - value: Vigila el puerto\r\n'));
+}
+
 function compare(differences, state, actual, expected) {
   differences.equal(state, JSON.stringify(actual), JSON.stringify(expected));
 }
@@ -58,9 +86,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const renamed = await renderer.render(`${prefix}RaizRenombrar`);
       const drawnCard = await renamed.page.evaluate(renamedAppearance);
       const drawnTools = await renamed.page.evaluate(rootTools);
+      const drawnFormer = await renamed.page.evaluate(drawnFormerRow);
       const groups = await renderer.render(`${prefix}EstadosNavegador`, { height: 1340 });
       const drawnGroupName = await groups.page.evaluate(groupNameAppearance);
       const drawnDrop = await groups.page.evaluate(dropAppearance);
+      const drawnSlip = await groups.page.evaluate(slipShown, { drawn: 1 });
       await inRenameSpace(async (browser) => {
         await sizeViewport(browser, 1440, 900);
         const differences = new Differences(`Roots in ${appearance}`);
@@ -84,6 +114,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         const nowRaiz = 'RaizRenombrar is an older drawing; the head is the one of Raiz';
         await words('RaizRenombrar', { within: 'main', drawnWithin: 'main', least: 6,
           but: { Alias: oneHead, Fuente: oneHead, Personaje: nowRaiz, 'Nombres anteriores': nowRaiz } });
+        compare(differences, 'former names', await browser.execute(formerRow), drawnFormer);
 
         await startGroup(browser);
         compare(differences, 'inline group name', await browser.execute(groupNameAppearance), drawnGroupName);
@@ -93,8 +124,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         assert.ok(await eventually(() => browser.execute(() => document.querySelector('vv-root-folder.vv-drop-target')?.getAttribute('aria-label')),
           (value) => value === 'High school'));
         compare(differences, 'drop target', await browser.execute(dropAppearance), drawnDrop);
+        // What follows the pointer is the slip of the board, 160 wide: the grip, the icon of the type and the name.
+        const theo = '.root-row[data-root$="theo.md"] .vv-grip';
+        compare(differences, 'the slip of a dragged root', await browser.execute(slipShown, { handle: theo }), drawnSlip);
         differences.assertNone();
-      }, appearance);
+      }, appearance, withProperty);
     } finally {
       await renderer.close();
     }

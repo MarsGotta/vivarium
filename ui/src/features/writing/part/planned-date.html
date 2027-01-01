@@ -1,0 +1,16 @@
+@if (!published()) {
+<button #control type="button" class="control" [class.without]="planned() === null" [attr.aria-label]="name()"
+  [attr.aria-expanded]="state.open()" (click)="toggle()">
+  <ki-icon name="calendar" aria-hidden="true" />{{ words() }}
+</button>
+@if (state.open()) {
+  <vv-field-popover [state]="state" [heading]="copy.dialog" [failure]="copy.failed" [from]="control" (submitted)="save()">
+    <vv-date-field [label]="copy.field" [(value)]="text" [readOnly]="state.busy()" />
+    <span class="vv-meta">{{ copy.note }}</span>
+    <ki-button type="button" variant="primary" size="sm" [disabled]="!valid()" [waits]="state.busy()" (click)="save()">{{ copy.save }}</ki-button>
+    @if (planned() !== null) {
+      <ki-button type="button" variant="quaternary" size="sm" [waits]="state.busy()" (click)="clear()">{{ copy.clear }}</ki-button>
+    }
+  </vv-field-popover>
+}
+}

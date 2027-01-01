@@ -27,5 +27,7 @@ vv-note-view { flex: 1 1 0; overflow-y: auto; scrollbar-width: thin; scrollbar-c
 .nothing ki-icon { width: 20px; height: 20px; margin-bottom: 10px; color: var(--vv-ink-3); }
 .nothing b { font-size: calc(15px * var(--vv-text-scale, 1)); font-weight: 600; }
 .nothing span { color: var(--vv-ink-2); }
-.unreadable { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 52px 32px; }
-.unreadable p { flex-basis: 100%; margin: 0 0 6px; font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
+/* A note that cannot be read stands in the column of the notes, under where their line is (note-view.css). */
+.unreadable { width: 100%; max-width: calc(600px * var(--vv-text-scale, 1) + 64px); margin: 52px auto 0; box-sizing: border-box; padding: 18px 32px 60px; font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
+.unreadable p { margin: 0; }
+.unreadable-ways { display: flex; flex-wrap: wrap; gap: var(--vv-s1); margin: 10px 0 0 calc(-1 * var(--vv-s2)); }

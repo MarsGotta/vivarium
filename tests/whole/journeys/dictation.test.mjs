@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { insertAfterText } from '../support/bytes.mjs';
 import {
-  BUTTON, CARD, MISSING, PILL, STOP_BUTTON, TOTAL, WORDS, audioFiles, caretAtEnd, cardText, dictationApp, dictationTrace,
+  BUTTON, CARD, MISSING, PILL, PILL_OF_A_FIELD, STOP_BUTTON, TOTAL, WORDS, audioFiles, caretAtEnd, cardText, dictationApp, dictationTrace,
   makePartSpace, modelFolder, openConnections, openPart, pressShortcut, serveModel, sha256,
 } from '../support/dictation.mjs';
 import { watchListenNetwork } from '../support/listen-network.mjs';
@@ -74,6 +74,9 @@ test('dictate-1 · a download can be paused and the partial model deleted from t
   await openConnections(browser);
   await page(browser, 'click', 'Descargar');
   await eventually(() => cardText(browser), (text) => /Descargando el modelo|de 3 MB/.test(text) && /Pausar/.test(text), { message: 'a download in progress' });
+  // Paused before any of it has come, there is nothing to go on with, and the card offers the whole download again.
+  const partial = path.join(model.folder, 'encoder.int8.onnx.part');
+  await eventually(() => existsSync(partial) && statSync(partial).size, (size) => size > 0, { message: 'the first of its bytes' });
   await page(browser, 'click', 'Pausar');
   await eventually(() => cardText(browser), (text) => /Reanudar/.test(text), { message: 'the paused card' });
   await page(browser, 'click', 'Cancelar');
@@ -114,6 +117,21 @@ test('dictate-2 · the button and the shortcut dictate into the editor at the ca
   assert.deepEqual(dictationTrace({ output: [] }), []);
 });
 
+test('dictate-2 · «Detener», in the notice over the text, stops it: nothing that is not seen lies over the foot of the text', async (t) => {
+  const { browser } = await launch(t, { ready: true });
+  await waitForLibrary(browser);
+  await openPart(browser);
+  await caretAtEnd(browser);
+  await pressShortcut(browser);
+  await eventually(() => page(browser, 'find', PILL), listed);
+  await page(browser, 'click', 'Detener');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.blocks.at(-1).text === `${LAST_BLOCK} ${WORDS}`, { message: 'the dictated words in the editor' });
+  assert.equal(await browser.execute(() => {
+    const column = document.querySelector('.centre').getBoundingClientRect();
+    return Boolean(document.elementFromPoint(column.left + 40, column.bottom - 24).closest('.centre'));
+  }), true, 'a press at the foot of the column reaches it');
+});
+
 test('dictate-2 · dictation goes into any text field: a comment being drafted', async (t) => {
   const { browser, space } = await launch(t, { ready: true });
   const original = bytes(space, PART_2);
@@ -125,10 +143,36 @@ test('dictate-2 · dictation goes into any text field: a comment being drafted',
   const field = 'textarea[aria-label="Comentario tuyo"]';
   await browser.execute((selector) => document.querySelector(selector).focus(), field);
   await pressShortcut(browser);
-  await eventually(() => page(browser, 'find', PILL), listed);
+  await eventually(() => page(browser, 'find', PILL_OF_A_FIELD), listed);
   await pressShortcut(browser);
   await eventually(() => browser.execute((selector) => document.querySelector(selector)?.value, field), (value) => value === WORDS);
   assert.deepEqual(bytes(space, PART_2), original, 'the part itself was not touched');
+});
+
+test('dictate-2 · a microphone that is unplugged ends the dictation: what it heard is written, and a notice says that there is no more', async (t) => {
+  const { browser } = await launch(t, { ready: true, mode: 'unplugged' });
+  await waitForLibrary(browser);
+  await openPart(browser);
+  await caretAtEnd(browser);
+  await page(browser, 'click', BUTTON, 'statusBar');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.blocks.at(-1).text === `${LAST_BLOCK} ${WORDS}`, { message: 'the words heard until then' });
+  await eventually(() => page(browser, 'find', PILL), (hits) => hits.length === 0, { message: 'nothing looks alive' });
+  const notice = await browser.execute(() => document.querySelector('.notice[role="status"]')?.textContent.trim());
+  assert.equal(notice, 'El micrófono ha dejado de oír antes de que lo detuvieras. Lo que ha oído ya está escrito: mira dónde acaba y dicta el resto.');
+  await browser.keys('Escape');
+  await eventually(() => browser.execute(() => document.querySelector('.notice[role="status"]')), (shown) => shown === null, { message: 'the notice goes away' });
+});
+
+test('dictate-2 · closing the app in the middle of a dictation writes its words before it ends', async (t) => {
+  const { browser, space, quit } = await launch(t, { ready: true });
+  const original = bytes(space, PART_2);
+  await waitForLibrary(browser);
+  await openPart(browser);
+  await caretAtEnd(browser);
+  await page(browser, 'click', BUTTON, 'statusBar');
+  await eventually(() => page(browser, 'find', PILL), listed);
+  await quit();
+  assert.deepEqual(bytes(space, PART_2), insertAfterText(original, LAST, ` ${WORDS}`));
 });
 
 test('dictate-3 · dictating makes no request, starts no helper and writes no audio file', async (t) => {

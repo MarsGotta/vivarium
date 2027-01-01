@@ -15,7 +15,6 @@ export const blocksCopy = {
     goesOut: 'Que salga',
     // Said where the handle would be, while the text is protected.
     protectedLine: 'El texto está protegido: desbloquéalo para mover o cambiar bloques.',
-    selected: 'Bloque seleccionado',
     // Said after a block is dragged from the editor onto another part or document of the navigator.
     movedOne: 'Bloque movido a «{name}»',
     movedMany: 'Bloques movidos a «{name}»',

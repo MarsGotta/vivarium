@@ -5,7 +5,8 @@
 // appearance asked through VIVARIUM_DEBUG_APPEARANCE with a 1440×900 web view, and compares each part, from the corner of
 // the view, with the drawing's: its box, its type, its colours. Words are not compared, nor the width of a word, because
 // the drawing is rendered without the fonts the app ships and says other things; the grid's columns, the heights, the
-// paddings and the shapes are.
+// paddings and the shapes are. Then something pending is pressed: its detail stands at the right, as "ComoSeUsa.dc.html" says, with
+// the width of `.vv-side` ("design/canvas/vivarium.css"), however long the sentence it quotes is.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +17,7 @@ import { artboardRenderer } from '../support/artboard.mjs';
 import { Differences, sizeViewport } from '../support/design-page.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually } from '../support/ui.mjs';
+import { fitsInTheNarrowest } from '../support/in-place.mjs';
 import { measureInApp, measureOnArtboard } from '../support/where-design.mjs';
 import { inWhere, openWhere, whereSpace } from '../support/where-we-are.mjs';
 
@@ -34,6 +36,7 @@ function part(d, name, app, drawn, { keys = [], box = ['top', 'height'] } = {}) 
 /** The head of the page and the two cards of the hero. */
 function compareHead(d, app, drawn) {
   d.near('the view: its width', app.wrapWidth, drawn.wrapWidth, NEAR);
+  d.near('the view: where it starts, under the title bar', app.wrapTop, drawn.wrapTop, NEAR);
   part(d, 'the line over the day', app.bar, drawn.bar, { keys: TYPE, box: ['left', 'top', 'height'] });
   part(d, 'its pin', app.pin, drawn.pin, { keys: ['color'], box: ['left', 'top', 'width', 'height'] });
   part(d, 'the day', app.day, drawn.day, { keys: TYPE, box: ['left', 'top', 'height'] });
@@ -86,6 +89,21 @@ function compareBody(d, app, drawn) {
   part(d, 'the note', app.note, drawn.note, { keys: [...TYPE, 'border', 'radius'], box: ['left', 'top', 'width'] });
 }
 
+/** The detail of the decisions that wait, beside the page: how wide it is, how much of the view it leaves to the page, whether «Abrir» is
+ *  in sight under the sentence it quotes, and how tall the two buttons of «Hoy toca» stand. */
+async function detailBeside(browser) {
+  await browser.execute(() => document.querySelector('.dw-item[data-pending="decisions"]').click());
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-where-we-are-view .vv-side .quote'))), Boolean, { message: 'the detail with its sentence' });
+  return browser.execute(() => {
+    const box = (selector) => document.querySelector(`vv-where-we-are-view${selector}`).getBoundingClientRect();
+    const [view, page, side, way] = [box(''), box(' .dw-page'), box(' .vv-side'), box(' .vv-side .ways ki-button')];
+    return {
+      width: side.width, right: view.right - side.right, page: view.width - page.width, way: way.bottom < side.bottom,
+      buttons: [...document.querySelectorAll('.next-actions ki-button')].map((button) => button.getBoundingClientRect().height),
+    };
+  });
+}
+
 for (const [appearance, artboard] of [['light', 'DocDonde'], ['dark', 'OscuroDocDonde']]) {
   test(`where-view-design · in the ${appearance} appearance at 1440×900, «Dónde estamos» matches ${artboard}.dc.html in place, sizes, type and colours`, async (t) => {
     mkdirSync(OUT, { recursive: true });
@@ -114,6 +132,9 @@ for (const [appearance, artboard] of [['light', 'DocDonde'], ['dark', 'OscuroDoc
         compareHead(d, app, drawn);
         compareBody(d, app, drawn);
         d.assertNone();
+        const line = drawn.keepWriting.height;
+        assert.deepEqual(await detailBeside(browser), { width: 304, right: 0, page: 304, way: true, buttons: [line, line] }, 'the detail beside the page');
+        await fitsInTheNarrowest(browser, 'vv-where-we-are-view');
       }, { appearance });
     } finally {
       await renderer.close();

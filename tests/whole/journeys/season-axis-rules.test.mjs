@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { axisOf, barsOn, scalesOf } = await import('../../../ui/src/rules/season-axis.ts');
-const { momentWords } = await import('../../../ui/src/rules/seasons.ts');
+const { axisOf, barsOn, scalesOf } = await import('../../../ui/src/rules/story/season-axis.ts');
+const { momentWords } = await import('../../../ui/src/rules/story/seasons.ts');
 
 const day = (year, month = null, date = null) => ({ year, month, day: date });
 const dated = (from, to = from, epoch = false) => ({ property: 'Cuándo', colour: 0, from: null, to: null, written: '', soft: false, dated: { from, to, epoch, era: 'a. C.' } });
@@ -22,8 +22,8 @@ test('E162 · the scale is the one the dates ask for: days, months, years or cen
   assert.equal(opens(dated(day(1501), day(1600), true), dated(day(1920))), 'centuries');
 });
 
-// The same cases are read by the tests of `crates/engine/src/index/maps/timeline_dates.rs`: a story's axis and this one ask alike.
-const SHARED = JSON.parse(readFileSync(new URL('../../../crates/engine/src/index/maps/timeline_scales.json', import.meta.url), 'utf8'));
+// The same cases are read by the tests of `crates/engine/src/story/index/maps/timeline_dates.rs`: a story's axis and this one ask alike.
+const SHARED = JSON.parse(readFileSync(new URL('../../../crates/engine/src/story/index/maps/timeline_scales.json', import.meta.url), 'utf8'));
 
 test('E162 · the scale asked for is the one the engine asks for a story', () => {
   assert.ok(SHARED.length > 0);

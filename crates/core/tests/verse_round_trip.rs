@@ -6,7 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vivarium_core::{BlockKind, Document, Edit, EditError, Run, SlipKind, check};
+use vivarium_core::{
+    BlockKind, Document, Edit, EditError, RichNode, RichText, Run, SlipKind, check,
+};
 
 /// Invented poems in the shapes poems are written in: two spaces at the end of each line, bare
 /// newlines, indented lines, a line that is a single word and an em dash that opens a line.
@@ -135,12 +137,42 @@ fn a_line_the_author_adds_is_written_as_a_single_newline() {
 }
 
 #[test]
+fn a_new_line_ends_as_the_others_of_its_file() {
+    let doc = poem("Uno  \r\ndos\r\n");
+    let source = composed(&doc, &with_text(&doc, 0, "Uno\ndos\n===\ntres"));
+    assert_eq!(source, "Uno  \r\ndos\r\n\\===\r\ntres\r\n");
+    let mut edits = unchanged(&doc);
+    edits.push(Edit::Paragraph {
+        id: "nuevo".to_owned(),
+        runs: vec![Run::plain("Tres\n===\n\ncuatro\ncinco")],
+    });
+    assert_eq!(
+        composed(&doc, &edits),
+        "Uno  \r\ndos\r\n\r\nTres\r\n\\===\r\n\r\ncuatro\r\ncinco\r\n"
+    );
+}
+
+#[test]
 fn a_line_that_is_only_about_to_be_written_is_left_out_of_the_file() {
     let doc = poem(POEMS[0]);
     let text = format!("{}\n", paragraph_text(&doc, 1));
     assert_eq!(composed(&doc, &with_text(&doc, 1, &text)), POEMS[0]);
     let indented = format!("{}\n    ", paragraph_text(&doc, 1));
     assert_eq!(composed(&doc, &with_text(&doc, 1, &indented)), POEMS[0]);
+}
+
+#[test]
+fn a_space_left_at_the_end_of_a_line_does_not_stop_the_save() {
+    let doc = poem("Uno\n  dos\n");
+    for (typed, written) in [
+        ("El agua vuelve \nsin pedir ", "El agua vuelve\nsin pedir"),
+        ("Uno \n  dos \t", "Uno\n  dos"),
+    ] {
+        let edits = with_text(&doc, 0, typed);
+        let source = composed(&doc, &edits);
+        assert_eq!(source, format!("{written}\n"));
+        assert_eq!(composed(&poem(&source), &edits), source);
+    }
 }
 
 #[test]
@@ -152,6 +184,13 @@ fn a_blank_line_in_the_text_is_written_as_the_stanza_break_it_is() -> Result<(),
     let again = Document::parse_as(next.source().to_owned(), true);
     assert_eq!(paragraph_text(&again, 1), "dos");
     Ok(())
+}
+
+#[test]
+fn a_line_that_holds_only_a_non_breaking_space_is_a_line_of_its_stanza() {
+    let doc = poem("Uno\n\u{a0}\ndos\n");
+    let source = composed(&doc, &with_text(&doc, 0, "Uno\n\u{a0}\ny dos"));
+    assert_eq!(source, "Uno\n\u{a0}\ny dos\n");
 }
 
 #[test]
@@ -169,11 +208,58 @@ fn a_new_stanza_is_a_paragraph_after_the_last_one() {
 }
 
 #[test]
+fn a_block_of_verse_put_in_a_poem_is_one_more_stanza_of_it() -> Result<(), EditError> {
+    let doc = poem(POEMS[1]);
+    let mut edits = unchanged(&doc);
+    edits.push(Edit::Rich {
+        id: "nuevo".to_owned(),
+        node: RichNode::Verse(RichText::new(vec![Run::plain("Un verso\n  y otro\n\nNo")])),
+    });
+    let next = doc.compose(&edits)?;
+    assert_eq!(
+        next.source(),
+        format!("{}\nUn verso\n  y otro\n\nNo\n", POEMS[1])
+    );
+    assert_eq!(next.compose(&edits)?.source(), next.source());
+    Ok(())
+}
+
+#[test]
+fn a_quote_of_verse_in_a_poem_is_a_quote() {
+    let source = "Uno\n\n> El agua vuelve\\\n> sin pedir permiso\n\nDos\n";
+    let doc = poem(source);
+    assert_eq!(doc.blocks()[1].kind, BlockKind::Rich);
+    assert_eq!(composed(&doc, &unchanged(&doc)), source);
+}
+
+#[test]
 fn a_line_that_would_start_a_list_is_written_so_it_stays_a_line() {
     let doc = poem("Uno\ndos\n");
     let source = composed(&doc, &with_text(&doc, 0, "Uno\n- dos\n1. tres"));
     let again = Document::parse_as(source, true);
     assert_eq!(paragraph_text(&again, 0), "Uno\n- dos\n1. tres");
+}
+
+#[test]
+fn a_line_that_would_draw_under_the_one_above_or_open_a_block_is_one_more_line() {
+    for text in [
+        "Uno\n===",
+        "Uno\n---",
+        "Uno\n| - |",
+        "Uno\n          y dos",
+        "          Uno\ny dos",
+        "     - Uno\n     # dos",
+    ] {
+        let doc = poem("Antes.\n");
+        let mut edits = unchanged(&doc);
+        edits.push(Edit::Paragraph {
+            id: "nuevo".to_owned(),
+            runs: vec![Run::plain(text)],
+        });
+        let again = poem(&composed(&doc, &edits));
+        assert_eq!(again.blocks().len(), 2, "{text:?}");
+        assert_eq!(paragraph_text(&again, 1), text);
+    }
 }
 
 #[test]

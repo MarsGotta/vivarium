@@ -78,20 +78,22 @@ export const hits = (browser) => browser.execute(() => [...document.querySelecto
   said: hit.querySelector('.said').textContent.trim(),
 })));
 
-/** Hands the box of «Añadir material» the files the author would choose or drag, as its picker receives them. */
+/** Hands the box of «Añadir material» the files the author would choose or drag, as its picker receives them. A number for what
+ * a file holds makes it of that many empty megabytes. */
 export async function handFiles(browser, files) {
   await eventually(() => browser.execute((made) => {
     const input = document.querySelector('vv-material-add ki-file-upload')?.shadowRoot?.querySelector('input[type=file]');
     if (!input) return false;
     const transfer = new DataTransfer();
-    for (const [name, base64, mime] of made) {
-      const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
-      transfer.items.add(new File([bytes], name, { type: mime }));
+    const megabyte = new Blob([new Uint8Array(1024 * 1024)]);
+    for (const [name, held, mime] of made) {
+      const parts = typeof held === 'number' ? Array(held).fill(megabyte) : [Uint8Array.from(atob(held), (character) => character.charCodeAt(0))];
+      transfer.items.add(new File(parts, name, { type: mime }));
     }
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
     return true;
-  }, files.map(([name, content, type]) => [name, Buffer.from(content).toString('base64'), type])), Boolean, { message: 'the box of added files' });
+  }, files.map(([name, held, type]) => [name, typeof held === 'number' ? held : Buffer.from(held).toString('base64'), type])), Boolean, { message: 'the box of added files' });
 }
 
 /** Adds one file as the author does: the box, the file and «Añadir». */

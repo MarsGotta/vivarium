@@ -102,8 +102,6 @@ export const workspaceCopy = {
     shortPlan: 'Ver menos',
     castMore: 'Ver lo que sabe cada uno',
     practice: 'Practicar',
-    knows: 'sabe de {fact}',
-    unaware: 'no sabe de {fact}',
     emptyTitle: 'Todavía no hay nada que preparar',
     get emptyPlan() { return say('El plan sale de la rama [=top:del|de la] {=top}.'); },
     emptyCast: 'Quién sale se toma de las raíces que el plan nombra o que el texto menciona.',
@@ -136,7 +134,6 @@ export const workspaceCopy = {
     libraryItem: 'Biblioteca',
     moveError: 'No se pudo mover la rama. Vuelve a intentarlo.',
     label: 'Navegador del árbol',
-    tabsLabel: 'Ramas y raíces',
     tab: 'Ramas',
     treeLabel: 'Ramas',
     help: 'Qué es una rama',
@@ -158,7 +155,6 @@ export const workspaceCopy = {
     footerLabel: 'Tu espacio de autoría',
     rowAdd: 'Añadir {noun} en {label}',
     rowAddGeneric: 'Añadir dentro de {label}',
-    renamed: 'nombre propio',
   },
   practice: {
     // The row at the foot of the navigator, and the title of the screen it opens.
@@ -170,7 +166,6 @@ export const workspaceCopy = {
     get hint() { return say(`Lo que practicas ahora al escribir, por ejemplo «${either('subtexto en el diálogo', 'frases más cortas')}». Vivarium te lo recuerda al preparar [=unit:un|una] {=unit}.`); },
     field: 'Texto de la guía',
     logField: 'Texto de la bitácora',
-    now: 'Ahora: {line}',
     missingTitle: 'Aún no tienes una guía de práctica',
     get missingBody() { return `Es un documento tuyo, en Markdown, en tu espacio de autoría. Escribe en una frase lo que practicas ahora, por ejemplo «${either('subtexto en el diálogo', 'frases más cortas')}», y qué cambia en el texto cuando te sale bien. Puedes empezar con unas líneas.`; },
     create: 'Crear la guía',
@@ -219,6 +214,7 @@ export const workspaceCopy = {
   },
   branchType: {
     title: 'Tipo de {label}',
+    field: 'Tipo',
     hint: 'El tipo decide qué hace Vivarium con esta rama: si lleva número, si se publica, si lleva el plan. El texto no cambia.',
     none: 'Sin tipo',
     save: 'Cambiar',
@@ -269,7 +265,7 @@ export const workspaceCopy = {
     taken: 'No se ha recuperado: ya hay otro archivo en su sitio. No se ha tocado nada.',
     failed: 'No se ha podido recuperar. Vuelve a intentarlo.',
   },
-  // The page of a document of the work, as PropDocumento draws it: where it belongs, what it is and who reads it.
+  // The page of a document of the work, as Documento draws it: where it belongs, what it is and who reads it.
   documentPage: {
     eyebrow: { zeed: 'La obra · Semilla', tone: 'La obra · Tono', outline: 'Ramas · {name}', whereWeAre: 'La obra · Dónde estamos' },
     help: {
@@ -332,16 +328,15 @@ export const workspaceCopy = {
     tabsLabel: 'Panel del árbol',
     chatTab: 'Chat',
     commentsTab: 'Comentarios',
-    connect: 'Conectar una IA',
     connectShort: 'Conectar',
     noAiTitle: 'Escribes sin IA',
-    noAiBody: 'El editor, las raíces, el mapa y lo que Revisar mira sin IA funcionan igual. Para idear y revisar, conecta Claude o Codex.',
+    noAiBody: 'El editor, las raíces, el mapa y el repaso sin IA de Revisar funcionan igual. Para idear y revisar, conecta Claude o Codex.',
     savedOne: 'Ver la conversación',
     saved: 'Ver las {count} conversaciones',
   },
   versions: {
     tab: 'Versiones',
-    close: 'Volver al chat',
+    close: 'Cerrar y volver al chat',
     title: 'Versiones de esta rama',
     hint: 'Automáticas al hacer una pausa larga, al aceptar una propuesta y al cerrar un ciclo.',
     // The kit names the kind of branch: «Versiones de la parte», «Versiones del capítulo».
@@ -349,6 +344,9 @@ export const workspaceCopy = {
     now: 'Ahora',
     named: 'con nombre',
     automatic: 'Automática',
+    // The version a publication keeps: «Publicada hoy», «Publicada el 4 dic».
+    published: 'Publicada {day}',
+    publishedOn: 'el {day}',
     readOnly: 'solo lectura',
     back: 'Volver a ahora',
     restore: 'Recuperar esta versión',
@@ -407,6 +405,8 @@ export const workspaceCopy = {
     changed: 'Este texto ha cambiado desde que empezaste a escribir. Ahora dice: «{text}». Si vuelves a guardar, el tuyo lo sustituye.',
     changedEmpty: 'Este texto ya no está desde que empezaste a escribir. Si vuelves a guardar, queda el tuyo.',
     where: {
+      text: 'el texto abierto, que no se ha podido guardar,',
+      cover: 'la descripción de la imagen de cabecera',
       entry: 'la entrada «{title}» del Cuaderno',
       newEntry: 'una entrada nueva del Cuaderno',
       voice: 'Tu voz',
@@ -416,6 +416,7 @@ export const workspaceCopy = {
       comment: 'un comentario',
       reply: 'la respuesta a un comentario',
       chat: 'el chat',
+      dictation: 'un dictado que no has copiado',
       proposal: 'una propuesta del chat',
       close: 'el cierre del ciclo',
       decision: 'un cambio que pide una decisión',

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { MarkdownInline } from './markdown-inline';
 import { markdownBlocks } from '../rules/markdown';
-import { WorkStore } from '../state/work.store';
+import { OPEN_WORK } from './open-work';
 
 /**
  * A text written in Markdown, drawn as the author reads it: headings, lists, quotes and emphasis as such, a link as its words
@@ -17,7 +17,7 @@ import { WorkStore } from '../state/work.store';
 })
 export class Markdown {
   readonly text = input.required<string>();
-  private readonly store = inject(WorkStore);
+  private readonly store = inject(OPEN_WORK);
   private readonly known = computed(() => new Set((this.store.work()?.nodes ?? []).filter((node) => !node.container).map((node) => node.id)));
   protected readonly blocks = computed(() => markdownBlocks(this.text(), this.known()));
 

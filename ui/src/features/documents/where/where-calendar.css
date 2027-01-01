@@ -5,7 +5,8 @@
 .legend .key { display: inline-flex; gap: 5px; align-items: center; }
 .legend .vv-st[data-st="pub"] { border-color: var(--vv-moss); background: var(--vv-moss); }
 .dw-cal { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
-.dw-day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.dw-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 6px 0 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.dw-day[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--vv-moss); }
 .dw-wd { font-size: 10px; color: var(--vv-ink-4); }
 .dw-n { font-size: 12px; font-weight: 500; color: var(--vv-ink-2); }
 .dw-pt { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-ink-4); }

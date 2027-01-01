@@ -3,11 +3,14 @@
 //! file. Nothing here reads a file, and no function gives back text it changed: every result is made of
 //! byte ranges of the text it was given, so nothing the author wrote can be altered or lost.
 
-use crate::frontmatter::{field, leading_len, split};
-use crate::kit::Kit;
+pub(crate) mod labels;
+pub(crate) mod legacy;
 
-/// One range of the text: where it starts and where it ends, in bytes.
-pub type Span = (usize, usize);
+use crate::base::letters::word_fold;
+use crate::base::lines::{Fences, Line, Section, Span, cells, heading, lines};
+use crate::base::numerals::roman_value;
+use crate::front::frontmatter::{field, leading_len, split};
+use crate::kit::Kit;
 
 /// A heading of the manuscript that opens a branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,79 +43,13 @@ pub struct Node {
     pub children: Vec<Node>,
 }
 
-/// The text of some ranges, in order.
-#[must_use]
-pub fn text_of(text: &str, spans: &[Span]) -> String {
-    spans.iter().map(|&(from, to)| &text[from..to]).collect()
-}
-
-struct Line {
-    start: usize,
-    end: usize,
-}
-
-fn lines_of(text: &str) -> Vec<Line> {
-    let mut at = 0;
-    text.split_inclusive('\n')
-        .map(|line| {
-            let start = at;
-            at += line.len();
-            Line { start, end: at }
-        })
-        .collect()
-}
-
-fn content<'a>(text: &'a str, line: &Line) -> &'a str {
-    text[line.start..line.end].trim_end_matches(['\n', '\r'])
-}
-
-/// Whether a line opens or closes a fenced block of code.
-pub(crate) fn is_fence(line: &str) -> bool {
-    let line = line.trim_start();
-    line.starts_with("```") || line.starts_with("~~~")
-}
-
-/// How many `#` open a line, when it is a heading.
-pub(crate) fn heading_depth(line: &str) -> Option<usize> {
-    let hashes = line.len() - line.trim_start_matches('#').len();
-    (hashes > 0 && hashes <= 6 && line[hashes..].starts_with(' ')).then_some(hashes)
-}
-
 /// The lines of a text with a mark of whether each one is inside a fenced block of code.
 fn fenced(text: &str, lines: &[Line]) -> Vec<bool> {
-    let mut inside = false;
+    let mut fences = Fences::default();
     lines
         .iter()
-        .map(|line| {
-            if is_fence(content(text, line)) {
-                inside = !inside;
-                return true;
-            }
-            inside
-        })
+        .map(|line| fences.code(line.text(text)))
         .collect()
-}
-
-fn roman_value(text: &str) -> Option<u32> {
-    let mut total = 0;
-    let mut previous = 0;
-    for c in text.chars().rev() {
-        let value = match c.to_ascii_uppercase() {
-            'I' => 1,
-            'V' => 5,
-            'X' => 10,
-            'L' => 50,
-            'C' => 100,
-            _ => return None,
-        };
-        if value < previous {
-            total -= value;
-        } else {
-            total += value;
-            previous = value;
-        }
-    }
-    (total > 0).then_some(total)
 }
 
 fn number_of(text: &str) -> Option<u32> {
@@ -128,12 +65,7 @@ fn number_of(text: &str) -> Option<u32> {
 
 /// The word, the number and the title a heading line gives, when it has the shape of one.
 fn heading_parts(line: &str) -> Option<(String, Option<&str>, Option<String>)> {
-    let rest = line.trim_start_matches('#');
-    let depth = line.len() - rest.len();
-    if depth == 0 || depth > 6 || !rest.starts_with(' ') {
-        return None;
-    }
-    let rest = rest.trim();
+    let (_, rest) = heading(line)?;
     let (left, title) = match rest.split_once('·') {
         Some((left, right)) => (left.trim(), Some(right.trim().to_owned())),
         None => (rest, None),
@@ -150,7 +82,7 @@ fn heading_parts(line: &str) -> Option<(String, Option<&str>, Option<String>)> {
 /// What a heading line opens, in the words of the kit: `Episodio 1 · La noche`, `Capítulo 2 · Aida`,
 /// `Parte I`, or a word a type brings in with, such as `Víspera · Lev`.
 #[must_use]
-pub fn parse_heading(line: &str, kit: &Kit) -> Option<Heading> {
+pub(crate) fn parse_heading(line: &str, kit: &Kit) -> Option<Heading> {
     let (word, number, title) = heading_parts(line)?;
     match kit.types.iter().find(|kind| {
         kind.numbered() && kind.label.to_lowercase() == word || kind.id == word && kind.numbered()
@@ -206,18 +138,18 @@ fn leaf_depth(kit: &Kit) -> usize {
 }
 
 fn quotes(text: &str, line: &Line) -> bool {
-    content(text, line).trim_start().starts_with('>')
+    line.text(text).trim_start().starts_with('>')
 }
 
 fn blank(text: &str, line: &Line) -> bool {
-    content(text, line).trim().is_empty()
+    line.text(text).trim().is_empty()
 }
 
 /// Whether a line opens an editorial note: a quotation whose first words are in bold and are one of the
 /// labels the kit says the author's notes open with. Any other quotation, a line of dialogue or an epigraph
 /// in bold, is the author's text.
 fn opens_note(text: &str, line: &Line, labels: &[String]) -> bool {
-    let Some(rest) = content(text, line).trim_start().strip_prefix('>') else {
+    let Some(rest) = line.text(text).trim_start().strip_prefix('>') else {
         return false;
     };
     let Some(bold) = rest.trim_start().strip_prefix("**") else {
@@ -236,7 +168,7 @@ fn opens_note(text: &str, line: &Line, labels: &[String]) -> bool {
 
 /// Whether a line opens a note written as a comment: `<!-- nota: … -->`.
 fn opens_comment_note(text: &str, line: &Line) -> bool {
-    content(text, line)
+    line.text(text)
         .trim_start()
         .strip_prefix("<!--")
         .is_some_and(|rest| rest.trim_start().to_lowercase().starts_with("nota:"))
@@ -249,7 +181,7 @@ fn note_block(text: &str, inside: &[&Line], first: usize) -> (usize, usize) {
     if opens_comment_note(text, inside[first]) {
         // A comment ends on the line that closes it.
         last = (first..inside.len())
-            .find(|&n| content(text, inside[n]).contains("-->"))
+            .find(|&n| inside[n].text(text).contains("-->"))
             .unwrap_or(first);
     } else {
         while last + 1 < inside.len() && quotes(text, inside[last + 1]) {
@@ -268,12 +200,13 @@ fn note_block(text: &str, inside: &[&Line], first: usize) -> (usize, usize) {
 
 /// The last line of the comment that opens at `first`, when the line opens one.
 fn comment_end(text: &str, inside: &[&Line], first: usize) -> Option<usize> {
-    content(text, inside[first])
+    inside[first]
+        .text(text)
         .trim_start()
         .starts_with("<!--")
         .then(|| {
             (first..inside.len())
-                .find(|&n| content(text, inside[n]).contains("-->"))
+                .find(|&n| inside[n].text(text).contains("-->"))
                 .unwrap_or(first)
         })
 }
@@ -367,12 +300,9 @@ fn headings(text: &str, kit: &Kit, lines: &[Line], from: usize) -> Vec<Found> {
         .zip(inside)
         .filter(|(line, inside)| !inside && line.start >= from)
         .filter_map(|(line, _)| {
-            parse_heading(content(text, line), kit).map(|heading| Found {
+            parse_heading(line.text(text), kit).map(|heading| Found {
                 heading,
-                at: Line {
-                    start: line.start,
-                    end: line.end,
-                },
+                at: line.clone(),
             })
         })
         .collect()
@@ -410,8 +340,8 @@ fn nest(text: &str, kit: &Kit, found: &[Found], lines: &[Line]) -> Vec<Node> {
             heading: current.heading.clone(),
             body: vec![(current.at.end, to)],
             notes: Vec::new(),
-            point_of_view: match crate::labels::marker_after(text, current.at.end, to) {
-                Some((crate::labels::Marker::PointOfView(who), _)) => Some(who),
+            point_of_view: match crate::bring_in::labels::marker_after(text, current.at.end, to) {
+                Some((crate::bring_in::labels::Marker::PointOfView(who), _)) => Some(who),
                 _ => None,
             },
             children: Vec::new(),
@@ -427,7 +357,7 @@ fn nest(text: &str, kit: &Kit, found: &[Found], lines: &[Line]) -> Vec<Node> {
 /// no episode or chapter heading and is not such a file. The first branches are the outermost ones.
 #[must_use]
 pub fn split_manuscript(text: &str, kit: &Kit) -> Option<Vec<Node>> {
-    let lines = lines_of(text);
+    let lines = lines(text);
     let start = leading_len(text);
     let found = headings(text, kit, &lines, start);
     let part_depth = leaf_depth(kit);
@@ -482,35 +412,11 @@ pub struct StatusRow {
     pub labelled: bool,
 }
 
-fn cells(line: &str) -> Vec<String> {
-    line.trim()
-        .trim_matches('|')
-        .split('|')
-        .map(|cell| cell.trim().to_owned())
-        .collect()
-}
-
-/// A word without case or accents, to compare what the author wrote with what the kit says.
-pub(crate) fn fold(word: &str) -> String {
-    word.trim()
-        .to_lowercase()
-        .chars()
-        .map(|c| match c {
-            'á' | 'à' | 'ä' => 'a',
-            'é' | 'è' | 'ë' => 'e',
-            'í' | 'ì' | 'ï' => 'i',
-            'ó' | 'ò' | 'ö' => 'o',
-            'ú' | 'ù' | 'ü' => 'u',
-            other => other,
-        })
-        .collect()
-}
-
 fn first_date(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     (0..bytes.len().saturating_sub(9)).find_map(|at| {
         let candidate = text.get(at..at + 10)?;
-        crate::planned::is_iso_date(candidate).then(|| candidate.to_owned())
+        crate::tree::planned::is_iso_date(candidate).then(|| candidate.to_owned())
     })
 }
 
@@ -520,19 +426,19 @@ fn day_in_words(text: &str, months: &[String]) -> Option<String> {
     let words: Vec<String> = text
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty() && *word != "de" && *word != "del")
-        .map(fold)
+        .map(word_fold)
         .collect();
     words.windows(3).find_map(|window| {
         let [day, month, year] = window else {
             return None;
         };
         let month = months.iter().position(|name| {
-            let name = fold(name);
+            let name = word_fold(name);
             month.len() >= 3 && name.starts_with(month.as_str())
         })? + 1;
         let (day, year) = (day.parse::<u32>().ok()?, year.parse::<u32>().ok()?);
         let found = format!("{year:04}-{month:02}-{day:02}");
-        ((1..=31).contains(&day) && year >= 1000 && crate::planned::is_iso_date(&found))
+        ((1..=31).contains(&day) && year >= 1000 && crate::tree::planned::is_iso_date(&found))
             .then_some(found)
     })
 }
@@ -548,7 +454,7 @@ fn day_of(text: &str, kit: &Kit) -> Option<String> {
 /// no piece of the tree.
 fn piece_of(cell: &str, kit: &Kit) -> Option<(Option<String>, u32, Option<u32>)> {
     let cell = cell.trim().trim_matches('*').trim();
-    let word = fold(
+    let word = word_fold(
         cell.split(|c: char| !c.is_alphabetic())
             .find(|word| !word.is_empty())
             .unwrap_or_default(),
@@ -556,9 +462,12 @@ fn piece_of(cell: &str, kit: &Kit) -> Option<(Option<String>, u32, Option<u32>)>
     let said = (!word.is_empty() && cell.starts_with(|c: char| c.is_alphabetic()))
         .then(|| {
             kit.types.iter().find(|kind| {
-                fold(&kind.label) == word
-                    || fold(&kind.noun) == word
-                    || kind.bring_in_words.iter().any(|said| fold(said) == word)
+                word_fold(&kind.label) == word
+                    || word_fold(&kind.noun) == word
+                    || kind
+                        .bring_in_words
+                        .iter()
+                        .any(|said| word_fold(said) == word)
             })
         })
         .flatten();
@@ -599,8 +508,8 @@ fn part_number(cell: &str) -> Option<u32> {
 
 /// Whether the state starts with one of the words.
 fn starts_with_any(lower: &str, words: &[String]) -> bool {
-    let lower = fold(lower);
-    words.iter().any(|word| lower.starts_with(&fold(word)))
+    let lower = word_fold(lower);
+    words.iter().any(|word| lower.starts_with(&word_fold(word)))
 }
 
 /// One row of a table of states: the piece it is about and what the state column says of it.
@@ -650,7 +559,7 @@ fn status_row(row: &[String], columns: &Columns, kit: &Kit) -> Option<StatusRow>
 fn column_of(names: &[String], wanted: &[String]) -> Option<usize> {
     names
         .iter()
-        .position(|name| wanted.iter().any(|word| fold(word) == *name))
+        .position(|name| wanted.iter().any(|word| word_fold(word) == *name))
 }
 
 /// Where each column of a status table is.
@@ -696,27 +605,27 @@ impl Columns {
 /// accents; no file name matters.
 #[must_use]
 pub fn status_table(text: &str, kit: &Kit) -> Vec<StatusRow> {
-    let all = lines_of(text);
+    let all = lines(text);
     let inside = fenced(text, &all);
     let mut rows = Vec::new();
     let mut i = 0;
     while i + 1 < all.len() {
-        let header = content(text, &all[i]);
+        let header = all[i].text(text);
         if inside[i]
             || !header.trim_start().starts_with('|')
-            || !content(text, &all[i + 1]).contains("---")
+            || !all[i + 1].text(text).contains("---")
         {
             i += 1;
             continue;
         }
-        let names: Vec<String> = cells(header).iter().map(|cell| fold(cell)).collect();
+        let names: Vec<String> = cells(header).iter().map(|cell| word_fold(cell)).collect();
         let columns = Columns::of(&names, kit);
         i += 2;
         let Some(columns) = columns else {
             continue;
         };
-        while i < all.len() && quotes_row(content(text, &all[i])) {
-            let row = cells(content(text, &all[i]));
+        while i < all.len() && quotes_row(all[i].text(text)) {
+            let row = cells(all[i].text(text));
             rows.extend(status_row(&row, &columns, kit));
             i += 1;
         }
@@ -728,40 +637,18 @@ fn quotes_row(line: &str) -> bool {
     line.trim_start().starts_with('|')
 }
 
-/// A section of a file: a heading and what follows it up to the next heading as high or higher.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Section {
-    /// The heading's text.
-    pub title: String,
-    /// How many `#` the heading has.
-    pub depth: usize,
-    /// The heading line.
-    pub heading: Span,
-    /// What follows the heading line, to the end of the section.
-    pub body: Span,
-}
-
 /// The sections of a file whose headings have `depth` marks, or fewer when `depth` is zero.
 #[must_use]
 pub fn sections(text: &str, depth: usize) -> Vec<Section> {
     let from = leading_len(text);
-    let lines: Vec<Line> = lines_of(text)
+    let lines: Vec<Line> = lines(text)
         .into_iter()
         .filter(|line| line.start >= from)
         .collect();
     let inside = fenced(text, &lines);
     let marks = |line: &Line| {
-        let line = content(text, line);
-        heading_depth(line).map(|hashes| {
-            (
-                hashes,
-                line[hashes..]
-                    .trim()
-                    .trim_end_matches('#')
-                    .trim()
-                    .to_owned(),
-            )
-        })
+        let line = line.text(text);
+        heading(line).map(|(level, words)| (level, words.trim_end_matches('#').trim().to_owned()))
     };
     let all: Vec<(usize, usize, String)> = lines
         .iter()
@@ -815,6 +702,11 @@ pub fn front_field(text: &str, key: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::kit::{BringIn, Gender, NodeType, Numbering, NumberingMode, Numerals};
+
+    /// The text of some ranges, in order.
+    fn text_of(text: &str, spans: &[Span]) -> String {
+        spans.iter().map(|&(from, to)| &text[from..to]).collect()
+    }
 
     fn level(id: &str, label: &str) -> NodeType {
         NodeType {
@@ -887,6 +779,13 @@ mod tests {
     }
 
     const EPISODE: &str = "# Episodio 2 · La marea\n\nPlan del episodio.\n\n## Víspera · Lev\n\nLev mira el mar.\n\n> **Guía.** Que no se note el truco.\n\n## Capítulo 3 · Edith\n\nEdith llega.\n\n### Parte I\n\nPrimera.\n\n> **Propuesta.** Cortar aquí.\n\nSegunda frase.\n\n### Parte II\n\nSegunda parte.\n\n## Capítulo 4 · Aida\n\nAida espera.\n";
+
+    #[test]
+    fn a_word_is_the_kits_with_its_accent_written_apart() {
+        assert_eq!(word_fold(" Capi\u{301}tulo "), word_fold("capítulo"));
+        assert_ne!(word_fold("An\u{303}o"), word_fold("Ano"));
+        assert_eq!(word_fold("An\u{303}o"), word_fold("año"));
+    }
 
     #[test]
     fn a_heading_is_read_with_the_words_of_the_kit() {
@@ -1245,5 +1144,19 @@ mod tests {
         );
         assert_eq!(day_in_words("sin fecha", months), None);
         assert_eq!(day_in_words("31 feb 2026", months), None);
+    }
+
+    #[test]
+    fn code_that_shows_a_shorter_fence_ends_at_its_own() {
+        let text = "## Una\n\n````\n```\n## Dentro\n````\n\n## Dos\n";
+        let titles: Vec<String> = sections(text, 2).into_iter().map(|s| s.title).collect();
+        assert_eq!(titles, ["Una", "Dos"]);
+    }
+
+    #[test]
+    fn a_bar_written_as_a_word_does_not_part_a_cell_of_the_status_table() {
+        let text =
+            "| Cap. | Episodio | Estado |\n| --- | --- | --- |\n| 1 | 1 · A \\| B | Publicado |\n";
+        assert!(status_table(text, &kit()).iter().all(|row| row.published));
     }
 }

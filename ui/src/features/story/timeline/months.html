@@ -1,0 +1,57 @@
+@if (data(); as found) {
+  @if (nothing()) {
+    <vv-timeline-empty kind="unsupported" />
+  } @else {
+    <div class="page">
+      <header>
+        <div>
+          <h1>{{ title }}</h1>
+          <p class="sub">{{ sub() }}</p>
+        </div>
+        <vv-segments class="order" [segments]="orders" [value]="reading() ? 'reading' : 'date'" [label]="copy.order" (chosen)="reading.set($event === 'reading')" />
+      </header>
+      <div class="filters">
+        @if (scales().length > 1) {
+          <button type="button" id="months-scale" class="vv-chip scale" aria-haspopup="listbox" [attr.aria-label]="scaleWord" (click)="menu.open = true">{{ scaleName(scale()) }}<ki-icon name="chevron-down" aria-hidden="true" /></button>
+          <ki-menu #menu anchor="months-scale" [label]="scaleWord" (ki-select)="choose($event)">
+            @for (option of scales(); track option) {
+              <ki-menu-item type="radio" [value]="option" [checked]="option === scale()">{{ scaleName(option) }}</ki-menu-item>
+            }
+          </ki-menu>
+        } @else {
+          <span class="vv-chip scale">{{ scaleName(scale()) }}</span>
+        }
+        @for (kind of kinds(); track kind.id) {
+          <button type="button" class="vv-chip kind" [attr.aria-pressed]="!hidden().includes(kind.id)" (click)="toggle(kind.id)">{{ kind.many }}</button>
+        }
+        <div class="undated">
+          @for (group of undated(); track group.kind.id) {
+            <p class="vv-meta">{{ counted(group.roots.length, group.kind.one, group.kind.many) }}
+              @for (root of group.roots; track root.id) {
+                <button type="button" class="vv-plain name" (click)="picked.set(root.id)">{{ root.name }}</button>
+              }
+            </p>
+          }
+        </div>
+      </div>
+      <vv-month-strip [rows]="rows()" [axis]="axis()" [picked]="picked()" (chosen)="picked.set($event)" />
+      <div class="cards">
+        <section class="vv-card this-month" [hidden]="!turns().length">
+          <p class="vv-eyebrow">{{ copy.thisMonth }}</p>
+          @for (turn of turns(); track turn.id + turn.property) { <p>{{ sentence(turn) }}</p> }
+        </section>
+        <section class="vv-card">
+          <p class="vv-eyebrow">{{ copy.whereFrom }}</p>
+          <p>{{ copy.whereFromText }}</p>
+        </section>
+      </div>
+    </div>
+    @if (detail(); as root) {
+      <vv-timeline-month-detail [workId]="workId()" [root]="root" (closed)="picked.set(null)" (openRoot)="openRoot.emit($event)" (openMention)="openMention.emit($event)" />
+    }
+  }
+} @else if (failed()) {
+  <vv-timeline-empty kind="failed" (retry)="loaded.reload()" />
+} @else {
+  <vv-timeline-empty kind="loading" (retry)="loaded.reload()" />
+}

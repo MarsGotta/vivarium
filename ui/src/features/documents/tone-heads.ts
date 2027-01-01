@@ -3,10 +3,12 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ParagraphProposal, ToneHeadView, ToneView, ViewDocument } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { initials } from '../../rules/connections';
-import { quotedExample } from '../../rules/tone-guide';
-import { ConnectionsStore } from '../../state/connections.store';
-import { WorkStore } from '../../state/work.store';
+import { initials } from '../../rules/names';
+import { bareExample } from '../../rules/documents/tone-guide';
+import { ConnectionsStore } from '../../state/team/connections.store';
+import { ViewMarksStore } from '../../state/team/view-marks.store';
+import { EngineWritesStore } from '../../state/writing/engine-writes.store';
+import { EditorSessionStore } from '../../state/writing/editor-session.store';
 import { InPlace } from './in-place';
 import { Waits } from '../../shared/waits';
 import { Thinking } from '../../shared/thinking';
@@ -80,7 +82,7 @@ export class ToneHead {
   protected readonly initials = computed(() => initials(this.head().fullName));
 
   protected quoted(text: string): string {
-    return quotedExample(text);
+    return bareExample(text);
   }
 }
 
@@ -121,7 +123,9 @@ export class ToneHeads {
   protected readonly copy = es.toneView;
   protected readonly shownCount = SHOWN;
   private readonly engine = inject(Engine);
-  private readonly work = inject(WorkStore);
+  private readonly writes = inject(EngineWritesStore);
+  private readonly marks = inject(ViewMarksStore);
+  private readonly session = inject(EditorSessionStore);
   protected readonly connected = inject(ConnectionsStore).anyConnected;
   protected readonly all = signal(false);
   protected readonly proposals = signal<readonly ParagraphProposal[]>([]);
@@ -151,6 +155,7 @@ export class ToneHeads {
       this.proposals.set(all.filter((proposal) => proposal.kind === 'example'));
     } catch {
       this.proposals.set([]);
+      this.note.set(es.viewMarks.unreadable);
     }
   }
 
@@ -160,8 +165,8 @@ export class ToneHeads {
     this.running.set(head.place);
     this.note.set('');
     try {
-      await this.work.flushPending();
-      const outcome = await this.engine.runHeadExample(this.document(), head.place);
+      await this.session.flushPending();
+      const outcome = await this.marks.example(this.document(), head.place);
       await this.refresh();
       if (outcome.stage === 'done' && !this.proposalOf(head)) this.note.set(this.copy.noExample);
       else if (outcome.stage !== 'done' && outcome.stage !== 'cancelled') this.note.set(this.copy.failed);
@@ -172,20 +177,16 @@ export class ToneHeads {
   }
 
   protected async stop(): Promise<void> {
-    try {
-      await this.engine.stopViewMarks();
-    } catch {
-      // The run ends by itself.
-    }
+    await this.marks.stop();
   }
 
   protected async accept(proposal: ParagraphProposal): Promise<void> {
-    await this.decide(() => this.work.changeSavedPart(this.documentId(), () => this.engine.acceptParagraphProposal(this.document(), proposal.id)));
+    await this.decide(() => this.writes.changeSavedPart(this.documentId(), () => this.marks.accept(this.document(), proposal.id)));
   }
 
   protected async dismiss(proposal: ParagraphProposal): Promise<void> {
     await this.decide(async () => {
-      await this.engine.dismissParagraphProposal(this.document(), proposal.id);
+      await this.marks.dismiss(this.document(), proposal.id);
       return true;
     });
   }

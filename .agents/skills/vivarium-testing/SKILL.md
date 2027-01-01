@@ -7,14 +7,15 @@ description: Use when writing, reviewing or running Vivarium tests or gate check
 
 Vivarium is built with Gate-Driven Development. The checks are written from the sealed scenarios by an agent other than the builder, and the gates run them. This skill says **where** each test goes and **what** Vivarium always needs tested. Your GDD role skill decides who writes, changes and runs each check.
 
-The gates are in `gdd/gates.yaml`, with their configs under `gdd/checks/`. The commands to run each kind of test, the stand-ins and the variables of a debug build are in `docs/development.md`. No gate runs the Rust tests of the core, the engine and the app: run `pnpm test` yourself.
+The gates are in `gdd/gates.yaml`, with their configs under `gdd/checks/`. The commands to run each kind of test, the stand-ins and the variables of a debug build are in `docs/development.md`. The gates `rust-tests` and `rules` run what `pnpm test` runs, without a build of the app: run it yourself before you propose a change.
 
 ## Where each test goes
 
 | What decides the outcome | Rung | How |
 |---|---|---|
 | A rule in `crates/core` (parser and formatter, mentions, offsets, who knows what, norm rules, craft metrics, proposal apply, anchor resolution) | piece | Unit tests with `cargo test`, beside the code |
-| Engine behavior across disk, git, SQLite, processes, sync or MCP | together | Real temp directories, a real temp git repository, a real SQLite file, a real MCP client against the server, and a fake agent process |
+| Engine behavior across disk, git, SQLite, processes, sync or MCP | together | In `<domain>/api/tests`, or beside the module: real temp directories, a real temp git repository, a real SQLite file, a real MCP client against the server, and a fake agent process |
+| The shape of the code: which domain may name which, one write path, a pure core | piece | Tests that read the source: `crates/engine/tests/architecture`, `crates/core/tests/purity.rs` and `layers-rules.test.mjs` |
 | UI logic in plain TypeScript (`ui/src/rules`) | piece | A `*-rules.test.mjs` file in `tests/whole/journeys`, run by `node --test`, which imports the rules as they are |
 | The phone's bridge | together | `crates/mobile/tests` |
 | A screen of the phone, and the shared editor inside its page | together | Jest in `mobile/__tests__` |

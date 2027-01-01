@@ -6,22 +6,18 @@
 //! Commits are made of nothing but their trees, parents, messages and dates, so asking for the same sync twice makes the same
 //! commits: a request that was answered and lost is answered again without recording anything twice.
 
-use crate::trouble_log::Heeded;
 use std::collections::BTreeMap;
-use std::fs::File;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 
-use rustix::fs::{FlockOperation, flock};
 use vivarium_core::normalize_name;
 
 use super::{
     Change, Git, Head, IndexLock, Prepared, SavedFile, Scratch, Writing, base_tree, changes_of,
-    identity, own_identity, stage_changes, text, tree_of,
+    chosen, identity, own_identity, stage_changes, text, tree_of,
 };
-use super::{chosen, named};
-use std::sync::Arc;
-
-use crate::store::{git::blob_entry, hash};
+use crate::store::git::blob_entry;
+use crate::store::{device, hash, version_names};
 
 /// A file's bytes, shared by every place that names them.
 pub(crate) type Bytes = Arc<Vec<u8>>;
@@ -93,25 +89,6 @@ impl Held {
     }
 }
 
-/// The file that proves the index was held by a sync, and which holds it while that sync lives.
-fn owner(git: &Git) -> PathBuf {
-    git.dir().join("vivarium-sync-index")
-}
-
-/// Gives the index back when a sync that held it ended without doing so, as when the app is killed.
-pub(crate) fn recover(root: &Path) {
-    let git = Git::new(root);
-    if !git.keeps() {
-        return;
-    }
-    let owner = owner(&git);
-    let Ok(file) = File::open(&owner) else { return };
-    // Whoever holds the index holds this file too.
-    if flock(&file, FlockOperation::NonBlockingLockExclusive).is_ok() {
-        named::recover_index(&git, &owner, false).noted("versions", "index-not-recovered");
-    }
-}
-
 /// Holds the history of the space for a sync, before it writes anything: none inside when the space keeps no versions, none when git
 /// is busy or cannot be asked.
 pub(crate) fn hold(root: &Path) -> Option<Option<Held>> {
@@ -125,12 +102,7 @@ pub(crate) fn hold(root: &Path) -> Option<Option<Held>> {
     if !git.idle() {
         return None;
     }
-    let lock = IndexLock::named(&git, owner(&git))?;
-    flock(
-        lock.file.as_ref()?,
-        FlockOperation::NonBlockingLockExclusive,
-    )
-    .ok()?;
+    let lock = IndexLock::new(&git)?;
     let head = Head::read(&git)?;
     Some(Some(Held { git, lock, head }))
 }
@@ -333,7 +305,7 @@ pub(super) fn commit_tree(
     for message in messages {
         args.extend(["-m", message]);
     }
-    let trailer = crate::store::cloud::trailer(git.root(), device);
+    let trailer = device::trailer(git.root(), device);
     if let Some(trailer) = &trailer {
         args.extend(["-m", trailer]);
     }
@@ -389,7 +361,7 @@ fn commit_taken(
     device: &str,
 ) -> Option<Option<String>> {
     let mut markers = vec![format!("Vivarium-Phone: {}", hash(taken.id.as_bytes()))];
-    if taken.name.starts_with(super::chosen::PREFIX) {
+    if taken.name.starts_with(version_names::NAMED_PREFIX) {
         markers.extend(taken.files.iter().map(|(path, _)| chosen::marker(path)));
     }
     let parents: Vec<&str> = tip.into_iter().collect();
@@ -425,7 +397,7 @@ fn commit_phone_state(
         &parents,
         &intake.phone_files,
         &Message {
-            subject: &format!("Estado de {}", intake.device),
+            subject: &version_names::state_of(intake.device),
             markers: &[format!(
                 "Vivarium-Phone-State: {}",
                 hash(intake.device.as_bytes())
@@ -502,7 +474,7 @@ fn record_merge(
     }
     stage_changes(git, &index, &changes)?;
     let tree = tree_of(git, &index)?;
-    let subject = format!("Sincronizado con {}", intake.device);
+    let subject = version_names::synced_with(intake.device);
     let marker = format!("Vivarium-Sync: {}", hash(intake.device.as_bytes()));
     let id = commit_tree(git, &tree, &parents, &[&subject, &marker], (None, None))?;
     let published = Prepared {

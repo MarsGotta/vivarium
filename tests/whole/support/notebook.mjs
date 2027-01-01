@@ -43,8 +43,9 @@ export async function openNotebook(browser, section = 'Decisiones') {
   await page(browser, 'click', 'Cuaderno', 'navigator');
   await page(browser, 'click', section, 'navigator');
   await eventually(() => pageTitle(browser), (title) => title === section, { message: `the page ${section}` });
-  // The page is read once the notebook has loaded: its section is drawn, with its intro.
-  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page, main vv-revisions-page, main vv-notes-page, main vv-notebook-section'))), Boolean, { message: `the entries of ${section}` });
+  // The page is read once the notebook has loaded: its section is drawn, with its intro. «Notas» draws its page before, over the wait.
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('main vv-decisions-page, main vv-revisions-page, main vv-notes-page, main vv-notebook-section'))
+    && !document.querySelector('main vv-wait, main vv-notebook-wait')), Boolean, { message: `the entries of ${section}` });
   return mainText(browser);
 }
 

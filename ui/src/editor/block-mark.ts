@@ -3,8 +3,8 @@
 import { Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, type Transaction } from '@tiptap/pm/state';
-import { BLOCK_ID } from '../rules/blocks';
-import { MARK, MARK_ID } from '../rules/release';
+import { BLOCK_ID } from '../rules/writing/blocks';
+import { MARK, MARK_ID } from '../rules/writing/release';
 import { ENGINE_BLOCKS } from './nodes';
 
 const TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'table', 'details', 'drawnBlock', 'mediaBlock', 'verseBlock'];

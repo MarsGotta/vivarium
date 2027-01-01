@@ -92,7 +92,7 @@ function marksOf(editor: ProseEditor | undefined): Extract<FromEditor, { type: '
     bold: tiptap?.isActive('bold') ?? false,
     italic: tiptap?.isActive('italic') ?? false,
     list: tiptap?.isActive('bulletList') ?? false,
-    words: (editor?.rootSelection() ?? null) !== null,
+    words: (editor?.selection.forRoot() ?? null) !== null,
   };
 }
 
@@ -192,16 +192,16 @@ function toWords(editor: ProseEditor, message: ToEditor, post: Post): void {
   switch (message.type) {
     case 'bold':
     case 'italic':
-      editor.toggleMark(message.type);
+      editor.writing.toggleMark(message.type);
       break;
     case 'list':
-      editor.toggleList();
+      editor.writing.toggleList();
       break;
     case 'block':
-      editor.insertChosen(message.id, NO_HOOKS);
+      editor.writing.block(message.id, NO_HOOKS);
       break;
     case 'insert':
-      editor.insertDictation(message.text);
+      editor.writing.dictation(message.text);
       break;
     case 'focus':
       editor.focus();
@@ -211,7 +211,7 @@ function toWords(editor: ProseEditor, message: ToEditor, post: Post): void {
       break;
     case 'ask':
       if (message.question.kind !== 'selection') return;
-      post({ type: 'answer', request: message.request, answer: { kind: 'selection', selection: editor.rootSelection() ? { ranges: [], quote: editor.rootSelection()!.words } : null } });
+      post({ type: 'answer', request: message.request, answer: { kind: 'selection', selection: editor.selection.forRoot() ? { ranges: [], quote: editor.selection.forRoot()!.words } : null } });
       return;
     default:
       return;
@@ -232,7 +232,7 @@ export function createNoteHost(root: HTMLElement, post: Post): NoteHost {
       if (editor) toWords(editor, message, post);
       if (message.type === 'bold' || message.type === 'italic' || message.type === 'list') post(marksOf(editor));
     } catch (error) {
-      post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+      post({ type: 'error', request: 'request' in message ? message.request : null, message: error instanceof Error ? error.message : String(error) });
     }
   };
   return {

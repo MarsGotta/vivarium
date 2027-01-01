@@ -36,7 +36,10 @@ test('listen-voices-1 · the voice menu ends with «Descargar más voces en Ajus
   const items = await voiceMenu(browser);
   assert.deepEqual(items.filter((item) => /Mónica|Jorge|Descargar/.test(item)).map((item) => item.replace(/\s+/g, ' ').trim().replace(/ España$/, '')),
     ['Mónica', 'Jorge', MORE]);
-  // Kimen draws the divider between two groups: the voices, then the way to System Settings.
+  // EstadosOficio draws a line between the voices and the way to System Settings; Kimen draws none between two groups.
+  assert.deepEqual(await browser.execute(() => [...document.querySelector('ki-menu[anchor="listen-voice"]').children]
+    .map((part) => [part.localName, part.localName === 'ki-divider' && part.getBoundingClientRect().height > 0])),
+  [['ki-menu-group', false], ['ki-divider', true], ['ki-menu-group', false]]);
   assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('ki-menu[anchor="listen-voice"] ki-menu-group')]
     .map((group) => [...group.querySelectorAll('ki-menu-item')].map((item) => item.textContent.trim()))),
   [['Mónica', 'Jorge'], [MORE]]);

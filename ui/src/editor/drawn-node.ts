@@ -5,8 +5,8 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import type { NodeView } from '@tiptap/pm/view';
-import { BLOCK_ID } from '../rules/blocks';
-import { DRAWN, type DrawnKind, drawnKind } from '../rules/rich';
+import { BLOCK_ID } from '../rules/writing/blocks';
+import { DRAWN, type DrawnKind, drawnKind } from '../rules/writing/rich';
 
 /** What a drawing asks of the editor. */
 export interface DrawnHost {

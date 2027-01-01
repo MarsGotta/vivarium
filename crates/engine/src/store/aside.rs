@@ -1,14 +1,33 @@
-//! A phone's author space makes way for an empty one: it goes aside whole, in one rename, and is deleted from there. Were it emptied
-//! where it is, a cut in the middle would leave what the phone remembers of its Mac beside files that are not there any more, and the
-//! next sync would take them off the Mac too.
+//! What goes aside, whole and in one rename. A phone's author space makes way for an empty one and is deleted from there: were it
+//! emptied where it is, a cut in the middle would leave what the phone remembers of its Mac beside files that are not there any more,
+//! and the next sync would take them off the Mac too. And a file of the app's own that cannot be read makes way for a new one.
 
 use std::ffi::OsStr;
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
+
+use rustix::fs::{CWD, RenameFlags, renameat_with};
+use rustix::io::Errno;
 
 use super::Directory;
 use super::creation::new_space;
 use super::relocate::rename;
+
+/// Moves a file of the app's own that cannot be read to a name of its own beside it, never over another: a new one can begin and
+/// nothing of the old one is lost.
+pub(crate) fn put_unreadable_aside(file: &Path) -> io::Result<()> {
+    let name = file.file_name().and_then(OsStr::to_str);
+    let name = name.ok_or_else(|| io::Error::other("the file has no name"))?;
+    for count in 1..1000 {
+        let aside = file.with_file_name(format!("{name}.unreadable-{count}"));
+        match renameat_with(CWD, file, CWD, &aside, RenameFlags::NOREPLACE) {
+            Err(Errno::EXIST) => {}
+            moved => return Ok(moved?),
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
 
 /// The folder a space is in, its name and the one it goes aside under.
 fn names(root: &Path) -> io::Result<(&Path, &str, String)> {

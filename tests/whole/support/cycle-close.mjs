@@ -6,7 +6,7 @@ import { makePublishSpace, markedBytes, openDialogFromTitleBar, openPart2, press
 import { CLOSE_PART_2, iso, NOW, OLDER_TEXT, WHERE, whereWeAreFile } from './resume.mjs';
 import { PART_2 } from './paths.mjs';
 import { bytes, git, removeSpace, snapshot, splitBranch, text } from './space.mjs';
-import { eventually, page } from './ui.mjs';
+import { cycleCloseGone, eventually, page } from './ui.mjs';
 
 export const ROOT = 'roots/characters/iris.md';
 export const FACT = 'Se fija en el cordel del abrigo; lo deja estar.';
@@ -94,11 +94,8 @@ export async function finish(browser) {
   await waitForText(browser, FINISH);
   return page(browser, 'click', FINISH);
 }
-export const later = (browser) => page(browser, 'click', 'Ahora no');
-export const waitForExit = (browser) => eventually(
-  () => browser.execute(() => document.querySelector('vv-cycle-close') === null),
-  Boolean, { message: 'the close leaving the screen' },
-);
+export const waitForExit = (browser) => eventually(() => cycleCloseGone(browser), Boolean, { message: 'the close leaving the screen' });
+export { dismissCycleClose as later } from './ui.mjs';
 
 /**
  * What the root looks like once the author accepted a proposal on it: the same text with the day they confirmed it written

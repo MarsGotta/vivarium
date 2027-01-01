@@ -7,9 +7,9 @@ jest.mock('../src/theme/palette', () => ({ usePalette: () => new Proxy({}, { get
 jest.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { useVersions } = require('../src/review/use-versions') as typeof import('../src/review/use-versions');
+const { useVersions } = require('../src/features/review/use-versions') as typeof import('../src/features/review/use-versions');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { VersionsBody } = require('../src/review/versions') as typeof import('../src/review/versions');
+const { VersionsBody } = require('../src/features/review/versions') as typeof import('../src/features/review/versions');
 
 const calls: string[] = [];
 const NOW = Math.floor(Date.now() / 1000);
@@ -23,8 +23,8 @@ const saver = { current: { state: 'saved', changedOutside: false, flush: async (
 const ports = { space, work: 'tidewater', part: 'a.md', saver, reread: async () => void calls.push('reread') } as never;
 const close = jest.fn();
 
-function Probe() {
-  return <VersionsBody ctl={useVersions(ports, true, close)} />;
+function Probe({ verse = false }: { verse?: boolean }) {
+  return <VersionsBody ctl={useVersions(ports, true, close)} verse={verse} />;
 }
 
 const flushed = async () => {
@@ -35,9 +35,9 @@ const press = async (tree: renderer.ReactTestRenderer, id: string) => {
   await act(async () => byId(tree, id).find((node) => typeof node.props.onPress === 'function')!.props.onPress());
   await flushed();
 };
-async function open() {
+async function open(verse = false) {
   let tree!: renderer.ReactTestRenderer;
-  act(() => void (tree = renderer.create(<Probe />)));
+  act(() => void (tree = renderer.create(<Probe verse={verse} />)));
   await flushed();
   return tree;
 }
@@ -65,6 +65,13 @@ it('E126 · a version is read without editing, and recovered after what she type
   await press(tree, 'version-restore');
   expect(calls).toEqual(['flush', 'restore', 'reread']);
   expect(close).toHaveBeenCalled();
+});
+
+it('E126 · a version of a poem is read with its lines, as the part it is of', async () => {
+  for (const verse of [true, false]) {
+    await press(await open(verse), 'version-1');
+    expect(mockEditor.mock.calls.at(-1)![0]).toMatchObject({ shown: { verse } });
+  }
 });
 
 it('E126 · nothing is put over words that are not in the file yet', async () => {

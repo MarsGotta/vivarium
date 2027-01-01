@@ -2,9 +2,9 @@
 import { Extension, InputRule } from '@tiptap/core';
 import { Fragment, type Node as ProseNode, Slice } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/blocks';
+import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/writing/blocks';
 import { newBlockId } from '../rules/ids';
-import { isSceneBreak, isStars, STARS } from '../rules/scenes';
+import { isSceneBreak, isStars, STARS } from '../rules/writing/scenes';
 
 /** The element of a row that divides the text: three asterisks when a scene opens after it, a line when not. */
 export function breakElement(text: string): HTMLElement {

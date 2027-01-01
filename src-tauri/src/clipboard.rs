@@ -4,7 +4,6 @@
 use tauri::WebviewWindow;
 use vivarium_engine::{EditAction, EngineError, PasteOffer};
 
-#[cfg(target_os = "macos")]
 pub(crate) fn write(plain: &str, html: &str) -> Result<(), EngineError> {
     use objc2::runtime::ProtocolObject;
     use objc2_app_kit::{
@@ -36,13 +35,7 @@ pub(crate) fn write(plain: &str, html: &str) -> Result<(), EngineError> {
     })
 }
 
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn write(_plain: &str, _html: &str) -> Result<(), EngineError> {
-    Err(EngineError::Io("publishing copy requires macOS".to_owned()))
-}
-
 /// What the clipboard holds that a text can take. Only its kinds are read, never what it holds.
-#[cfg(target_os = "macos")]
 pub(crate) fn offer() -> PasteOffer {
     use objc2_app_kit::NSPasteboard;
     use objc2_foundation::{NSArray, NSString};
@@ -62,18 +55,11 @@ pub(crate) fn offer() -> PasteOffer {
     })
 }
 
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn offer() -> PasteOffer {
-    PasteOffer::default()
-}
-
 /// Cuts, copies or pastes where the keyboard is in the window, as the Edición menu does.
-#[cfg(target_os = "macos")]
 pub(crate) fn edit(window: &WebviewWindow, action: EditAction) -> tauri::Result<()> {
     window.with_webview(move |webview| perform(webview.inner(), action))
 }
 
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 fn perform(view: *mut std::ffi::c_void, action: EditAction) {
     use objc2::msg_send;
@@ -90,9 +76,4 @@ fn perform(view: *mut std::ffi::c_void, action: EditAction) {
             EditAction::Paste => msg_send![view, paste: sender],
         }
     }
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn edit(_window: &WebviewWindow, _action: EditAction) -> tauri::Result<()> {
-    Ok(())
 }

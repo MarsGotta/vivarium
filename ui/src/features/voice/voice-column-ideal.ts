@@ -3,10 +3,10 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { VoiceKindView, VoicePassage } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
-import { counted } from '../../rules/voice';
-import { VoiceStore } from '../../state/voice.store';
+import { counted, newestFirst } from '../../rules/voice/voice';
+import { VoiceStore } from '../../state/voice/voice.store';
 
-/** The ideal voice at a glance: what the author declares and the last passage marked «Esto es». */
+/** The ideal voice at a glance: what the author declares and the newest passage marked «Esto es». */
 @Component({
   selector: 'vv-voice-column-ideal',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,6 +20,7 @@ export class VoiceColumnIdeal {
   protected readonly copy = es.voice;
   protected readonly line = markdownLine;
   protected readonly blank = computed(() => !this.kind().declared && !this.kind().passages.length);
+  protected readonly newest = computed(() => newestFirst(this.kind().passages)[0]?.passage);
   protected readonly link = computed(() => counted(this.kind().passages.length, this.copy.onePassageLink, this.copy.passagesLink));
 
   protected marked(passage: VoicePassage): string {

@@ -49,3 +49,26 @@ Feature: «Dónde estamos» as a view
     Given the part to write today is titled «La cena de Iris» and Iris tells it
     When the author opens Cuaderno › Dónde estamos
     Then «Hoy toca» says «Iris» once
+
+  @brief:where-we-are-view @id:where-view-8
+  Scenario: Something pending is told at the right, and «Abrir» goes there
+    When the author opens Cuaderno › Dónde estamos
+    And presses «Decisiones por llevar al texto»
+    Then the detail at the right says where they are, the sentence that contradicts the decision and «Abrir», and the view stays
+    And Escape or its cross closes it
+    And «Abrir», a double click or ⌘↵ opens the decisions of the Cuaderno
+    And ⌘[ comes back to the view with the same thing chosen
+
+  @brief:where-we-are-view @id:where-view-9
+  Scenario: A day of the calendar tells what came out and what is planned
+    When the author opens Cuaderno › Dónde estamos
+    And presses Sunday the 13th
+    Then the detail says «Salieron 2 (II) y 2 (III).», with a way to open each
+    And a day with nothing out says «No salió nada.», and a day to come says «Toca 5 (II).»
+    And a double click on a day opens its part
+
+  @brief:where-we-are-view @id:where-view-10
+  Scenario: The note the last session closed with is written in its place
+    When the author opens Cuaderno › Dónde estamos
+    And presses the note, adds « Y lo del farol.» and presses ↵
+    Then "where-we-are.md" holds the note with those words and every other byte as it was

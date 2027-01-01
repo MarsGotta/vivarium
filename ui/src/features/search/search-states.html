@@ -29,13 +29,13 @@
     </div>
   }
   @case ('none') {
-    <div class="says" role="status">
+    <div class="says none" role="status">
       <b>{{ noneTitle() }}</b>
       <p>{{ copy.noneHint }}</p>
     </div>
   }
   @case ('elsewhere') {
-    <div class="says" role="status">
+    <div class="says elsewhere" role="status">
       <b>{{ nothingIn() }}</b>
       <div class="ways"><ki-button variant="quaternary" size="xs" (click)="everywhere()">{{ seeAll() }}</ki-button></div>
     </div>

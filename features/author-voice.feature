@@ -28,7 +28,7 @@ Feature: The author's voice grows from what they accept and mark as their own
       When the author chooses "Tu voz" in the library
       Then the screen shows "Tu voz" and "Sale de lo que escribes y de lo que aceptas como tuyo. Es común a todos tus árboles; cada árbol añade su tono.", with no "Pulir mi voz" switch, which lives only in Ajustes › Voz (13 December decision)
       And under "Voz actual" and "Ficción por entregas" it shows the four traits of the current voice, each with its check
-      And under "Voz ideal" it shows what the author declares and the two marked passages, each with "Esto es · Ep. 3 · Cap. 5 · (II)"
+      And under "Voz ideal" it shows what the author declares and the newest marked passage, with "Esto es · 5 (II)" while its part still says it, and "Ver los 2 pasajes"
       And under "La distancia" it shows "Explicar después del gesto" with its example, "con las manos hundidas en el chaquetón" and ", como hacía su padre," struck out, and "Ep. 3 · Cap. 5 · (II)", and under "Registro" the three dated lines, newest first, "2 dic", "21 nov" and "14 nov"
       And it matches its drawing in "<drawing>" in layout, spacing, sizes, type, colors, icons and copy
       And of what the drawing shows, it lacks only the notice "1 propuesta del último cierre", which the close decides, and the count "4 veces en el capítulo 5 · baja desde el 4", which is replaced by where the example is

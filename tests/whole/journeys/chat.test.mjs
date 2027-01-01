@@ -1,11 +1,12 @@
 // gdd:chat-1 chat-2 chat-3 chat-4 chat-5 chat-6 chat-7
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude, waitForText, QUOTE, PROPOSAL } from '../support/claude-review.mjs';
 import { openComments, DECISIONS } from '../support/review-comments.mjs';
-import { PART_2 } from '../support/paths.mjs';
+import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { git, removeSpace } from '../support/space.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
 import { closeWork, eventually, openWork, page } from '../support/ui.mjs';
@@ -170,6 +171,39 @@ test('chat-7 · a card on a sentence she changed meanwhile arrives and says so',
     await (await card.$('ki-button[variant="quaternary"]')).click();
     await waitForText(browser, 'Rechazada', 'panel');
     assert.equal(readFileSync(file, 'utf8'), hers);
+  });
+});
+
+/** Drags the row of a branch onto another's, as she moves it in the navigator. */
+const moveRow = (browser, from, onto) => browser.execute((from, onto) => {
+  const handle = document.querySelector(`[data-branch="${CSS.escape(from)}"] [draggable="true"]`);
+  const row = document.querySelector(`[data-branch="${CSS.escape(onto)}"]`);
+  const dataTransfer = new DataTransfer();
+  const send = (el, type) => el.dispatchEvent(new DragEvent(type, {
+    bubbles: true, cancelable: true, dataTransfer, clientY: row.getBoundingClientRect().top + row.offsetHeight / 2,
+  }));
+  send(handle, 'dragstart');
+  send(row, 'dragover');
+  send(row, 'drop');
+  send(handle, 'dragend');
+}, from, onto);
+
+test('chat-7 · the card of a change stays under its answer when the part it is about moves', async () => {
+  await withChat('chat-prose', async (browser, space) => {
+    await send(browser, 'Arréglalo');
+    await waitForText(browser, 'La campana marca la salida.', 'panel');
+    await waitForText(browser, 'Propuesta · Parte (II), párrafo 1', 'panel');
+    const inWork = (file) => file.slice('tidewater/'.length);
+    const episode = inWork(`${CHAPTER_5}/`).replace('ch-05-iris/', '');
+    await moveRow(browser, inWork(PART_2), `${episode}branch.md`);
+    const moved = `${space}/tidewater/${episode}part-2.md`;
+    await eventually(() => existsSync(moved), Boolean, { message: 'the part moved up to the episode' });
+    // Time for the window to show the part where it is now.
+    await sleep(1_500);
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-chat-proposal ins'))), Boolean, { message: 'the card, after the move' });
+    await (await (await browser.$('vv-chat-proposal')).$('ki-button[variant="primary"]')).click();
+    await waitForText(browser, 'Aceptada', 'panel');
+    await eventually(() => readFileSync(moved, 'utf8'), (source) => source.includes(PROPOSAL), { message: 'written in the part where it is' });
   });
 });
 

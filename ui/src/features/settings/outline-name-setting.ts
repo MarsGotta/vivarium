@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { KiButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
+import { OutlineViewsStore } from '../../state/documents/outline-views.store';
 import { Waits } from '../../shared/waits';
 
 /**
@@ -37,6 +38,7 @@ export class OutlineNameSetting {
   /** The work whose outline is named. */
   readonly workId = input<string | null>(null);
   private readonly engine = inject(Engine);
+  private readonly outlines = inject(OutlineViewsStore);
   protected readonly copy = es.outlineViews;
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
@@ -61,8 +63,7 @@ export class OutlineNameSetting {
     this.failed.set(false);
     try {
       const name = this.draft().trim();
-      const named = await this.engine.setOutlineName(work, name === '' ? null : name);
-      await this.engine.outlineRenamed(work, named.name);
+      await this.outlines.rename(work, name === '' ? null : name);
       this.saved.update((count) => count + 1);
     } catch {
       this.failed.set(true);

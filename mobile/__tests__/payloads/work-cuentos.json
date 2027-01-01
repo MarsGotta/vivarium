@@ -1,128 +1,153 @@
 {
+  "archived": [],
+  "documents": [],
+  "firmStatuses": [
+    "approved",
+    "scheduled",
+    "published"
+  ],
   "id": "cuentos-de-casa",
-  "title": "Cuentos de casa",
+  "insert": {
+    "dash": true,
+    "group": "Para la historia"
+  },
+  "installments": false,
+  "keepsVersions": false,
   "kitName": "Texto breve",
-  "types": [
-    {
-      "id": "seccion",
-      "label": "Sección",
-      "noun": "sección",
-      "plural": "secciones",
-      "gender": "feminine",
-      "numbering": "none",
-      "numerals": "arabic",
-      "publishable": false,
-      "holdsPlan": false,
-      "spansDays": false,
-      "groups": true,
-      "hasScenes": false,
-      "verse": false,
-      "children": [
-        "texto",
-        "texto-en-lineas"
-      ]
-    },
-    {
-      "id": "texto",
-      "label": "Texto",
-      "noun": "texto",
-      "plural": "textos",
-      "gender": "masculine",
-      "numbering": "none",
-      "numerals": "arabic",
-      "publishable": true,
-      "holdsPlan": false,
-      "spansDays": false,
-      "groups": false,
-      "hasScenes": true,
-      "verse": false,
-      "children": []
-    },
-    {
-      "id": "texto-en-lineas",
-      "label": "Texto en líneas",
-      "noun": "texto en líneas",
-      "plural": "textos en líneas",
-      "gender": "masculine",
-      "numbering": "none",
-      "numerals": "arabic",
-      "publishable": true,
-      "holdsPlan": false,
-      "spansDays": false,
-      "groups": false,
-      "hasScenes": true,
-      "verse": true,
-      "children": []
-    }
-  ],
-  "reviewLenses": [
-    {
-      "id": "craft",
-      "label": "Oficio",
-      "atCheck": false,
-      "consistency": false
-    },
-    {
-      "id": "voice",
-      "label": "Voz",
-      "atCheck": false,
-      "consistency": false
-    },
-    {
-      "id": "continuity",
-      "label": "Continuidad",
-      "atCheck": false,
-      "consistency": true
-    },
-    {
-      "id": "norm",
-      "label": "Corrección",
-      "atCheck": true,
-      "consistency": false
-    }
-  ],
-  "storyTime": false,
   "nodes": [
     {
-      "id": "branches/la-llave.md",
-      "parentId": null,
+      "code": "La llave",
+      "container": false,
       "depth": 0,
+      "firm": false,
+      "folder": false,
+      "headless": false,
+      "id": "branches/la-llave.md",
+      "label": "La llave",
       "level": {
+        "children": [],
+        "gender": "masculine",
+        "groups": false,
+        "hasScenes": true,
+        "holdsPlan": false,
         "id": "texto",
         "label": "Texto",
         "noun": "texto",
-        "plural": "textos",
-        "gender": "masculine",
         "numbering": "none",
         "numerals": "arabic",
+        "plural": "textos",
         "publishable": true,
-        "holdsPlan": false,
         "spansDays": false,
-        "groups": false,
-        "hasScenes": true,
-        "verse": false,
-        "children": []
+        "verse": false
       },
-      "label": "La llave",
+      "movable": true,
+      "name": null,
+      "numberText": null,
+      "parentId": null,
+      "planned": null,
+      "publishable": true,
       "short": "La llave",
       "status": "draft",
-      "container": false,
-      "movable": true,
-      "planned": null,
-      "name": null,
       "title": "La llave",
-      "numberText": null,
-      "typed": true,
-      "publishable": true,
-      "headless": false,
-      "folder": false,
-      "firm": false
+      "typed": true
     }
   ],
-  "archived": [],
-  "documents": [],
-  "keepsVersions": false,
-  "firmStatuses": [
-    "published"
+  "pointOfView": true,
+  "readings": [
+    {
+      "about": "Si contradice lo publicado, las raíces o lo que sabe cada personaje",
+      "chosen": true,
+      "id": "story",
+      "label": "Historia",
+      "labels": [
+        "continuidad"
+      ],
+      "lenses": [
+        "continuity"
+      ]
+    },
+    {
+      "about": "Oficio y voz",
+      "chosen": true,
+      "id": "writing",
+      "label": "Escritura",
+      "labels": [
+        "oficio",
+        "gusto",
+        "voz"
+      ],
+      "lenses": [
+        "craft",
+        "voice"
+      ]
+    },
+    {
+      "about": "Puntuación fina y estilo",
+      "chosen": false,
+      "id": "copyedit",
+      "label": "Corrección",
+      "labels": [
+        "norma"
+      ],
+      "lenses": [
+        "norm"
+      ]
+    }
+  ],
+  "storyTime": false,
+  "textOnly": false,
+  "title": "Cuentos de casa",
+  "types": [
+    {
+      "children": [
+        "texto",
+        "texto-en-lineas"
+      ],
+      "gender": "feminine",
+      "groups": true,
+      "hasScenes": false,
+      "holdsPlan": false,
+      "id": "seccion",
+      "label": "Sección",
+      "noun": "sección",
+      "numbering": "none",
+      "numerals": "arabic",
+      "plural": "secciones",
+      "publishable": false,
+      "spansDays": false,
+      "verse": false
+    },
+    {
+      "children": [],
+      "gender": "masculine",
+      "groups": false,
+      "hasScenes": true,
+      "holdsPlan": false,
+      "id": "texto",
+      "label": "Texto",
+      "noun": "texto",
+      "numbering": "none",
+      "numerals": "arabic",
+      "plural": "textos",
+      "publishable": true,
+      "spansDays": false,
+      "verse": false
+    },
+    {
+      "children": [],
+      "gender": "masculine",
+      "groups": false,
+      "hasScenes": true,
+      "holdsPlan": false,
+      "id": "texto-en-lineas",
+      "label": "Texto en líneas",
+      "noun": "texto en líneas",
+      "numbering": "none",
+      "numerals": "arabic",
+      "plural": "textos en líneas",
+      "publishable": true,
+      "spansDays": false,
+      "verse": true
+    }
   ]
 }

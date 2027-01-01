@@ -1,0 +1,23 @@
+:host {
+  display: contents;
+}
+
+/* Publicar.dc.html: 480 of content inside 24 of padding (528 wide), a serif title, 16 between rows, 18 of radius. */
+ki-dialog {
+  --ki-dialog-min-width: 528px;
+  --ki-dialog-max-width: 528px;
+  --ki-dialog-body-padding-block-end: 0;
+}
+
+.content {
+  padding-bottom: 16px;
+  text-align: start;
+  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+ki-dialog::part(heading) {
+  text-align: start;
+}

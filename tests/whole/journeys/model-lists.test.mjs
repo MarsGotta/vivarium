@@ -64,11 +64,11 @@ async function openChat(browser) {
   await waitForText(browser, 'Nueva conversación', 'panel');
 }
 
-const button = (browser) => browser.execute(() => document.querySelector('vv-chat-model ki-button')?.textContent.trim());
+const button = (browser) => browser.execute(() => document.querySelector('#chat-model')?.textContent.trim());
 
 /** Opens the menu of the conversation and picks a model in it, once its list has it. */
 async function move(browser, value) {
-  await browser.execute(() => document.querySelector('vv-chat-model ki-button').click());
+  await browser.execute(() => document.querySelector('#chat-model').click());
   await eventually(() => browser.execute((wanted) => {
     const item = [...document.querySelectorAll('vv-chat-model ki-menu-item')].find((row) => row.value === wanted);
     item?.shadowRoot?.querySelector('[part~=item]')?.click();
@@ -84,7 +84,8 @@ test('model-lists · an earlier Claude version chosen for the chat in Ajustes re
   withTools({}, async (browser, { space, claude }) => {
     await openSection(browser, ...SECTION);
     await loadedModels(browser);
-    await eventually(() => groupsOf(browser, 0), (groups) => groups.length === 2 && groups[0].length === 5, { message: 'both lists' });
+    await eventually(() => groupsOf(browser, 0), ([claudes, codexes]) => claudes?.includes('Opus 5.6') && codexes?.includes('GPT-6-Sol'),
+      { message: 'both lists, over what was offered before them' });
     assert.deepEqual(await groupsOf(browser, 0), [['Claude', ...CLAUDE], ['Codex', ...CODEX]]);
     assert.equal((await loadedModels(browser)).at(-1).options[0], 'Predeterminado (Haiku 5.5)', 'by the name the tool gives');
     await chooseModel(browser, 'Modelo de Chat', 'Opus 5.5');
@@ -151,7 +152,7 @@ const menuState = (browser) => browser.execute(() => {
     focused: document.activeElement?.textContent?.trim(), lastSeen: seen(rows.at(-1)) };
 });
 
-const toggle = (browser) => browser.execute(() => document.querySelector('vv-chat-model ki-button').click());
+const toggle = (browser) => browser.execute(() => document.querySelector('#chat-model').click());
 
 test('model-lists · a long menu is walked to its end, and opens again on what was chosen', () => {
   const many = Array.from({ length: 30 }, (_unused, at) => ({ value: `claude-test-${at}`, displayName: `Test ${at}`, overflow: at > 2 }));

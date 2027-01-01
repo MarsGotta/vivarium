@@ -7,6 +7,7 @@
       "details": {
         "form": "serial",
         "kitId": "long-form-narrative",
+        "levels": null,
         "name": "Las noches largas"
       },
       "id": "0f6a7c1e-3d2b-4c5a-9e8f-1a2b3c4d5e6f",
@@ -45,7 +46,7 @@
         "premise": "Una farera se niega a dejar el faro automatizado."
       }
     },
-    "id": "5a6a6d70-ad6a-482e-b143-670bd046bcd7",
+    "id": "queued-1",
     "question": "¿Y si la nieta no quiere quedarse?",
     "type": "discussTree"
   },

@@ -114,7 +114,6 @@ impl Space {
         part_id: String,
         revision: String,
         folder: Option<String>,
-        date: String,
     ) -> Reviewed {
         if let Some(folder) = folder
             && let Err(error) = self
@@ -129,9 +128,6 @@ impl Space {
                 detail: detail.to_owned(),
             };
         }
-        changed(
-            self.engine
-                .write_outputs(&work_id, &part_id, &revision, &date),
-        )
+        changed(self.engine.write_outputs(&work_id, &part_id, &revision))
     }
 }

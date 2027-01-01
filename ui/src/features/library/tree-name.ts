@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { es } from '../../copy/es';
 import type { WorkSummary } from '../../engine/bindings';
-import { TreesStore } from '../../state/trees.store';
+import { TreesStore } from '../../state/library/trees.store';
 
 /** The name of a tree, which opens it. «Cambiar el nombre» turns it into a field where it stands: Enter saves and Esc takes the change back. */
 @Component({

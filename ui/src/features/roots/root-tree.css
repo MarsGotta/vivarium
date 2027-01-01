@@ -9,10 +9,6 @@
   gap: 1px;
 }
 
-.root-row-name {
-  flex: 1 1 auto;
-}
-
 .root-group {
   display: flex;
   flex-direction: column;
@@ -42,13 +38,6 @@
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-}
-
-.root-row-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .root-row ki-icon {
@@ -120,7 +109,12 @@
   opacity: 1;
 }
 
-.vv-group-h:hover .vv-count,
+/* A heading that gathers several types has no «+», and keeps its count under the pointer. */
+.vv-group-h .vv-row-add[hidden] {
+  display: none;
+}
+
+.vv-group-h:hover:has(.vv-row-add:not([hidden])) .vv-count,
 .vv-group-h:has(.vv-row-add:focus-visible) .vv-count {
   visibility: hidden;
 }
@@ -132,11 +126,6 @@
 .vv-row-add ki-icon {
   width: 14px;
   height: 14px;
-}
-
-.root-row-name.obsolete {
-  text-decoration: line-through;
-  color: var(--vv-ink-3);
 }
 
 .group-row {

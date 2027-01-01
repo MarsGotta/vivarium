@@ -64,16 +64,18 @@ test('writing-5 · closing the work less than 2 seconds after typing saves "Nadi
     const { browser } = app;
     await openWork(browser);
     await openBranch(browser, 'Parte (II)');
+    const edits = await watchEdits(browser);
     await page(browser, 'caret', -1, 'end');
     await sleep(100);
     const lastKey = await type(browser, ' Nadie contestó.', { gap: 20 });
+    const { last } = await edits.read();
     await pressSpaceCrumb(browser);
     const closedAfter = Date.now() - lastKey;
     assert.ok(closedAfter < 1000, `closing took ${closedAfter} ms to start; the check needs the work closed well before the 2-second pause`);
-    await eventually(() => text(space, PART_2), (source) => source.includes('Nadie contestó.'), {
-      timeout: Math.max(0, lastKey + 1500 - Date.now()),
-      message: 'part-2.md holding "Nadie contestó." as soon as the work closed (before the 2-second pause could save it)',
-    });
+    await eventually(() => text(space, PART_2), (source) => source.includes('Nadie contestó.'), { message: 'part-2.md holding "Nadie contestó."' });
+    // The file's own time, from the last edit the page saw: the pause that saves could not have written it that soon.
+    const savedAfter = writtenAt(space, PART_2) - last;
+    assert.ok(savedAfter < 1900, `part-2.md was written ${Math.round(savedAfter)} ms after the last edit: the work closed, and it waited for the pause`);
     await waitForLibrary(browser);
   } finally {
     await app.close();

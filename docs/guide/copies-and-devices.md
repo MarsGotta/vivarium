@@ -13,7 +13,7 @@ It holds your trees with roots, images and versions, your voice and practice gui
 1. Open «Copia en la nube» (copy in the cloud), from the menu under your name, and press «Conectar».
 2. Under «¿Dónde guardamos tu copia?» (where to keep your copy), choose «En GitHub» and press «Seguir» (continue). You see «Entra en GitHub» (sign in to GitHub).
 3. Open GitHub from there, type the code Vivarium shows, and allow Vivarium. The code lasts 15 minutes.
-4. If you see «Falta un paso en GitHub» (one step left), install Vivarium on GitHub and choose "Only select repositories". Vivarium then sees only that repository.
+4. If you see «Falta un paso en GitHub» (one step left), install Vivarium on GitHub and choose "Only select repositories" and any one of them. Vivarium then sees only that one and your copy.
 5. The first upload runs while you keep writing. It ends with «Tu copia está hecha» (your copy is made).
 
 ## Connect another repository
@@ -24,7 +24,7 @@ It holds your trees with roots, images and versions, your voice and practice gui
 
 ## Day to day
 
-The status bar shows the state: «Al día» (up to date) or how many changes are waiting. «Poner al día» brings it up to date now. «Más opciones de la copia» has «Cambiar de cuenta o de servicio…» (change account or service) and «Desconectar…». Disconnecting deletes nothing.
+The status bar shows the state: «Copia al día» (copy up to date) or how many changes are waiting. «Poner al día» brings it up to date now. «Más opciones de la copia» has «Cambiar de cuenta o de servicio…» (change account or service) and «Desconectar…». Disconnecting ends an upload that is running and deletes nothing.
 
 If your space is inside an iCloud folder, Vivarium warns you and offers «Moverla» (move it).
 
@@ -34,7 +34,7 @@ If your space is inside an iCloud folder, Vivarium warns you and offers «Moverl
 2. On the author space step, choose «Traer mi espacio» (bring my space).
 3. Sign in to GitHub, or give the address, user and key of your repository.
 4. Check what was found under «Tu copia», choose the folder under «Dónde», and press «Traer mi espacio».
-5. When it says «Ya puedes entrar. El resto sigue llegando.» (you can go in, the rest is still arriving), open the library.
+5. When it says «Ya puedes entrar. El resto sigue llegando.» (you can go in, the rest is still arriving), open the library. Each tree appears in it once it has come whole.
 
 If you connect a computer that already has works to a space that already has a copy, Vivarium asks: «Sí, juntarlas» (yes, merge them) or «No, crear otra copia» (no, make another copy).
 
@@ -63,7 +63,7 @@ The phone and tablet app is not published yet. To use it you build it yourself: 
 ### Pair it with your Mac
 
 1. On the Mac, open «Ajustes» › «Conexiones» and press «Conectar» under «Conectar un iPhone o iPad». A QR code appears. It lasts ten minutes and works once.
-2. On the phone, press «Conectar con tu Mac» and point the camera at the code.
+2. On the phone, press «Conectar» beside «Tu Mac» and point the camera at the code.
 3. Both show the same six-digit code. Check it, then press «Conectar» on the Mac.
 
 The phone says whether it is connected by Wi-Fi or by Tailscale. To remove a device, press «Quitar» in the same place on the Mac.

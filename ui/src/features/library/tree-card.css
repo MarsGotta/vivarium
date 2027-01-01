@@ -15,7 +15,7 @@ h2 { margin: 0; font-family: var(--vv-font-prose); font-size: 21px; line-height:
 vv-tree-state, .more, .resume, .begun button { position: relative; z-index: 1; }
 
 /* The tree in progress: one large card, with the way back in at its right (Biblioteca). */
-.featured { min-height: 0; align-items: center; gap: 24px; padding: 18px 64px 18px 24px; }
+.featured { min-height: 0; align-items: center; gap: 24px; padding: 18px 72px 18px 24px; }
 .featured .body { gap: 6px; }
 .featured .head { gap: 12px; }
 .featured h2 { font-size: 28px; line-height: 36px; }
@@ -31,4 +31,4 @@ vv-tree-state, .more, .resume, .begun button { position: relative; z-index: 1; }
 .missing h2 { margin: 0; font: 500 20px/28px var(--vv-font-prose); color: var(--vv-ink-2); }
 .missing-body { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
 .missing-status { display: inline-flex; align-items: center; gap: 6px; color: var(--vv-ink); }
-.missing .display-path { font: 12px var(--vv-font-mono); color: var(--vv-ink-3); overflow-wrap: anywhere; }
+.missing .display-path { font: 12px/20px var(--vv-font-mono); color: var(--vv-ink-3); overflow-wrap: anywhere; }

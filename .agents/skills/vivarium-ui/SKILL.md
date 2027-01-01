@@ -39,7 +39,8 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P28
 - **Kimen through `@kimen/angular`,** pinned exactly together with `@kimen/elements` and `@kimen/tokens`. The wrapper gives type-checked bindings and form bindings. Plain `ki-*` tags under `CUSTOM_ELEMENTS_SCHEMA` are never type-checked, even with `strictTemplates`. Use them only where the wrapper lacks something, and say so in your report.
 - **Engine data goes through services.**
   - One injectable service per engine capability wraps the generated client and the event subscriptions, and exposes signals.
-  - Components read signals and call service methods; they never touch the client directly.
+  - Components read signals. What one screen alone shows, it may read from the engine itself, with a `resource()`, and listen to the engine to know when to read it again (`listenTo`, in `ui/src/rules/listen-to.ts`). Every write and what two screens share go through the store of their domain; `tests/whole/journeys/stores-rules.test.mjs` checks the writes.
+  - What a store knows of the work it gives out with `asReadonly()`, and only the store changes it. Some stores still leave open a signal that a screen sets: do not add another.
   - Asynchronous loads use Angular's `resource()`, so every zone has explicit loading and error states.
 - **Rules live outside Angular.** Formatting, mapping events to view state, and keyboard logic go in plain TypeScript modules that import nothing from `@angular/*`. The journeys named `*-rules` test them as they are, without the app, and the phone uses many of them. Components stay thin.
 - **The Tauri wiring follows the official Angular template:** the dev server on `http://localhost:1420` and `frontendDist` pointing at `dist/<name>/browser`. The Content Security Policy is in `src-tauri/tauri.conf.json`; do not loosen it.
@@ -49,13 +50,14 @@ The screens and their states are specified in `gdd/context/v1-spec.md` (P1–P28
   - **No spec files from the builder.** Generate code without them; tests belong to the checks role (`vivarium-testing`).
   - **No Tailwind**, because colors and type come from tokens only. **No server rendering or hydration**, because this is a desktop app.
 - **Folders follow the product:**
-  - `ui/src/features/<feature>/` holds one folder per screen or capability. Each exports only from its `index.ts`; other code imports that entry and nothing deeper.
-  - `ui/src/state/` holds the stores: the services that call the engine and expose signals.
-  - `ui/src/rules/` holds the plain logic and `ui/src/editor/` the TipTap editor. The phone uses both, so nothing in them may need Angular or Tauri.
+  - `features/`, `state/`, `rules/` and `engine/client/` are divided by the domains of the engine, with the same names (`vivarium-architecture`). The interface adds four: `outside`, `review`, `settings` and `shell`.
+  - `ui/src/features/<domain>/` holds the screens. Each exports only from its `index.ts`; other code imports that entry and nothing deeper.
+  - `ui/src/state/<domain>/` holds the stores: the services that call the engine and expose signals.
+  - `ui/src/rules/<domain>/` holds the plain logic and `ui/src/editor/` the TipTap editor. The phone uses both, so nothing in them may need Angular or Tauri.
   - `ui/src/engine/` holds the generated client, the event subscriptions and the one helper that converts UTF-16 offsets to ProseMirror positions.
   - `ui/src/copy/` holds the UI text catalog.
   - `ui/src/styles/` holds the tokens.
-- **Boundaries.** The form gate (dependency-cruiser) checks that feature internals are not imported from outside and that nothing under `ui/` imports the Tauri filesystem, shell or HTTP plugins.
+- **Boundaries.** The form gate (dependency-cruiser) checks that feature internals are not imported from outside and that nothing under `ui/` imports the Tauri filesystem, shell or HTTP plugins. `tests/whole/journeys/layers-rules.test.mjs` checks that a layer looks only inwards.
 - **Never silence a gate from product code:** no `eslint-disable`, `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck`. Split the function, or ask with `question:`.
 
 ## Kimen and the visual system

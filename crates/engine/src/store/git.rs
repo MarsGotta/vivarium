@@ -5,13 +5,17 @@
 //! filters, file system monitor and commit signing are left out of what Vivarium does, and nothing git
 //! prints is shown to the author.
 
-use std::io::{BufRead, BufReader, Write};
+use std::fs;
+use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::{fs, io};
 
-use crate::trouble_log::{Heeded, Level, Line, git_kind, note};
+use crate::base::reads;
+use crate::base::trouble_log::{Heeded, Level, Line, git_kind, note};
+
+/// More loose objects than these in one folder of the 256 are too many: about a thousand in all.
+const MANY_LOOSE: usize = 4;
 
 /// Whether libgit2 is in this build.
 pub(super) const PHONE_GIT: bool = cfg!(any(feature = "phone-git", test));
@@ -108,7 +112,7 @@ impl Git {
         }
     }
 
-    pub(super) fn init(&self) -> io::Result<()> {
+    pub(crate) fn init(&self) -> io::Result<()> {
         if self.phone {
             return phone::init(&self.root);
         }
@@ -133,30 +137,47 @@ impl Git {
         Ok(())
     }
 
-    pub(super) fn versioned_markdown(&self) -> impl Iterator<Item = (PathBuf, String)> {
-        let listing = self
-            .read(&["ls-tree", "-r", "-z", "--full-tree", "HEAD"], &[])
-            .unwrap_or_default();
+    /// The Markdown files of the newest version, each with the id of what it holds. None when git did not answer.
+    pub(super) fn versioned_markdown(&self) -> Option<Vec<(PathBuf, String)>> {
+        let listing = self.read(&["ls-tree", "-r", "-z", "--full-tree", "HEAD"], &[])?;
+        Some(
+            listing
+                .split(|byte| *byte == 0)
+                .filter_map(blob_entry)
+                .collect(),
+        )
+    }
+
+    /// The Markdown files of `folder` that are new to git and that nothing has it ignore.
+    pub(super) fn new_markdown(&self, folder: &str) -> Vec<PathBuf> {
+        let args = ["ls-files", "--others", "--exclude-standard", "-z"];
+        let listing = self.read(&args, &[folder]).unwrap_or_default();
         listing
             .split(|byte| *byte == 0)
-            .filter_map(blob_entry)
-            .collect::<Vec<_>>()
-            .into_iter()
+            .filter_map(|path| Some(PathBuf::from(std::str::from_utf8(path).ok()?)))
+            .filter(|path| super::library::is_markdown(path))
+            .collect()
     }
 
     /// What the blobs with these ids say, asked of git all at once. One it does not hold is left out.
     /// Only ids are asked: a name such as `HEAD:path`, which may come from a file somebody else wrote, names nothing here.
-    pub(crate) fn blobs(&self, mut ids: Vec<String>) -> Vec<(String, Vec<u8>)> {
+    pub(crate) fn blobs(&self, ids: Vec<String>) -> Vec<(String, Vec<u8>)> {
+        self.answered_blobs(ids).unwrap_or_default()
+    }
+
+    /// The same, telling apart that git did not answer: none then, and not that it holds none of them.
+    pub(super) fn answered_blobs(&self, mut ids: Vec<String>) -> Option<Vec<(String, Vec<u8>)>> {
         ids.retain(|id| is_object_id(id));
-        if ids.is_empty() || !self.keeps() {
-            return Vec::new();
+        if ids.is_empty() {
+            return Some(Vec::new());
+        }
+        if !self.keeps() {
+            return None;
         }
         if self.phone {
-            return phone::blobs(&self.root, ids);
+            return Some(phone::blobs(&self.root, ids));
         }
-        self.batch("--batch", &ids)
-            .map(|told| blobs_told(&told))
-            .unwrap_or_default()
+        Some(blobs_told(&self.batch("--batch", &ids)?))
     }
 
     /// The contents of the blobs with these ids, but only of those no bigger than `limit`. Only ids are asked, never names, so that
@@ -197,7 +218,9 @@ impl Git {
             scope.spawn(move || asks.write_all(asked.as_bytes()));
             child.wait_with_output()
         });
-        told.ok().map(|told| told.stdout)
+        told.ok()
+            .filter(|told| told.status.success())
+            .map(|told| told.stdout)
     }
 
     /// Whether this is a phone's space, where libgit2 answers.
@@ -231,6 +254,21 @@ impl Git {
         ]
         .iter()
         .all(|path| absent(&self.dir().join(path)))
+    }
+
+    /// Packs the loose objects of the space once there are many: every look at the repository walks each file under `.git`,
+    /// and nothing else packs them, since Vivarium's versions start no maintenance of git's. Nothing is dropped: what no
+    /// version reaches is packed too. libgit2 does not do it on a phone.
+    pub(super) fn pack_loose(&self) {
+        if self.phone || !self.keeps() {
+            return;
+        }
+        // Git's own estimate: the ids are spread evenly, so one folder of the 256 says how many there are.
+        let sample = fs::read_dir(self.dir().join("objects/17")).map_or(0, Iterator::count);
+        if sample > MANY_LOOSE {
+            let args = ["repack", "-d", "-q", "--geometric=2"];
+            self.write(&args, &[], Writing::default());
+        }
     }
 
     /// The space's folder.
@@ -338,7 +376,10 @@ impl Git {
         committed.filter(|()| status.success())
     }
 
-    pub(super) fn command(&self, args: &[&str], paths: &[&str], writing: Writing<'_>) -> Command {
+    pub(crate) fn command(&self, args: &[&str], paths: &[&str], writing: Writing<'_>) -> Command {
+        #[cfg(test)]
+        stall::wait(&self.root, args);
+        reads::note_process();
         let mut command = Command::new("git");
         restrict_environment(&mut command);
         // A question about patterns says so with its own magic.
@@ -392,6 +433,80 @@ impl Git {
     }
 }
 
+/// In a test: git on one space does not answer a command until it is let go, as with a long history or a slow disk.
+#[cfg(test)]
+pub(crate) mod stall {
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Arc, Condvar, Mutex, PoisonError};
+    use std::time::Duration;
+
+    use crate::base::locks::lock;
+
+    /// The longest anything waits: a test that fails must not hang the run.
+    const MOST: Duration = Duration::from_secs(30);
+
+    struct Gate {
+        /// Whether somebody waits on git, and whether git answers again.
+        at: Mutex<(bool, bool)>,
+        turned: Condvar,
+        /// The command that waits.
+        verb: &'static str,
+    }
+
+    static STALLED: Mutex<BTreeMap<PathBuf, Arc<Gate>>> = Mutex::new(BTreeMap::new());
+
+    pub(crate) struct Stall {
+        root: PathBuf,
+        gate: Arc<Gate>,
+    }
+
+    impl Stall {
+        /// Holds still the next `git <verb>` of the space, and every one after it.
+        pub(crate) fn of(root: &Path, verb: &'static str) -> Stall {
+            let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+            let gate = Arc::new(Gate {
+                at: Mutex::default(),
+                turned: Condvar::new(),
+                verb,
+            });
+            lock(&STALLED).insert(root.clone(), Arc::clone(&gate));
+            Stall { root, gate }
+        }
+
+        /// Whether somebody is waiting on git, once somebody does or it has been too long.
+        pub(crate) fn reached(&self) -> bool {
+            let at = lock(&self.gate.at);
+            let waited = self.gate.turned.wait_timeout_while(at, MOST, |at| !at.0);
+            waited.unwrap_or_else(PoisonError::into_inner).0.0
+        }
+    }
+
+    impl Drop for Stall {
+        fn drop(&mut self) {
+            lock(&STALLED).remove(&self.root);
+            lock(&self.gate.at).1 = true;
+            self.gate.turned.notify_all();
+        }
+    }
+
+    pub(super) fn wait(root: &Path, args: &[&str]) {
+        if lock(&STALLED).is_empty() {
+            return;
+        }
+        let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let gate = lock(&STALLED).get(&root).cloned();
+        let Some(gate) = gate.filter(|gate| args.contains(&gate.verb)) else {
+            return;
+        };
+        let mut at = lock(&gate.at);
+        at.0 = true;
+        gate.turned.notify_all();
+        let waited = gate.turned.wait_timeout_while(at, MOST, |at| !at.1);
+        drop(waited.unwrap_or_else(PoisonError::into_inner));
+    }
+}
+
 #[cfg(test)]
 thread_local! {
     /// How many seconds ahead of the real one the clock of the device a test is driving runs.
@@ -428,8 +543,35 @@ fn configure_commit(command: &mut Command, writing: Writing<'_>) {
     }
 }
 
+/// The version HEAD points at, read from the repository's own files without starting git. None when they do not say it in a
+/// way that is read here, as with another ref format.
+pub(super) fn head_at(root: &Path) -> Option<String> {
+    let dir = root.join(".git");
+    let head = fs::read_to_string(dir.join("HEAD")).ok()?;
+    let id = match head.trim().strip_prefix("ref: ") {
+        None => head,
+        Some(name) if name.starts_with("refs/") => match fs::read_to_string(dir.join(name)) {
+            Ok(id) => id,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => packed(&dir, name)?,
+            Err(_) => return None,
+        },
+        Some(_) => return None,
+    };
+    is_object_id(id.trim()).then(|| id.trim().to_owned())
+}
+
+/// Where a ref that has no file of its own points, as `packed-refs` lists it.
+fn packed(dir: &Path, name: &str) -> Option<String> {
+    let listing = fs::read_to_string(dir.join("packed-refs")).ok()?;
+    let line = listing
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .find(|(_, listed)| *listed == name)?;
+    Some(line.0.to_owned())
+}
+
 /// Whether it is the id of an object, whole.
-pub(super) fn is_object_id(id: &str) -> bool {
+pub(crate) fn is_object_id(id: &str) -> bool {
     matches!(id.len(), 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
@@ -656,7 +798,7 @@ fn note_refusal(command: &Command, code: Option<i32>, stderr: &[u8]) {
 }
 
 /// The things Vivarium asks of git: a failure is named by one of these.
-const GIT_ASKS: [&str; 17] = [
+const GIT_ASKS: [&str; 18] = [
     "init",
     "add",
     "commit-tree",
@@ -674,6 +816,7 @@ const GIT_ASKS: [&str; 17] = [
     "symbolic-ref",
     "config",
     "check-ignore",
+    "repack",
 ];
 
 /// The identity the space's configuration holds, when it has both a name and an address; `fallback` otherwise.
@@ -706,6 +849,27 @@ mod tests {
         fs::write(&temporary, "an object")?;
         fs::hard_link(&temporary, &object)?;
         Ok((space, temporary, object))
+    }
+
+    #[test]
+    fn head_is_read_without_git_from_a_loose_ref_a_packed_one_and_a_commit() -> Tested {
+        let space = tempfile::tempdir()?;
+        Git::new(space.path()).init()?;
+        assert_eq!(head_at(space.path()), None, "there is no version yet");
+        let [first, second] = ["a".repeat(40), "b".repeat(40)];
+        let dir = space.path().join(".git");
+        fs::write(
+            dir.join("packed-refs"),
+            format!("# pack-refs\n{first} refs/heads/main\n"),
+        )?;
+        assert_eq!(head_at(space.path()), Some(first));
+        fs::write(dir.join("refs/heads/main"), format!("{second}\n"))?;
+        assert_eq!(head_at(space.path()), Some(second.clone()));
+        fs::write(dir.join("HEAD"), format!("{second}\n"))?;
+        assert_eq!(head_at(space.path()), Some(second));
+        fs::write(dir.join("HEAD"), "ref: ../outside\n")?;
+        assert_eq!(head_at(space.path()), None);
+        Ok(())
     }
 
     #[test]

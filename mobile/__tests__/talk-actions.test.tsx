@@ -4,10 +4,10 @@ import renderer, { act } from 'react-test-renderer';
 import { Pressable, Text, View } from 'react-native';
 import type { Conversation } from '@engine/bindings';
 
-import { useTalkActions } from '../src/review/talk-actions';
-import type { ChatController } from '../src/review/use-chat';
+import { useTalkActions } from '../src/features/team/talk-actions';
+import type { ChatController } from '../src/features/team/use-chat';
 
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
 jest.mock('../src/ui/sheet', () => ({ Dialog: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('../src/ui/kit', () => {
   const { Pressable: Press, Text: Words } = require('react-native') as typeof import('react-native');

@@ -73,14 +73,29 @@ em ki-icon {
 }
 
 .none {
-  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 300px;
+  margin: 16px auto 0;
   font-size: 13px;
   line-height: 20px;
 }
 
-.none p {
-  margin: 4px 0 0;
+.none ki-icon {
+  width: 20px;
+  height: 20px;
   color: var(--vv-ink-3);
+}
+
+.none b {
+  font-size: 15px;
+}
+
+.none p {
+  margin: 0;
+  color: var(--vv-ink-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { TodayPart } from '../../../engine/bindings';
-import { partLine, prepareLabel, todayHeading, wordsLine } from '../../../rules/where-we-are';
-import { PreparationStore } from '../../../state/preparation.store';
-import { WorkStore } from '../../../state/work.store';
+import { partLine, prepareLabel, todayHeading, wordsLine } from '../../../rules/documents/where-we-are';
+import { PreparationStore } from '../../../state/writing/preparation.store';
+import { WorkStore } from '../../../state/writing/work.store';
 
 /** «Hoy toca»: the part to write today, its line, «Seguir escribiendo», «Preparar la parte» and its words against the usual length. */
 @Component({

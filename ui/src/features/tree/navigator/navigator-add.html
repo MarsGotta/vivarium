@@ -1,0 +1,24 @@
+<ki-tooltip [label]="addHelp()" placement="bottom">
+  <ki-icon-button id="navigator-add" variant="quaternary" size="xs" [label]="copy.add">
+    <ki-icon name="plus" />
+  </ki-icon-button>
+</ki-tooltip>
+<ki-menu anchor="navigator-add" placement="bottom-end" [label]="copy.addMenu" (ki-select)="chosen($event)">
+  @for (place of places(); track place.id) {
+    @if (place.label) {
+      <ki-menu-group [label]="place.label">
+        @for (option of place.options; track optionKey(option)) {
+          <ki-menu-item [value]="optionKey(option)">{{ optionLabel(option) }}</ki-menu-item>
+        }
+      </ki-menu-group>
+    } @else {
+      @for (option of place.options; track optionKey(option)) {
+        <ki-menu-item [value]="optionKey(option)">{{ optionLabel(option) }}</ki-menu-item>
+      }
+    }
+  }
+  @if (chat.connection.connected() && openWork.plans()) {
+    <ki-divider />
+    <ki-menu-item value="outline">{{ copy.askOutline }}</ki-menu-item>
+  }
+</ki-menu>

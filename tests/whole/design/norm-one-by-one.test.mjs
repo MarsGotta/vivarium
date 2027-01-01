@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { launchApp } from '../support/app.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { makeNormSpace, openPart2, pressInPanel, pressReview, waitForResult } from '../support/norm.mjs';
-import { boards } from '../support/same-words.mjs';
+import { boards, piece } from '../support/same-words.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually } from '../support/ui.mjs';
 
@@ -42,4 +42,7 @@ async function toAMark({ browser }) {
 
 boards('norm-14 · one by one', stepping, [
   { go: toAMark, board: 'EstadosRevision', cell: 'E54 · Al momento, uno a uno', within: 'vv-review-steps', least: 2 },
+  // Revisar marks the slip with the stronger leaf alone, so its line is where it was: the outline the app adds takes no room.
+  { board: 'Revisar', within: 'main .vv-norm-current', drawnWithin: 'main .vv-leaf-on', least: 0, ignoring: ['surface'],
+    pieces: [piece('the slip it is on', 'main .vv-norm-current', 'main .vv-leaf-on', ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'])] },
 ]);

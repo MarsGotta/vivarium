@@ -1,21 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import type { PropertyValueView } from '../../../engine/bindings';
-import { type Kind, kindOf, resolvePath, words } from '../../../rules/properties';
-import { changesFrom, earlierNote, latestFirst, takenSince, wordsOfPart } from '../../../rules/root-page';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
-import { TemplateActions } from '../../../state/template-actions';
+import { type Kind, kindOf } from '../../../rules/roots/properties';
+import { changesFrom, earlierNote, livesIn, sinceTaken, type ValueCard as ValueCardOf, valueCards, wordsOfPart } from '../../../rules/roots/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { TemplateActions } from '../../../state/roots/template-actions';
 import { KnowsEditor } from './knows-editor';
 import { PerRootEditor } from './per-root-editor';
 import { SinceClash } from './since-clash';
 import { ValueCard } from './value-card';
 
-/** One value on the panel: where it is in the file (none while it is not written yet) and what it says. */
-interface Card {
+/** One value on the panel, told apart by where it holds from. */
+interface Card extends ValueCardOf {
   readonly key: string;
-  readonly index: number | null;
-  readonly value: PropertyValueView;
 }
 
 /** A value moved to a branch that already has one: she says which stays. */
@@ -47,29 +44,25 @@ export class PropertyPanel {
   protected readonly info = computed(() => es.rootPage.kinds[this.kind() ?? 'text']);
   protected readonly draft = signal<{ readonly since: string | null } | null>(null);
   protected readonly clash = signal<Clash | null>(null);
-  private readonly forget = effect(() => {
-    this.name();
-    untracked(() => {
-      this.draft.set(null);
-      this.clash.set(null);
+
+  constructor() {
+    effect(() => {
+      this.name();
+      untracked(() => {
+        this.draft.set(null);
+        this.clash.set(null);
+      });
     });
-  });
+  }
+
   protected readonly meta = computed(() => {
-    const row = this.row();
-    const template = this.page.template();
-    const where = row?.template && template
-      ? fill(this.copy.ofTemplate, { template: template.title })
-      : fill(this.copy.onlyOfRoot, { name: this.page.shortName() });
-    return `${this.info().label} · ${where}`;
+    const template = this.row()?.template ? this.page.template()?.title ?? null : null;
+    return `${this.info().label} · ${livesIn(template, this.page.shortName())}`;
   });
-  /** The values, the latest first; a new one she is writing, and one to write on when there is none, stand above them. */
   protected readonly cards = computed<Card[]>(() => {
     const row = this.row();
     if (!row) return [];
-    const ordered = this.ordered(row);
-    const waiting = this.draft() ?? (ordered.length ? null : { since: null });
-    const said = waiting && ordered.some((card) => card.value.since === waiting.since);
-    return waiting && !said ? [{ key: waiting.since ?? '', index: null, value: this.page.value({ since: waiting.since }) }, ...ordered] : ordered;
+    return valueCards(this.page.rootId(), row.property, this.page.nodes(), this.draft()).map((card) => ({ ...card, key: card.value.since ?? '' }));
   });
   protected readonly footnote = computed(() => {
     const row = this.row();
@@ -85,10 +78,6 @@ export class PropertyPanel {
   protected addToTemplate(): void {
     const row = this.row();
     if (row) void this.page.addToTemplate(row.property.name, row.property.holds);
-  }
-
-  private ordered(row: RootRow): Card[] {
-    return latestFirst(this.page.rootId(), row.property, this.page.nodes()).map(({ value, index }) => ({ key: value.since ?? '', index, value }));
   }
 
   protected otherText(): string {
@@ -108,13 +97,9 @@ export class PropertyPanel {
   protected choose(card: Card, since: string | null): void {
     const row = this.row();
     if (!row || since === card.value.since) return;
-    const other = takenSince(row.property, card.index, since);
-    if (other) {
-      const where = this.page.nodes().find((node) => node.id === resolvePath(this.page.rootId(), since ?? ''))?.code ?? this.since.always;
-      this.clash.set({ card, since, now: words(other), where });
-      return;
-    }
-    this.move(card, since);
+    const taken = sinceTaken({ root: this.page.rootId(), nodes: this.page.nodes() }, row.property, card.index, since);
+    if (taken) this.clash.set({ card, since, ...taken });
+    else this.move(card, since);
   }
 
   private move(card: Card, since: string | null): void {

@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use super::{JoinSide, Joined, Piece, line_changes, lines_of};
-use crate::diff::Change;
+use crate::base::diff::Change;
 
 /// One passage in the file as it is now.
 #[derive(Debug, Clone, PartialEq, Eq)]

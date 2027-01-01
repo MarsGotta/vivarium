@@ -9,9 +9,8 @@ const ROWS = ['Row', 'SideRow', 'Card'];
 
 /** Drawn disabled on purpose, each by a decision or a board. */
 const DRAWN_ON_PURPOSE = [
-  'screens/OutlineDocument.tsx: IconButton disabled', // «Episodio»: mobile-plan, «The links»
-  'screens/Write.tsx: IconButton disabled', // the writing bar's «Más»
-  'screens/bring-in-parts.tsx: WaitButton disabled', // `iPhoneTraerArbol`: what needs the Mac while it is away
+  'features/documents/outline/OutlineDocument.tsx: IconButton disabled', // «Episodio»: mobile-plan, «The links»
+  'features/bring-in/bring-in-parts.tsx: WaitButton disabled', // `iPhoneTraerArbol`: what needs the Mac while it is away
 ];
 
 const src = join(__dirname, '../src');

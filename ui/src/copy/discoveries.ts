@@ -22,7 +22,6 @@ export const discoveries = {
   undecided: 'Sin decidir dónde',
   look: 'Para mirar',
   draft: 'borrador',
-  publishedMark: 'publicada',
   choose: 'Elegir dónde',
   learns: '{name} se entera.',
   learnsMany: '{names} se enteran.',

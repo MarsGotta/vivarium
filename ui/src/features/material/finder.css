@@ -1,0 +1,54 @@
+:host {
+  display: block;
+  flex: none;
+  min-width: 0;
+}
+
+/* One field with the filters as chips inside it and how many lines answer at its end (Canon). */
+.finder {
+  display: flex;
+  align-items: center;
+  gap: var(--vv-s2);
+  max-width: var(--vv-canon-measure);
+}
+
+.finder ki-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* At rest the field is drawn as Canon draws it, a quiet line, never as if it had the focus. */
+  --ki-input-rest-border: var(--vv-line-2);
+  --ki-input-outlined-border: var(--vv-line-2);
+  --ki-input-hover-border: var(--vv-ink-4);
+  /* What the field asks for is lighter than the count beside it, so that it never reads as typed text (Canon). */
+  --ki-input-rest-placeholder-fg: var(--vv-ink-4);
+  --ki-input-outlined-placeholder-fg: var(--vv-ink-4);
+  --ki-input-hover-placeholder-fg: var(--vv-ink-4);
+  --ki-input-focus-placeholder-fg: var(--vv-ink-4);
+}
+
+/* A filter not set yet: offered quietly, with a light edge. */
+.vv-chip.offer {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vv-line-2);
+  color: var(--vv-ink-3);
+}
+
+.lens {
+  width: 15px;
+  height: 15px;
+  color: var(--vv-ink-3);
+}
+
+.vv-chip {
+  min-height: 22px;
+  cursor: pointer;
+}
+
+.count {
+  white-space: nowrap;
+}
+
+/* The menu is a layer: at rest it takes no place beside the field, which ends where the lines do. */
+.finder > ki-menu {
+  position: absolute;
+}

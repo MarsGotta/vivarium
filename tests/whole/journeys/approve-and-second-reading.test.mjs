@@ -1,12 +1,13 @@
-// gdd:second-1 … second-21 — E83, E84 — A part is approved at once, or read first by another model that leaves comments only.
+// gdd:second-1 … second-23 — E83, E84 — A part is approved at once, or read first by another model that leaves comments only.
 // AprobarEstados draws each state. Nothing the reading says, or fails to say, keeps the part from being approved.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DRAFT, requestDraft } from '../support/ai-drafts.mjs';
-import { makeChatSpace } from '../support/chat.mjs';
+import { makeChatSpace, sendChat } from '../support/chat.mjs';
 import { openDeliveries, pressDelivery } from '../support/deliveries.mjs';
 import { DICTIONARY } from '../support/language.mjs';
 import { PART_2 } from '../support/paths.mjs';
@@ -140,6 +141,34 @@ test('second-7 · when it cannot read, the card says why and offers it again, th
     await press(browser, 'Que la lea Claude');
     await cardOf(browser, 'Claude la ha leído y deja 1 comentario');
     assert.equal(comments(space)[0].model, 'claude');
+  }));
+
+test('second-22 · asked while the AI answers in the chat, the card says that it is busy, and it can be asked again', () =>
+  withReading({ space: makeChatSpace(), claude: { review: 'chat-thinking' }, open: openComments }, async ({ browser, space, claude }) => {
+    await page(browser, 'click', 'Chat', 'panel');
+    await sendChat(browser, '¿Qué falla en la parte?');
+    await eventually(() => claude.saw('chat-message'), Boolean, { message: 'the reply is under way' });
+    await approve(browser);
+    const card = await cardOf(browser, 'Codex no ha podido leerla');
+    assert.equal(card.body, 'La IA está con otra cosa en este momento. No hay comentarios a medias y la parte sigue en borrador.');
+    assert.deepEqual([statusOf(space), readings(space)], ['draft', []]);
+    claude.finish();
+    // Asking for the reading took the panel to the comments.
+    await page(browser, 'click', 'Chat', 'panel');
+    const writing = () => browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input')?.status);
+    await eventually(writing, (status) => status === 'idle', { message: 'the end of the reply' });
+    await press(browser, 'Volver a intentarlo');
+    await approved(space);
+  }));
+
+test('second-23 · what reads the part ends with Vivarium, even when Vivarium is killed', () =>
+  withReading(held, async ({ app, browser, claude }) => {
+    const reader = `${path.dirname(claude.env.SHELL)}/codex exec`;
+    const readers = () => execFileSync('ps', ['-A', '-o', 'command='], { encoding: 'utf8' }).split('\n').filter((line) => line.includes(reader));
+    await approve(browser);
+    await eventually(readers, ({ length }) => length > 0, { message: 'Codex reading the part' });
+    await app.crash();
+    await eventually(readers, ({ length }) => length === 0, { message: 'nothing left of it' });
   }));
 
 test('second-8 · at its limit the other model comes first, and «Aprobar sin lectura» approves', () =>
@@ -287,6 +316,17 @@ test('second-16 · putting back the text she approved makes the part approved ag
     await rubOut(browser, 3);
     await approved(space);
     assert.equal((await noCard(browser)).badge, 'Aprobada');
+  }));
+
+test('second-22 · an approved part is a draft again, too, when she keeps her text over what another program wrote', () =>
+  withReading({ status: 'approved' }, async ({ browser, space }) => {
+    await unlock(browser);
+    await typeAtEnd(browser, 0, ' Y calló.');
+    writeFileSync(path.join(space, PART_2), `${bytes(space, PART_2)}\nLa marea subió.\n`);
+    await page(browser, 'click', 'Mantener la mía', 'dialog');
+    await cardOf(browser, CHANGED);
+    assert.equal((await until(browser, (shown) => shown.badge === 'Borrador', 'the badge')).offered, true);
+    assert.deepEqual([statusOf(space), bytes(space, PART_2).includes('Y calló.'), bytes(space, PART_2).includes('La marea subió.')], ['draft', true, false]);
   }));
 
 test('second-17 · «Seguir en borrador» on a changed part leaves it a draft like any other', () =>

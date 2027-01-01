@@ -1,0 +1,25 @@
+.body {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+/* The one that deletes is drawn smaller than the others (PropEstados). */
+dialog[data-branch-dialog='delete'] {
+  width: min(352px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: var(--vv-r-lg);
+  box-shadow: var(--vv-shadow-pop);
+}
+
+dialog[data-branch-dialog='delete'][open] {
+  gap: 6px;
+}
+
+dialog[data-branch-dialog='delete'] h2 {
+  font-size: 14px;
+}
+
+dialog[data-branch-dialog='delete'] .actions {
+  margin-top: 8px;
+}

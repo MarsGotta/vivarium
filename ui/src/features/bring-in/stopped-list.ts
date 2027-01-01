@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { StoppedCard } from './stopped-card';
 
 /** The conversions a closed Vivarium left halfway, each with its resume and undo. */

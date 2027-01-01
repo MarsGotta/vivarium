@@ -6,8 +6,8 @@ import { tokens as progress } from '@kimen/react-native/theme/onmars/ki-progress
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { PhoneBranches } from '../src/screens/Branches';
-import { Sidebar } from '../src/shell/wide';
+import { PhoneBranches } from '../src/features/tree/Branches';
+import { Sidebar } from '../src/shell/sidebar';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import resume from './payloads/resume-tidewater.json';
 import status from './payloads/space-status.json';
@@ -16,8 +16,8 @@ import view from './payloads/work-tidewater.json';
 const mockPush = jest.fn();
 const work = status.works.find((item) => item.id === 'tidewater')!;
 const mockState = { space: {}, reading: { works: [work], views: { tidewater: view }, resumes: { tidewater: resume } }, current: work };
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockState }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockState }));
 jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
   router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args), back: jest.fn() },
@@ -54,7 +54,7 @@ test('the «Seguir en…» card opens the part she follows', () => {
 
 test('on the iPad’s author menu «Guía de práctica» opens the guide', () => {
   const tree = make(
-    <Sidebar title="Tidewater" tree={null} mode="ramas" author="Autora" onMode={() => undefined} onHide={() => undefined}>
+    <Sidebar title="Tidewater" tree={null} mode="ramas" author="Autora" onMode={() => undefined} onHide={() => undefined} cloud={{ icon: 'cloud', word: '' }}>
       {null}
     </Sidebar>,
   );

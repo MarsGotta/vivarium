@@ -2,15 +2,21 @@
 //! in the page's order, its connections, who knows it and its text, as they stand at one branch or
 //! with all their history. Never a key of the file.
 
+use std::path::Path;
+
+use serde::Serialize;
+use ts_rs::TS;
 use vivarium_core::{
     Data, Dated, Holds, Kit, Labelled, Property, PropertyValue, READER, Template, holding,
-    properties_of, read_connections, read_front, read_label, same_property, split,
+    properties_of, read_connections, read_front, read_label, read_properties, same_property, split,
     unread_properties,
 };
 
 use super::{RootSource, Telling, kept_from_team, reference_path, root_sources, turned, withheld};
+use crate::kit::templates;
+use crate::roots::property_views::{ConnectionView, PropertyValueView, RootProperties};
+use crate::roots::{self, property_views as views};
 use crate::store::Directory;
-use crate::templates;
 use crate::tree::{self, Locations, Node};
 
 /// What the pages of a work's roots are told with.
@@ -508,5 +514,219 @@ fn stance(word: &str) -> String {
     match word {
         "not-yet" => "does not know yet".to_owned(),
         other => other.to_owned(),
+    }
+}
+
+pub(crate) const DESCRIPTION: &str = "description";
+
+pub(crate) const SOURCES: &str = "sources";
+
+/// One of the places a root says its values come from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootSourceView {
+    /// What a value names it with.
+    pub id: String,
+    /// The path it is at, as the file writes it.
+    pub resource: String,
+}
+
+/// A root's line and its sources.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RootPageData {
+    /// «En una línea», empty when the root says none.
+    pub description: String,
+    /// The sources that have an id.
+    pub sources: Vec<RootSourceView>,
+    /// The connections other roots write towards this one, so that both pages show them (E141).
+    pub incoming: Vec<IncomingConnection>,
+    /// The properties of other roots that link this one, which shows on both pages (P6).
+    pub linked_from: Vec<IncomingLink>,
+    /// What this root knows or suspects, as the roots that keep it say it.
+    pub knows: Vec<IncomingKnowledge>,
+}
+
+/// What a root keeps about another knowing it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomingKnowledge {
+    /// The root that keeps it.
+    pub from: String,
+    /// Every value it has had for this one, in the order of the file.
+    pub values: Vec<PropertyValueView>,
+}
+
+/// A property of another root that names this one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomingLink {
+    /// The root that has the property.
+    pub from: String,
+    /// The name of the property.
+    pub property: String,
+}
+
+/// A connection written on another root's file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomingConnection {
+    /// The root that writes it.
+    pub from: String,
+    /// The connection, as that file writes it.
+    pub connection: ConnectionView,
+}
+
+/// A property some root of the work has, and what it holds there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UsedProperty {
+    /// Its name.
+    pub name: String,
+    /// What it holds.
+    pub holds: String,
+}
+
+pub(crate) fn page_of(source: &str) -> RootPageData {
+    let turned = roots::turned(source);
+    let Some(data) = read_front(split(&turned).front) else {
+        return RootPageData {
+            description: String::new(),
+            sources: Vec::new(),
+            incoming: Vec::new(),
+            linked_from: Vec::new(),
+            knows: Vec::new(),
+        };
+    };
+    let word = |one: &Data, name: &str| one.get(name).and_then(Data::word);
+    let sources = data.get(SOURCES).map_or(&[][..], Data::items);
+    RootPageData {
+        description: word(&data, DESCRIPTION).unwrap_or_default(),
+        sources: sources
+            .iter()
+            .filter_map(|one| {
+                Some(RootSourceView {
+                    id: word(one, "id")?,
+                    resource: word(one, "resource")?,
+                })
+            })
+            .collect(),
+        incoming: Vec::new(),
+        linked_from: Vec::new(),
+        knows: Vec::new(),
+    }
+}
+
+/// The roots but `root_id` as the lists of a page read them: each one's id and its front matter in the
+/// new format. The three lists are made of one reading.
+pub(crate) fn other_fronts(roots: Vec<RootSource>, root_id: &str) -> Vec<(String, String)> {
+    roots
+        .into_iter()
+        .filter(|root| root.id != root_id)
+        .map(|root| {
+            let turned = roots::turned(&root.source);
+            let front = split(&turned).front.to_owned();
+            (root.id, front)
+        })
+        .collect()
+}
+
+/// The connections the other roots of the work write towards `root_id`.
+pub(crate) fn incoming(others: &[(String, String)], root_id: &str) -> Vec<IncomingConnection> {
+    let mut found = Vec::new();
+    for (id, front) in others {
+        for one in read_connections(front) {
+            let view = views::connection(&one);
+            let target = roots::reference_path(id, &view.with);
+            if target.as_deref() == Some(Path::new(root_id)) {
+                found.push(IncomingConnection {
+                    from: id.clone(),
+                    connection: view,
+                });
+            }
+        }
+    }
+    found
+}
+
+/// The properties of the other roots that hold a root and say this one.
+pub(crate) fn linked_from(others: &[(String, String)], root_id: &str) -> Vec<IncomingLink> {
+    let mut found = Vec::new();
+    for (id, front) in others {
+        let names =
+            |word: &String| roots::reference_path(id, word).as_deref() == Some(Path::new(root_id));
+        found.extend(
+            read_properties(front)
+                .into_iter()
+                .filter(|one| one.holds == Holds::Root)
+                .filter(|one| {
+                    one.values
+                        .iter()
+                        .flat_map(|value| value.words())
+                        .any(|word| names(&word))
+                })
+                .map(|one| IncomingLink {
+                    from: id.clone(),
+                    property: one.name,
+                }),
+        );
+    }
+    found
+}
+
+/// What the other roots say this one knows.
+pub(crate) fn knows(others: &[(String, String)], root_id: &str) -> Vec<IncomingKnowledge> {
+    let mut found = Vec::new();
+    for (id, front) in others {
+        let values: Vec<_> = read_properties(front)
+            .iter()
+            .filter(|one| one.holds == Holds::WhoKnows)
+            .flat_map(|one| views::property(one).values)
+            .filter(|value| {
+                let who = value
+                    .who
+                    .as_deref()
+                    .and_then(|who| roots::reference_path(id, who));
+                who.as_deref() == Some(Path::new(root_id))
+            })
+            .collect();
+        if !values.is_empty() {
+            found.push(IncomingKnowledge {
+                from: id.clone(),
+                values,
+            });
+        }
+    }
+    found
+}
+
+/// A root after a property was taken out of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RemovedProperty {
+    /// What the root says now.
+    pub properties: RootProperties,
+    /// What to take the removal back with.
+    pub undo: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::roots::page::page_of;
+    use crate::roots::property_views::change::described;
+
+    #[test]
+    fn the_line_and_the_sources_are_read_and_the_line_is_written_alone() {
+        let file = "---\ntype: Character\ntitle: Nora\nsources:\n  - { id: a1, resource: ../../branches/one.md }\n  - resource: ../../branches/two.md\n---\ntext\n";
+        let page = page_of(file);
+        assert_eq!(page.description, "");
+        assert_eq!(page.sources.len(), 1);
+        let front = "---\ntype: Character\ntitle: Nora\n---\n";
+        let said = described(front, "Keeps the key").unwrap_or_default();
+        assert_eq!(
+            said,
+            "---\ntype: Character\ntitle: Nora\ndescription: Keeps the key\n---\n"
+        );
+        assert_eq!(described(&said, "").unwrap_or_default(), front);
     }
 }

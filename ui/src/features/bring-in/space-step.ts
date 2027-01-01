@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiAlert, KiButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { SpaceWork } from './space-work';
 import { Waits } from '../../shared/waits';
 

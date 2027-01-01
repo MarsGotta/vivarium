@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, computed, effect,
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../copy/es';
 import { waitedFor } from '../rules/waits';
-import { AgentSigns } from '../state/agent-signs';
+import { AgentSigns } from '../engine/agent-signs';
 import { Copa } from './copa';
 import { waitClock } from './wait-clock';
 
@@ -18,9 +18,11 @@ import { waitClock } from './wait-clock';
   template: `
     <div class="line">
       <vv-copa [size]="line() ? 18 : 24" state="working" />
-      <span class="says" role="status">{{ says() }}</span>
-      @if (clock.stage() === 'long' || clock.stage() === 'stuck') { <span class="since" aria-hidden="true">{{ since() }}</span> }
-      @if (line() && stoppable()) {
+      <span class="reading">
+        <span class="says" role="status">{{ says() }}</span>
+        @if (clock.stage() === 'long' || clock.stage() === 'stuck') {&ngsp;<span class="since" aria-hidden="true">{{ since() }}</span>}
+      </span>
+      @if (line() && stoppable() && ownStop()) {
         <ki-button class="stop" variant="quaternary" size="xs" (click)="stopped.emit()"><ki-icon slot="start" name="square" />{{ copy.stop }}</ki-button>
       }
     </div>
@@ -35,7 +37,7 @@ import { waitClock } from './wait-clock';
       </div>
     } @else if (!line()) {
       <div class="bones" aria-hidden="true"><span class="vv-sk"></span><span class="vv-sk short"></span></div>
-      @if (stoppable()) {
+      @if (stoppable() && ownStop()) {
         <ki-button class="under" variant="quaternary" size="xs" (click)="stopped.emit()"><ki-icon slot="start" name="square" />{{ copy.stop }}</ki-button>
       }
     }
@@ -44,8 +46,8 @@ import { waitClock } from './wait-clock';
     :host { display: block; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
     .line { display: flex; align-items: center; gap: 10px; }
     :host([data-line]) .line { gap: 8px; }
-    .says { min-width: 0; overflow-wrap: anywhere; }
-    .since { flex: none; margin-left: -6px; white-space: pre; color: var(--vv-ink-3); }
+    .reading { min-width: 0; overflow-wrap: anywhere; }
+    .since { white-space: nowrap; color: var(--vv-ink-3); }
     .stop { margin-inline-start: auto; }
     .bones { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 0 34px; }
     .short { width: 82%; }
@@ -69,6 +71,8 @@ export class Thinking {
   readonly line = input(false, { transform: booleanAttribute });
   /** Whether it can be stopped from here. */
   readonly stoppable = input(false, { transform: booleanAttribute });
+  /** Whether it draws its own button: a chat's answer is stopped from the composer under it (Chat, EstadosChat). */
+  readonly ownStop = input(true, { transform: booleanAttribute });
   readonly stopped = output<void>();
   protected readonly copy = es.waits;
   protected readonly clock = waitClock();

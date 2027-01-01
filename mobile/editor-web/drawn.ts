@@ -1,7 +1,7 @@
 // The reading form of the blocks Vivarium draws (P20), for the phone: a chart, a figure and a form, from the desktop's own reading of
 // their fences. Nothing here writes: the block keeps the words the file has. A fence this cannot show whole stays as its words.
 import type { DrawnBlockOptions, Drawer } from '../../ui/src/editor/drawn-node';
-import { chartOf, figureOf, formOf, numberOf, fieldOf, type Chart } from '../../ui/src/rules/fence';
+import { chartOf, figureOf, formOf, numberOf, fieldOf, type Chart } from '../../ui/src/rules/documents/fence';
 
 function make(tag: string, name: string, said = ''): HTMLElement {
   const element = document.createElement(tag);

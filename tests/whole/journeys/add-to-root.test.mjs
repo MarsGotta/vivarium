@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { card, gone, openCard, openPart, pressIn, search, shows, toast } from '../support/add-to-root.mjs';
+import { drag, card, gone, openCard, openPart, pressIn, search, shows, toast } from '../support/add-to-root.mjs';
 import { launchApp } from '../support/app.mjs';
 import { inCanon, openCanon } from '../support/canon.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
@@ -14,6 +14,7 @@ import { openComments } from '../support/review-comments.mjs';
 import { enterFocus } from '../support/focus.mjs';
 import { offered, typeKeys } from '../support/insert.mjs';
 import { removeSpace, snapshot } from '../support/space.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 import { inRoots, NORA, openRoot, ROOTS } from '../support/roots.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -37,7 +38,7 @@ test('E68 · with the keyboard alone, ⇧⌘A ↵ ↵ keeps a sentence of a draf
   await shows(browser, 'Cerca de esta frase');
   await browser.keys(['Enter']);
   await shows(browser, 'Dato de la ficha');
-  await shows(browser, 'Será firme cuando la publiques.');
+  await shows(browser, 'Sale de 5 (II). Será firme cuando la publiques.');
   await browser.keys(['Enter']);
   await gone(browser);
   await noticed(browser, 'Añadido a Nora Vance');
@@ -49,6 +50,23 @@ test('E68 · with the keyboard alone, ⇧⌘A ↵ ↵ keeps a sentence of a draf
   assert.match(written, /\[\^1\]: \[[^\]]+\]\(\.\.\/\.\.\/branches\/ep3-harvest-festival\/ch-05-iris\/part-2\.md\), borrador/);
   assert.equal(read(space, `${CHAPTER}/part-2.md`), part, 'the text of the part never changes');
   await eventually(() => browser.execute(() => document.querySelector('.ProseMirror .vv-root-mark')?.getAttribute('aria-label') ?? ''), (label) => label.includes('Nora Vance'), { message: 'the mark in the margin' });
+  // AnadirRaizHecho: pointing at the mark shows what was kept, and the block's handle does not stand over it.
+  await (await browser.$('.ProseMirror .vv-root-mark')).moveTo();
+  // The webdriver moves the pointer without the events of coming onto and leaving an element.
+  const onMark = (name) => browser.execute((name) => document.querySelector('.ProseMirror .vv-root-mark').dispatchEvent(new PointerEvent(name)), name);
+  await onMark('pointerenter');
+  const pointed = await eventually(() => browser.execute(() => {
+    const mark = document.querySelector('.ProseMirror .vv-root-mark');
+    const box = mark.getBoundingClientRect();
+    const [name, kept] = mark.querySelectorAll('.vv-root-note > *');
+    return { name: name?.textContent ?? '', kept: kept?.textContent ?? '', onTop: mark.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+      handle: document.querySelector('.vv-handle')?.checkVisibility() ?? false };
+  }), (now) => now.name !== '', { message: 'the card of the mark' });
+  assert.deepEqual([pointed.name, pointed.onTop, pointed.handle], ['Nora Vance', true, true]);
+  assert.ok(pointed.kept.endsWith(SENTENCE) || pointed.kept.includes(SENTENCE), pointed.kept);
+  // The words of the card are never words of her text.
+  await onMark('pointerleave');
+  await eventually(() => browser.execute(() => document.querySelector('.vv-root-note') === null), Boolean, { message: 'the card gone' });
   await browser.keys(['Meta', 'z']);
   await eventually(() => read(space, NORA), (text) => text === before, { message: 'the root with its bytes again' });
   assert.equal(read(space, `${CHAPTER}/part-2.md`), part);
@@ -71,6 +89,7 @@ test('E69 · a name no root has makes one, born a draft with the part as its sou
   await shows(browser, 'Crear «El abrigo»…');
   await browser.keys(['Enter']);
   await shows(browser, 'Raíz nueva');
+  await shows(browser, 'Nace en borrador, con 5 (II) como fuente.');
   await shows(browser, 'Reconocer también «chaquetón»');
   await pressIn(browser, 'Objeto');
   await pressIn(browser, 'Crear raíz');
@@ -80,7 +99,7 @@ test('E69 · a name no root has makes one, born a draft with the part as its sou
   assert.match(written, /status: draft/);
   assert.match(written, /ch-05-iris\/part-2\.md/);
   assert.match(written, /x-vivarium-alias: \["chaquetón"\]/);
-  await pressIn(browser, 'Deshacer');
+  await pressIn(browser, 'Deshacer', 'vv-notices');
   await eventually(() => existsSync(path.join(space, made)), (there) => !there, { message: 'the new root gone' });
 }));
 
@@ -146,9 +165,30 @@ test('secret · «Alguien se entera aquí» writes who suspects it since the par
   await shows(browser, 'Cambia «Descubrimientos».');
   await pressIn(browser, 'Añadir');
   await noticed(browser, 'Añadido a Las cartas');
-  await until(space, LETTERS, 'certainty');
+  // Her «not yet» is something still to come with no place, so «Descubrimientos» keeps the moment: since this part, suspecting.
+  await until(space, LETTERS, 'value: suspects');
   const written = read(space, LETTERS);
-  assert.match(written, /iris-calloway\.md[\s\S]*part-2\.md[\s\S]*certainty[\s\S]*suspects/);
+  assert.match(written, /who: \.\.\/characters\/iris-calloway\.md\n\s+value: suspects\n\s+since: \S+part-2\.md/);
+  assert.doesNotMatch(written, /iris-calloway\.md\n\s+value: knows/);
+}));
+
+test('secret · who she chose to learn it stays chosen when «Descubrimientos» answers afterwards', () => inPart('Parte (II)', async (browser, space) => {
+  await slow(browser, 'discoveries', 5000);
+  await openCard(browser, 0, 'Iris caminaba delante, con las manos hundidas');
+  await search(browser, 'cartas');
+  await browser.keys(['Enter']);
+  await shows(browser, 'Alguien se entera aquí');
+  const who = () => browser.execute(() => {
+    const select = document.querySelector('vv-keep-options ki-select[label="Quién"]');
+    return { chosen: select?.value ?? '', offered: [...select?.querySelectorAll('ki-option') ?? []].map((option) => [option.textContent.trim(), option.getAttribute('value') ?? option.value]) };
+  });
+  const before = await eventually(who, ({ offered }) => offered.length > 0, { message: 'who can find it out' });
+  const nora = before.offered.find(([name]) => name === 'Nora Vance')[1];
+  assert.notEqual(before.chosen, nora, 'the words name Iris');
+  await choose(browser, 'Quién', nora);
+  await eventually(() => answersHeld(browser), (held) => held > 0, { message: '«Descubrimientos» answering, its answer still held' });
+  const after = await eventually(who, ({ offered }) => offered.length > before.offered.length, { message: 'who reads, once «Descubrimientos» answers', timeout: 10_000 });
+  assert.equal(after.chosen, nora);
 }));
 
 /** Every file of the space but the root that is written to and what Vivarium can rebuild. */
@@ -171,7 +211,7 @@ test('root page · what a field shows is not drawn again in the text, and editin
     field: document.querySelector('vv-property-list')?.innerText ?? '',
   }));
   const shown = await eventually(drawn, ({ text, field }) => field.includes('añadido ahora') && !text.includes(SENTENCE), { message: 'the fact in its field only' });
-  assert.match(shown.field, /borrador · añadido ahora/);
+  assert.match(shown.field, /De 5 \(II\)\s*borrador · añadido ahora/, 'the part it came from, as AnadirRaizFicha names it');
   assert.doesNotMatch(shown.text, /\[\^1\]|borrador/);
   await browser.execute(() => {
     const paragraph = [...document.querySelectorAll('.vv-prose > p')].find((node) => node.offsetParent !== null);
@@ -214,7 +254,7 @@ test('published part · a protected text takes it too, and what comes from it en
   await openCard(browser, 1, 'Nora la esperaba en la cocina, con la radio encendida');
   await search(browser, 'Nora Vance');
   await browser.keys(['Enter']);
-  await shows(browser, 'publicada: entra como firme.');
+  await shows(browser, 'Sale de 5 (I), publicada: entra como firme.');
   await pressIn(browser, 'Añadir');
   await noticed(browser, 'Añadido a Nora Vance');
   await until(space, NORA, 'con la radio encendida');
@@ -223,26 +263,6 @@ test('published part · a protected text takes it too, and what comes from it en
   // No text of the work changed, so there is no revision of the published part in the Cuaderno, nor any other file.
   assert.deepEqual(others(space, NORA), rest);
 }));
-
-/** Selects `words` wherever they are drawn under `selector` and lets go of the pointer, as dragging over them does. */
-const drag = (browser, selector, words) => eventually(() => browser.execute((selector, words) => {
-  const roots = [...document.querySelectorAll(selector)];
-  while (roots.length) {
-    const root = roots.shift();
-    for (const node of root.childNodes) {
-      const at = node.nodeType === 3 ? node.data.indexOf(words) : -1;
-      if (at >= 0) {
-        // Base and extent reach into a shadow tree, as a drag of the pointer does; a range added by hand does not.
-        getSelection().setBaseAndExtent(node, at, node, at + words.length);
-        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-        return true;
-      }
-      if (node.nodeType === 1) roots.push(node, ...(node.shadowRoot ? [node.shadowRoot] : []));
-    }
-    if (root.shadowRoot) roots.push(root.shadowRoot);
-  }
-  return false;
-}, selector, words), Boolean, { message: `«${words}» selected` });
 
 test('canon · words of a canon document are kept with a link to it, as no draft', () => inCanon(async (browser, space) => {
   await openCanon(browser);

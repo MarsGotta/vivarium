@@ -1,10 +1,8 @@
 //! Searching canon: who said what to whom, and where. Names and words are matched without regard to
 //! case or accents.
 
-use unicode_normalization::UnicodeNormalization;
-
 use super::{Canon, Line};
-use crate::mentions::fold;
+use crate::base::letters::bare;
 
 /// What a search asks for; every part given must hold.
 #[derive(Debug, Clone, Default)]
@@ -17,16 +15,6 @@ pub struct Query {
     pub words: String,
     /// A scene or an episode, by title or anchor.
     pub scene: String,
-}
-
-/// A name or word without case, accents or the marks between words.
-#[must_use]
-pub fn fold_name(text: &str) -> String {
-    let plain: String = fold(text)
-        .nfd()
-        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-        .collect();
-    plain.nfc().collect()
 }
 
 /// Whether a label (a speaker as the transcript writes it) is one of `names`: the same name, or one that
@@ -43,7 +31,7 @@ fn is_named(label: Option<&str>, names: &[String]) -> bool {
 }
 
 fn tokens(text: &str) -> Vec<String> {
-    fold_name(text)
+    bare(text)
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .map(str::to_owned)
@@ -51,8 +39,8 @@ fn tokens(text: &str) -> Vec<String> {
 }
 
 fn says(text: &str, words: &str) -> bool {
-    let text = fold_name(text);
-    fold_name(words)
+    let text = bare(text);
+    bare(words)
         .split_whitespace()
         .all(|word| text.contains(word))
 }
@@ -61,12 +49,12 @@ fn in_scene(canon: &Canon, line: &Line, scene: &str) -> bool {
     if scene.trim().is_empty() {
         return true;
     }
-    let wanted = fold_name(scene);
+    let wanted = bare(scene);
     let (episode, own) = canon.place(line);
     [episode, own]
         .into_iter()
         .flatten()
-        .any(|found| found.id == scene || fold_name(&found.title).contains(wanted.trim()))
+        .any(|found| found.id == scene || bare(&found.title).contains(wanted.trim()))
 }
 
 /// The lines of a document that answer a query, in order.

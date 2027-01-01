@@ -6,16 +6,17 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Appearance, Dimensions, View } from 'react-native';
 import type { Conversation } from '@engine/bindings';
+import { pinClock as pinEngineClock } from 'vivarium-bridge';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
-import { useAi } from '../lib/ai-context';
-import { useHub } from '../lib/hub-context';
-import type { AiClient } from '../model/ai-client';
+import { useAi } from '../features/team/ai-context';
+import { useHub } from '../features/phone/hub-context';
+import type { AiClient } from '../features/team/ai-client';
 import { askSteps } from './steps';
-import { useSpace } from '../lib/space-context';
-import { useSync } from '../lib/use-sync';
-import { nowIso, pinClock, today } from '../model/clock';
-import { Waiting } from '../screens/PairingSheet';
+import { useSpace } from '../space/space-context';
+import { useSync } from '../features/phone/use-sync';
+import { nowSeconds, pinClock, zoneSeconds } from '../platform/clock';
+import { Waiting } from '../features/phone/PairingSheet';
 import { usePalette } from '../theme/palette';
 import { note } from './note';
 import { useSearchSteps } from './search';
@@ -23,7 +24,7 @@ import { firstNote, runSteps } from './notes';
 import { buildOrientation, hold } from './orientation';
 import { parsePlan, type LaunchPlan } from './plan';
 import { AppModal } from '../ui/modal';
-import { Welcome } from '../screens/Welcome';
+import { Welcome } from '../features/library/Welcome';
 import { useStates } from './states';
 
 /** A launch's plan is carried out once per process: the effect below runs again whenever the hooks it uses change, and a second
@@ -51,7 +52,7 @@ export function E2eLaunch() {
   useEffect(() => {
     if (!plan?.notes || !space || notesTaken) return;
     notesTaken = true;
-    const done = runSteps(space, plan.notes, today(), nowIso());
+    const done = runSteps(space, plan.notes);
     note('notes-steps.json', { done });
     reload();
     syncNow('manual');
@@ -60,7 +61,7 @@ export function E2eLaunch() {
     const held = firstNote(state.conflicts);
     if (!plan?.choose || !held || settledNote) return;
     settledNote = true;
-    resolve(held.path, plan.choose, held.id);
+    void resolve(held.path, plan.choose, held.stamp, held.id);
     note('notes-choice.json', { ...held, choice: plan.choose });
   }, [plan, state.conflicts, resolve]);
   useSearchSteps(plan?.search);
@@ -86,7 +87,11 @@ export function E2eLaunch() {
     const plan = parsePlan(file.textSync());
     setPlan(plan);
     if (plan.steps) askSteps(plan.steps);
-    if (plan.now) pinClock(plan.now);
+    if (plan.now) {
+      // Both clocks: the one the pages read and the one the engine dates what she writes with.
+      pinClock(plan.now);
+      pinEngineClock(nowSeconds(), zoneSeconds());
+    }
     if (plan.scheme) Appearance.setColorScheme(plan.scheme);
     if (plan.work) choose(plan.work);
     // The same code the camera's scan reaches: only the way the text arrives differs.

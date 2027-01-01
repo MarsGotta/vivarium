@@ -1,4 +1,4 @@
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp } from './app.mjs';
 import { git, makeSpace, removeSpace } from './space.mjs';
@@ -52,6 +52,12 @@ function seedMaps(space) {
   utimesSync(path.join(space, episode, 'ch-05-iris/part-2.md'), later, later);
 }
 
+/** Makes the root `name` tell chapter 5, the one the work opens in. */
+export function tellChapter(space, name) {
+  const file = path.join(space, episode, 'ch-05-iris/branch.md');
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/\n---\n/, `\nx-vivarium-point-of-view: "/roots/characters/${name}.md"\n---\n`));
+}
+
 export function write(space, relative, header, body = '') {
   const file = path.join(space, relative);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -62,7 +68,7 @@ export function write(space, relative, header, body = '') {
 export async function openMap(browser) {
   await openAroundMap(browser);
   await page(browser, 'click', 'Todo', 'editor');
-  await eventually(() => browser.execute(() => document.querySelector('vv-map-controls .vv-seg [aria-pressed="true"]')?.textContent.trim()), (pressed) => pressed === 'Todo', { message: 'the whole map' });
+  await eventually(() => browser.execute(() => document.querySelector('vv-map-controls .vv-seg .chosen')?.textContent.trim()), (pressed) => pressed === 'Todo', { message: 'the whole map' });
   await eventually(() => nodes(browser), (names) => names.includes('Nora Vance'), { message: 'the general map nodes' });
 }
 

@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { KiBadge, KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { ZeedDecisionView, ZeedView } from '../../engine/bindings';
-import { decisionCount, plainOf, savedDay, viewDay, zeedParagraph } from '../../rules/document-views';
-import { DocumentViewsStore } from '../../state/document-views.store';
-import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
+import { decisionCount, plainOf, savedDay, viewDay, zeedParagraph } from '../../rules/documents/document-views';
+import { DocumentViewsStore } from '../../state/documents/document-views.store';
+import { PARAGRAPH_HOST } from '../../state/writing/paragraph-host';
+import type { NewParagraph } from '../../rules/documents/new-paragraph';
 import { DaysPipe, DocRuns } from './doc-prose';
 import { InPlace } from './in-place';
 import { Waits } from '../../shared/waits';

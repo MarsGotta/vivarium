@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton, KiIcon, KiTextarea } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
-import { closeDiff } from '../../rules/close-proposal';
-import { closeForm, withText } from '../../state/close-form';
-import { type PlaceRequest, WorkStore } from '../../state/work.store';
+import { closeDiff, herWords } from '../../rules/review/close-proposal';
+import { closeForm } from '../../state/review/close-form';
+import { type PlaceRequest, WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { Waits } from '../../shared/waits';
 
 /** One change proposed for a place that still tells a replaced version: the sentence and what it becomes. */
@@ -25,8 +26,9 @@ export class DecisionChange {
   protected readonly copy = es.cycleClose;
   protected readonly changes = computed(() => closeDiff(this.proposal().quote, this.proposal().edited ?? this.proposal().replacement));
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly form = closeForm(this.proposal, () => {
-    const [work, page] = [this.work.work()?.id, this.page()];
+    const [work, page] = [this.openWork.id(), this.page()];
     return { name: es.unsaved.where.decision, show: () => work && this.work.openRequested(work, page) };
   });
 
@@ -37,7 +39,7 @@ export class DecisionChange {
   protected choose(kind: 'accept' | 'reject'): void {
     const form = this.form();
     if (kind === 'accept') {
-      this.decision.emit({ kind, edited: form?.kind === 'accept' ? form.text : null });
+      this.decision.emit({ kind, edited: form?.kind === 'accept' ? herWords(form.text, this.proposal().replacement) : null });
     } else if (form?.kind === 'reject') {
       this.decision.emit({ kind, reason: form.text });
     } else {
@@ -47,7 +49,7 @@ export class DecisionChange {
 
   protected setText(value: string): void {
     const form = this.form();
-    if (form) this.form.set(withText(form, value));
+    if (form) this.form.set({ ...form, text: value });
   }
 
   protected cancel(event: Event): void {

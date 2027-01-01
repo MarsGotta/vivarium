@@ -17,41 +17,33 @@ Read `vivarium-domain` with this skill for the vocabulary and the principles. `v
 ui/              TypeScript · Angular · Kimen web components · TipTap
                    shows and asks; never reads files, never talks to models
                      │  typed commands and events, generated from Rust types
-src-tauri/       vivarium-app: Tauri wiring (commands, events, startup); no product logic
+src-tauri/       vivarium-app: Tauri wiring (commands, events, startup) and what only macOS can
+                   do (voices, dictation, spelling, Keychain, Trash); no product logic
                      │
-crates/engine/   vivarium-engine: capabilities, one module each, adapters at the edge
-                     │   talks to disk and git, SQLite, Claude Code, Codex, the MCP server,
-                     │   macOS voices, dictation, spellcheck
+crates/engine/   vivarium-engine: a folder for each domain, adapters at the edge
+                     │   talks to disk and git, SQLite, Claude Code, Codex, the MCP server
 crates/core/     vivarium-core: pure rules; no I/O, no async, no Tauri
 
 mobile/          the iPhone and iPad app (Expo) → crates/mobile (the bridge, no logic) → crates/engine
 ```
 
-The engine's modules are listed in `crates/engine/src/lib.rs`. The ones to know first:
+The engine is a folder for each **domain**, a part of the product that has its own knowledge. The commands of the app, the stores and the screens of the interface and the screens of the phone use the same names. They stand in one order. What a domain knows may use the ones before it and none of the ones after; its `api`, which answers for the whole app, may ask any of them:
 
-- `engine`: what the app calls, one file per capability, and the state of the open work;
-- `space`: the author space and its settings; `kit` and `species_kit`: what each kind of writing brings;
-- `tree`: branches and the work's documents;
-- `roots`;
-- `index`: graph, mentions, the project's health and every metric, craft included (metrics are queries to the index);
-- `comments`: comments, threads and anchors;
-- `language`: spelling and norm rules, chosen by the work's language, never by the kit;
-- `ai`: agent runs, model per task, the MCP server; `agent`: what the team is told and remembers; `proposed_changes`: applying what the author accepts;
-- `hub`, `sync` and `github`: the phone's channel, what travels, and the sign-in for the copy in the cloud;
-- `trouble_log`: the record of what goes wrong;
-- `voice`;
-- `migration`: bringing in an existing folder;
-- `store`: the single write path and versions;
-- `dictation` and `listen`.
+`base` · `store` · `kit` · `tree` · `text` · `roots` · `writing` · `notebook` · `material` · `language` · `voice` · `publishing` · `documents` · `story` · `team` · `search` · `library` · `bring_in` · `cloud` · `phone`
 
-The core holds the rules that need no outside world: the data types, mention detection, "who knows what at this branch", norm rules, craft metrics, proposal diff and apply, comment anchor resolution, offset conversion, and the Markdown parser and deterministic formatter.
+The table in `docs/architecture.md` says what each one knows. Inside a domain:
+
+- `<domain>.rs` and the files beside its `api` hold what it knows, as functions that receive what they need. They never name `crate::engine` nor any `api`;
+- `<domain>/api` holds the methods of `Engine` that answer for it: each takes the lock, asks those functions and gives back the answer. Its tests are in `<domain>/api/tests`.
+
+The core holds the rules that need no outside world: the data types, mention detection, "who knows what at this branch", norm rules, craft metrics, proposal diff and apply, comment anchor resolution, offset conversion, and the Markdown parser and deterministic formatter. It is a folder for each subject, in one order too, and a subject knows only the ones before it (`docs/architecture.md` lists them).
 
 ## The rules, and why
 
 1. **Dependencies point inward: ui → app → engine → core.**
    - The core names nothing from an outer ring: no Tauri, SQLite, git, process or filesystem types, not even in error types. That keeps the rules testable in microseconds and lets the outer rings change without touching them.
    - A separate crate keeps Tauri, SQLite and git out only while the form gate's dependency ban holds. The standard library stays reachable, so the core also never uses `std::fs`, `std::process`, `std::net`, `std::env`, threads or the system clock; time comes in as a parameter. If the core seems to need I/O or async, the design is wrong.
-   - `vivarium-engine` does not depend on `tauri` either. It reports events through one channel that `src-tauri` hands it at startup and forwards with `emit`, and it receives a main-thread executor the same way for the macOS APIs that need one. One channel to the app is not an event bus.
+   - `vivarium-engine` does not depend on `tauri` either. It reports events through one channel that `src-tauri` hands it at startup and forwards with `emit`, and it receives the same way what only macOS can do (`Services`, in `crates/engine/src/engine.rs`). One channel to the app is not an event bus.
 
 2. **Files are the only truth.** The author's Markdown files and the plain files under `.vivarium/` are what is real. The SQLite index is a cache that can be deleted and rebuilt at any time. Never store a fact only in the database, and never read a fact from it when deciding what to write. `vivarium-domain` lists the facts that are easy to put in the wrong place.
 
@@ -60,10 +52,11 @@ The core holds the rules that need no outside world: the data types, mention det
 4. **AI stays outside.** Claude Code and Codex are external processes. They get read access and the Vivarium MCP tools (read context, query the graph, submit proposals); they never write files. A proposal is data the engine stores; applying it is a core function that runs only when the author accepts. Everything an agent returns is untrusted input. `vivarium-engine` has the spawn and MCP rules.
 
 5. **Modules follow knowledge, not the order of steps.** Split by what a module knows (roots, branches, comments, voice), never by the steps of the writing cycle (resume, prepare, write, review, check, close). A module per step leaks the same knowledge into every step; a module per piece of knowledge hides it in one place.
+   - When a domain seems to need one that comes after it, whoever calls it passes in what it needs, or the piece moves to the domain that owns it. The order of the domains is not changed for one call.
 
 6. **Each module has a small public API and keeps the rest private.**
-   - In Rust, a module's internals are private (`mod` without `pub`); only its entry items are `pub(crate)` or `pub`, and other modules call that entry only. The compiler enforces privacy, and `unreachable_pub` only keeps `pub` honest. Nothing checks yet that one module avoids another's `pub(crate)` items, so reviewers do.
-   - In the UI, each feature folder exports only from its `index.ts`; the form gate enforces it.
+   - In Rust, a module's internals are private (`mod` without `pub`); only its entry items are `pub(crate)` or `pub`, and other modules call that entry only. The compiler enforces privacy, and `unreachable_pub` only keeps `pub` honest. `crates/engine/tests/architecture` fails when what a domain knows names a domain that comes after it or reaches for the engine's state, and when anything but `store` writes. That a domain uses only the entry of the ones before it, reviewers look at.
+   - In the UI, each domain's folder in `features/` exports only from its `index.ts`, and a layer looks only inwards. The form gate and `tests/whole/journeys/layers-rules.test.mjs` check it.
 
 ## How the UI and the engine talk
 
@@ -71,8 +64,8 @@ The core holds the rules that need no outside world: the data types, mention det
 - **Commands are thin.** `src-tauri` validates and forwards to one engine function. If a command has an `if` about the product, that logic belongs in the engine or the core.
 - **Types are written once in Rust and generated for TypeScript.** Never hand-write a duplicate on either side; a duplicate drifts silently.
   - The generator is `ts-rs`. After changing a payload, run `cargo run -p vivarium-app --example export_bindings`.
-  - Payload types live in `src-tauri` or at the engine module's entry, not in the core; the core does not depend on the generator crate.
-  - The generated file, `ui/src/engine/bindings.ts`, is committed. No gate notices a stale one: regenerate it yourself.
+  - Payload types live in the engine, in their domain: beside what makes them, or in its `payload.rs`. None is in the core, which does not depend on the generator crate.
+  - The generated file, `ui/src/engine/bindings.ts`, is committed. `src-tauri/tests/bindings.rs`, which the gate `rust-tests` runs, fails while it is stale.
 - **Offsets cross the boundary in one unit:** block id, start and end in UTF-16 code units of the block's plain text, the unit JavaScript strings use.
   - Rust works in UTF-8 bytes, and macOS spellcheck and speech in UTF-16; one core module converts between them.
   - The UI converts UTF-16 to ProseMirror positions in one helper, `ui/src/engine/offsets.ts`.
@@ -83,10 +76,13 @@ The core holds the rules that need no outside world: the data types, mention det
 | You are writing… | It goes in… |
 |---|---|
 | A rule that decides something from data already in memory | `crates/core` |
-| Something that reads or writes disk, git, SQLite, runs a process or talks to the OS | an engine module, at its edge |
-| Orchestration of a user action across modules | the engine module that owns the action's knowledge |
-| A Tauri command or event | `src-tauri`, calling one engine function |
-| What a screen shows and how it reacts | `ui/src/features/<feature>/`, its state in `ui/src/state/`, its plain rules in `ui/src/rules/` |
+| Something that reads or writes disk, git, SQLite or the network, or runs a process | the engine's domain that owns that knowledge, beside its `api` |
+| Something only macOS can do (voices, microphone, spelling, Keychain, Trash) | `src-tauri`, handed to the engine at startup if the engine needs it |
+| Something new the engine can be asked | a method in the `api` of its domain |
+| Orchestration of a user action across domains | the `api` of the domain that owns the action's knowledge |
+| A Tauri command | the file of its domain in `src-tauri/src/commands/`, calling one engine function, and its client in `ui/src/engine/client/` |
+| An event of the engine | the `event.rs` of its domain, its name in `src-tauri/src/events.rs`, and who hears it in `ui/src/engine/client/` |
+| What a screen shows and how it reacts | `ui/src/features/<domain>/`, its state in `ui/src/state/<domain>/`, its plain rules in `ui/src/rules/<domain>/` |
 | A generic visual component Kimen lacks | Kimen itself, not Vivarium (see `vivarium-ui`) |
 | Something only one kind of writing needs (fiction, technical…) | the kit's data, not code (see `vivarium-domain`) |
 

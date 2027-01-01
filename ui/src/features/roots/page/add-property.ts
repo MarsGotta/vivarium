@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, output, signal, viewChild } from '@angular/core';
 import { KiButton, KiIcon, KiIconButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { KINDS, type Kind, plainName } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { HoldsChips } from '../../templates';
-import { propertyName } from '../../../rules/root-page';
+import { KINDS, type Kind, plainName } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { HoldsChips } from '../templates';
+import { propertyName } from '../../../rules/roots/root-page';
 import { AddWhere, type Where } from './add-where';
 import { focusInside } from './focus';
 

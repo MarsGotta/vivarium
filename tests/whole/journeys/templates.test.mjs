@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { NORA, ROOTS, inRoots, openRoot, unfoldRootTypes } from '../support/roots.mjs';
 import { text } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, page } from '../support/ui.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const WORK = 'tidewater';
 const template = (name) => `${WORK}/templates/${name}.md`;
@@ -43,8 +45,8 @@ const dialog = (browser) => browser.execute(() => {
   return open ? `${open.getAttribute('heading') ?? open.heading} ${open.innerText}`.replace(/\s+/g, ' ').trim() : null;
 });
 const inDialog = async (browser, words) => click(browser, 'vv-template-dialogs ki-dialog ki-button', words);
-const toast = (browser) => shown(browser, 'vv-template-dialogs ki-toast');
-const takeBack = (browser) => click(browser, 'vv-template-dialogs ki-toast ki-button', 'Deshacer');
+const toast = (browser) => shown(browser, 'vv-notices ki-toast');
+const takeBack = (browser) => click(browser, 'vv-notices ki-toast ki-button', 'Deshacer');
 
 const rowNames = (browser) => browser.execute(() => [...document.querySelectorAll('vv-property-list .row button.name')].map((one) => one.textContent.trim()));
 
@@ -98,6 +100,32 @@ test('E143 · another template says first what the root gains and keeps, keeps w
   await eventually(() => rowNames(browser), (rows) => rows.includes('Edad') && rows.includes('Cómo habla'), { message: 'both on the page' });
   await takeBack(browser);
   await file(space, NORA, (source) => source === before, 'as it was');
+}));
+
+/** Goes to a part while `slow` holds back the answer to a change, and sees that the part is still there once it has come. */
+async function goesToAPartMeanwhile(browser) {
+  await eventually(() => answersHeld(browser), (held) => held > 0, { message: 'the change on its way' });
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await expandAll(browser);
+  await openBranch(browser, 'Parte (II)');
+  await eventually(() => answersHeld(browser), (held) => held === 0, { message: 'the change made' });
+  await sleep(1000);
+  assert.equal((await page(browser, 'editor')).title, 'Parte (II)', 'the part stays in the centre');
+}
+
+test('E143 · «Deshacer» does not bring the root back over the part she has gone to while it is taken back', () => inRoots(async (browser, space) => {
+  await openRoot(browser, 'Nora Vance');
+  const before = text(space, NORA);
+  await click(browser, 'vv-template-name button.name');
+  await click(browser, 'vv-template-name ki-menu-item', 'Cambiar de plantilla…');
+  await click(browser, 'vv-template-switch button.vv-chip', 'Colectivo');
+  await eventually(() => dialog(browser), (value) => /Conserva/.test(value ?? ''), { message: 'what it gains and keeps' });
+  await inDialog(browser, 'Cambiar');
+  await file(space, NORA, (source) => /^type: Group$/m.test(source), 'the other template');
+  await slow(browser, 'undo_template_change', 4000);
+  await takeBack(browser);
+  await goesToAPartMeanwhile(browser);
+  assert.equal(text(space, NORA), before, 'and the root is as it was');
 }));
 
 test('E144 · a property taken out of a template stays where it was written, and the order is that of every root', () => inRoots(async (browser, space) => {
@@ -228,6 +256,17 @@ test('E146 · a template is made as a copy, keeps its own course, and removing o
   await openRoot(browser, 'Nora Vance');
 }));
 
+test('navigation-3 · «Atrás» passes over a template deleted since', () => inRoots(async (browser, space) => {
+  await openRoot(browser, 'Nora Vance');
+  await openEditor(browser, 'Colectivo');
+  await click(browser, '#vv-template-more');
+  await click(browser, 'vv-template-editor ki-menu-item', 'Eliminar la plantilla…');
+  await eventually(() => Promise.resolve(existsSync(path.join(space, template('group')))), (there) => !there, { message: 'removed' });
+  await eventually(() => shown(browser, 'vv-template-list h1'), Boolean, { message: 'back on the list' });
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  await eventually(() => shown(browser, 'vv-root-head'), (value) => /Nora Vance/.test(value ?? ''), { message: 'one «Atrás» to the root she came from' });
+}));
+
 test('E147 · a root of a template the work does not know opens as blank, offers one and keeps what it does not understand', () => inRoots(async (browser, space) => {
   const harbour = `${ROOTS}/places/harbour.md`;
   writeFileSync(path.join(space, harbour), text(space, harbour).replace('type: Place', 'type: Song\nx-other: kept'));
@@ -241,6 +280,17 @@ test('E147 · a root of a template the work does not know opens as blank, offers
   await click(browser, 'vv-unknown-template ki-menu-item', 'Lugar');
   const source = await file(space, harbour, (value) => /^type: Place$/m.test(value), 'a template chosen');
   assert.match(source, /x-other: kept/);
+}));
+
+test('E147 · the template chosen for such a root does not bring it back over the part she has gone to meanwhile', () => inRoots(async (browser, space) => {
+  const harbour = `${ROOTS}/places/harbour.md`;
+  writeFileSync(path.join(space, harbour), text(space, harbour).replace('type: Place', 'type: Song'));
+  await openRoot(browser, 'El puerto');
+  await click(browser, '#vv-choose-template');
+  await slow(browser, 'change_root_template', 4000);
+  await click(browser, 'vv-unknown-template ki-menu-item', 'Lugar');
+  await goesToAPartMeanwhile(browser);
+  assert.match(text(space, harbour), /^type: Place$/m);
 }));
 
 test('P26 · the «+» offers the four most used, the rest under «Más plantillas», and only the groups with a root show', () => inRoots(async (browser) => {

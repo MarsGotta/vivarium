@@ -59,11 +59,8 @@ impl Space {
         let written = self.engine.open_root(work, root).and_then(|view| {
             let edits = RootEdits {
                 dropped,
-                blocks: None,
-                fields: Vec::new(),
-                records: Vec::new(),
                 aliases,
-                confirm: None,
+                ..RootEdits::default()
             };
             self.engine.save_root(work, root, &view.revision, edits)
         });
@@ -80,26 +77,25 @@ impl Space {
 
     /// A note of the author's, the resolution of a comment, the acceptance of a proposal, its rejection or the deletion of a
     /// comment (`CommentAction` as JSON), over the revision the cards were read from (`CommentReceipt`). Accepting changes the
-    /// author's prose only because she pressed «Aceptar» on that very proposal. `date` is `YYYY-MM-DD` and `at` an RFC 3339 time.
+    /// author's prose only because she pressed «Aceptar» on that very proposal.
     pub fn comment_action(
         &self,
         work_id: String,
         part_id: String,
         revision: String,
         action_json: String,
-        date: String,
-        at: String,
     ) -> Result<Reviewed, MobileError> {
         let action: CommentAction = decoded(&action_json)?;
-        Ok(reviewed(self.engine.comment_action(
-            &work_id, &part_id, &revision, action, &date, &at,
-        )))
+        Ok(reviewed(
+            self.engine
+                .comment_action(&work_id, &part_id, &revision, action),
+        ))
     }
 
     /// The norm check of the open part, as saved (`NormReport`): the slips, the craft of the same bytes and whether the check was
     /// noted in the work's decision log. No model and no network; the part is not written.
-    pub fn check_norm(&self, work_id: String, part_id: String, date: String) -> Reviewed {
-        reviewed(self.engine.check_norm(&work_id, &part_id, &date))
+    pub fn check_norm(&self, work_id: String, part_id: String) -> Reviewed {
+        reviewed(self.engine.check_norm(&work_id, &part_id))
     }
 
     /// The readings she last marked for the AI to make (`string[]`, or null until her first choice), or `next_json` to mark them.
@@ -169,8 +165,8 @@ impl Space {
 
     /// Unlocks the open part's approved, scheduled or published text until the author leaves it (`UnlockReceipt`). The engine
     /// writes it in the decision log first: it is never granted unrecorded.
-    pub fn unlock_part(&self, work_id: String, part_id: String, date: String) -> Reviewed {
-        reviewed(self.engine.unlock_branch(&work_id, &part_id, &date))
+    pub fn unlock_part(&self, work_id: String, part_id: String) -> Reviewed {
+        reviewed(self.engine.unlock_branch(&work_id, &part_id))
     }
 
     /// Marks the open part as published, with the words the editor holds, in one write (`PublishReceipt`). Vivarium publishes
@@ -182,14 +178,14 @@ impl Space {
         part_id: String,
         edits_json: Option<String>,
         base: String,
-        date: String,
         review_json: Option<String>,
     ) -> Result<Reviewed, MobileError> {
         let edits: Option<Vec<BlockEdit>> = optional(edits_json.as_deref())?;
         let review: Option<CommentEditState> = optional(review_json.as_deref())?;
-        Ok(reviewed(self.engine.publish_branch(
-            &work_id, &part_id, edits, &base, &date, review,
-        )))
+        Ok(reviewed(
+            self.engine
+                .publish_branch(&work_id, &part_id, edits, &base, review),
+        ))
     }
 
     /// Where the names of the roots are in changed paragraphs of the open part (`MentionMark[]`), from `MentionParagraph[]`. The

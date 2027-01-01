@@ -2,18 +2,22 @@
 // (the caret, the steps of the undo history) is mapped through the change instead of being thrown away.
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
-import { BLOCK_ID } from '../rules/blocks';
+import { BLOCK_ID, FIXED } from '../rules/writing/blocks';
+import { MARK_ID } from '../rules/writing/release';
 
 /** The most pairs of blocks the matching weighs; beyond it the stretch that differs is replaced whole. */
 const MATCH_LIMIT = 250_000;
 
 type Op = { kind: 'keep'; from: ProseNode; to: ProseNode } | { kind: 'drop'; from: ProseNode } | { kind: 'add'; to: ProseNode };
 
+/** What the engine calls a block and the line of its mark. */
+const NAMES = [BLOCK_ID, MARK_ID];
+
 /** Whether two blocks hold the same thing: the engine numbers its blocks again each time it opens a part, so ids do not count. */
 function same(a: ProseNode, b: ProseNode): boolean {
   if (a.type !== b.type || !a.content.eq(b.content)) return false;
   const keys = new Set([...Object.keys(a.attrs), ...Object.keys(b.attrs)]);
-  keys.delete(BLOCK_ID);
+  for (const name of NAMES) keys.delete(name);
   return [...keys].every((key) => JSON.stringify(a.attrs[key]) === JSON.stringify(b.attrs[key]));
 }
 
@@ -90,6 +94,14 @@ function middle(before: readonly ProseNode[], after: readonly ProseNode[]): Op[]
   return ops;
 }
 
+/** Gives the block at `pos` the names in `attrs`, and changes nothing else of it. */
+function nameBlock(tr: Transaction, pos: number, block: ProseNode, attrs: ProseNode['attrs']): void {
+  for (const name of NAMES) {
+    const next: unknown = attrs[name] ?? null;
+    if ((block.attrs[name] ?? null) !== next) tr.setNodeAttribute(pos, name, next);
+  }
+}
+
 /**
  * Edits `tr` so that its document becomes `next`: blocks that only moved their place in the engine's numbering keep their
  * place in the editor and take the engine's id, blocks that came are inserted, and blocks that went are deleted.
@@ -98,7 +110,7 @@ export function blockwise(tr: Transaction, doc: ProseNode, next: ProseNode): Tra
   let pos = 0;
   for (const op of operations(children(doc), children(next))) {
     if (op.kind === 'keep') {
-      if (op.from.attrs[BLOCK_ID] !== op.to.attrs[BLOCK_ID]) tr.setNodeAttribute(pos, BLOCK_ID, op.to.attrs[BLOCK_ID]);
+      nameBlock(tr, pos, op.from, op.to.attrs);
       pos += op.from.nodeSize;
     } else if (op.kind === 'drop') {
       tr.delete(pos, pos + op.from.nodeSize);
@@ -107,5 +119,39 @@ export function blockwise(tr: Transaction, doc: ProseNode, next: ProseNode): Tra
       pos += op.to.nodeSize;
     }
   }
+  return tr;
+}
+
+/**
+ * Edits `tr` so that its blocks are called as in `file`, what the engine holds now, and still say what they say: each takes the
+ * name of the one that says the same, or of the one of its kind it stands in the place of. One the file has no name for gets a new
+ * one, as its own may be another block's there.
+ */
+export function renamed(tr: Transaction, doc: ProseNode, file: ProseNode, newId: () => string): Transaction {
+  let pos = 0;
+  let mine: { pos: number; block: ProseNode }[] = [];
+  let theirs: ProseNode[] = [];
+  const settle = (): void => {
+    for (const { pos: at, block } of mine) {
+      const place = theirs.findIndex((other) => other.type === block.type && block.type.name !== FIXED);
+      const [other] = place < 0 ? [] : theirs.splice(place, 1);
+      nameBlock(tr, at, block, other?.attrs ?? { [BLOCK_ID]: newId() });
+    }
+    mine = [];
+    theirs = [];
+  };
+  for (const op of operations(children(doc), children(file))) {
+    if (op.kind === 'add') {
+      theirs.push(op.to);
+      continue;
+    }
+    if (op.kind === 'drop') mine.push({ pos, block: op.from });
+    else {
+      settle();
+      nameBlock(tr, pos, op.from, op.to.attrs);
+    }
+    pos += op.from.nodeSize;
+  }
+  settle();
   return tr;
 }

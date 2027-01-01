@@ -1,10 +1,12 @@
 /* «Dónde estamos» as DocDonde draws it: every value is the board's own (its <style> and its inline styles), on the
    canvas's tokens. State is drawn by shape (full, ring, dashed, empty), never by colour; colour marks a decision only. */
-:host { display: block; background: var(--vv-paper); color: var(--vv-ink); font-family: var(--vv-font-ui); }
+/* The view takes the whole pane: its page scrolls, and the detail of what is pressed stands at its right. */
+:host { position: relative; display: flex; flex: 1 1 0; min-height: 0; background: var(--vv-paper); color: var(--vv-ink); font-family: var(--vv-font-ui); container: where / inline-size; }
 :host([hidden]) { display: none; }
 
-.dw-wrap { max-width: calc(1040px * max(1, var(--vv-text-scale, 1))); margin: 0 auto; padding: 22px 32px 32px; }
-.dw-wrap.state { display: flex; align-items: center; gap: 12px; padding-bottom: 22px; }
+.dw-page { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--vv-ink-4) transparent; container: page / inline-size; }
+.dw-wrap { max-width: calc(1040px * max(1, var(--vv-text-scale, 1))); margin: 0 auto; padding: 22px 32px min(96px, 25vh); }
+.dw-wrap.state { display: flex; align-items: center; gap: 12px; }
 .dw-wrap.state p { margin: 0; }
 
 .bar { margin: 0; display: flex; align-items: center; gap: 6px; }
@@ -15,3 +17,13 @@
 .dw-hero { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; margin-top: 14px; }
 .dw-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
 .dw-hero.single, .dw-grid.single { grid-template-columns: minmax(0, 1fr); }
+/* With large words, or little room for them, one thing under the other: the measure is in the words' own size. */
+@container page (max-width: 58em) { .dw-hero, .dw-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* The detail is a panel: it keeps the size of the interface, as the detail of every view, and not the page's. */
+vv-side { --vv-text-sm: 12px; }
+/* Enough of a long sentence to know it by, with «Abrir» still in sight. */
+.quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
+.ways { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+/* Without room for both, the detail stands over the view. */
+@container where (max-width: 49em) { vv-side { position: absolute; inset: 0 0 0 auto; z-index: 2; display: flex; width: 304px; box-shadow: var(--vv-shadow-pop); } }

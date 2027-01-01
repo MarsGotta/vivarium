@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@a
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { NotebookSection } from '../../engine/bindings';
-import { NotebookStore } from '../../state/notebook.store';
-import { RootStore } from '../../state/root.store';
-import { WorkStore } from '../../state/work.store';
+import { NotebookStore } from '../../state/notebook/notebook.store';
+import { RootStore } from '../../state/roots/root.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
+import { NoticeColumn } from '../base';
 import { NotebookFailed } from './notebook-failed';
 import { NotebookSectionView } from './notebook-section';
+import { NotebookWait } from './notebook-wait';
 import { NotesPage } from './notes/notes-page';
-import { partChoices, sectionName } from './notebook-rules';
-import { Toast } from '../../shared/toast';
+import { partChoices, sectionName } from '../../rules/notebook/entries';
 import { Wait } from '../../shared/wait';
 import { DecisionsPage } from './decisions-page';
 import { RevisionsPage } from './revisions-page';
@@ -23,16 +24,16 @@ import { RevisionsPage } from './revisions-page';
 @Component({
   selector: 'vv-notebook-pane',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecisionsPage, KiIcon, NotebookFailed, NotebookSectionView, NotesPage, RevisionsPage, Toast, Wait],
+  imports: [DecisionsPage, KiIcon, NotebookFailed, NotebookSectionView, NotebookWait, NotesPage, NoticeColumn, RevisionsPage, Wait],
   templateUrl: './notebook-pane.html',
   styleUrl: './notebook-pane.css',
 })
 export class NotebookPane {
   protected readonly store = inject(NotebookStore);
   private readonly roots = inject(RootStore);
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.notebook;
-  protected readonly parts = computed(() => partChoices(this.work.work()?.nodes ?? []));
+  protected readonly parts = computed(() => partChoices(this.openWork.work()?.nodes ?? []));
   /** The section the page is about, from the lateral's row; none when the whole Cuaderno is open. */
   protected readonly page = computed<NotebookSection | null>(() => {
     const kind = this.store.section();
@@ -44,23 +45,25 @@ export class NotebookPane {
     return kind ? (section ? sectionName(section) : sectionName({ kind, label: null })) : this.copy.name;
   });
   protected readonly hint = computed(() => {
-    const section = this.page();
+    const kind = this.store.section();
     const known = this.copy.sections as Record<string, { hint: string } | undefined>;
-    return section ? section.hint ?? known[section.kind]?.hint ?? null : this.copy.intro;
+    return kind ? this.page()?.hint ?? known[kind]?.hint ?? null : this.copy.intro;
   });
-  /** Decisiones, Revisiones and Notas are pages of their own, with their heading and filters. */
+  /** Decisiones, Revisiones and Notas are pages of their own, with their heading and filters, also while they wait. */
   protected readonly own = computed(() => {
-    // Notas waits in its own list; the other two wait under the pane's heading.
-    if (this.store.section() === 'note') return 'note';
-    const kind = this.page()?.kind;
-    return kind === 'decision' || kind === 'revision' ? kind : null;
+    const kind = this.store.section();
+    return kind === 'decision' || kind === 'revision' || kind === 'note' ? kind : null;
   });
 
   constructor() {
     // An entry asked for from outside, such as «Ver la decisión» in Revisar, opens when the pane does.
     effect(() => {
       const asked = this.roots.notebookEntry();
-      if (asked) this.store.selected.set(asked);
+      if (asked) this.store.select(asked);
+    });
+    effect(() => {
+      const asked = this.roots.notebookReading();
+      if (asked) this.store.askToRead(asked);
     });
   }
 }

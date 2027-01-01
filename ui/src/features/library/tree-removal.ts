@@ -1,43 +1,40 @@
 import { ChangeDetectionStrategy, Component, computed, inject, resource } from '@angular/core';
-import { KiButton, KiDialog } from '@kimen/angular';
+import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { treeHolds } from '../../rules/library';
+import { treeHolds } from '../../rules/library/library';
 import { Engine } from '../../engine/engine.service';
-import { CloudStore } from '../../state/cloud.store';
-import { Waits } from '../../shared/waits';
-import { TreesStore } from '../../state/trees.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { TreesStore } from '../../state/library/trees.store';
+import { QuestionDialog } from '../../shared/question-dialog';
 
 /** «¿Eliminar «Cuentos»?»: what goes, that it can be recovered, and putting it away as the way out. If it did not go, why (BibliotecaBorrar, EstadosArbol). */
 @Component({
   selector: 'vv-tree-removal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, Waits],
+  imports: [KiButton, QuestionDialog],
   template: `
     @if (trees.removal(); as asked) {
       @if (asked.stayed; as why) {
-        <ki-dialog open class="vv-dlg" [heading]="title(copy.stayed)" (ki-close)="trees.keep()">
+        <vv-question-dialog alert [heading]="title(copy.stayed)" (kept)="trees.keep()">
           <p>{{ why }}</p>
-          <div slot="footer" class="vv-dlg-f">
-            <ki-button variant="quaternary" size="sm" (click)="trees.reveal(asked.work)">{{ reveal }}</ki-button>
-            <ki-button variant="secondary" size="sm" autofocus (click)="trees.remove()">{{ copy.retry }}</ki-button>
-          </div>
-        </ki-dialog>
+          <ki-button slot="footer" variant="quaternary" size="sm" (click)="trees.reveal(asked.work)">{{ reveal }}</ki-button>
+          <ki-button slot="footer" variant="secondary" size="sm" autofocus (click)="trees.remove()">{{ copy.retry }}</ki-button>
+        </vv-question-dialog>
       } @else {
-        <ki-dialog open class="vv-dlg" [heading]="title(copy.title)" (ki-close)="trees.keep()">
+        <vv-question-dialog alert cautious tone="danger" [heading]="title(copy.title)" [cancel]="copy.cancel" [confirm]="copy.confirm"
+          [busy]="asked.going" [cancelDisabled]="asked.going" [confirmDisabled]="counting()" (kept)="trees.keep()" (confirmed)="trees.remove()">
           <p>{{ body() }}</p>
           @if (lost(); as lostWords) { <p class="rather" role="alert">{{ lostWords }}</p> }
           @if (!asked.work.archived) { <p class="rather">{{ copy.rather }}</p> }
-          <div slot="footer" class="vv-dlg-f">
-            @if (!asked.work.archived) { <ki-button class="start" variant="quaternary" size="sm" [disabled]="asked.going" (click)="trees.archive(asked.work)">{{ archive }}</ki-button> }
-            <ki-button variant="secondary" size="sm" autofocus [disabled]="asked.going" (click)="trees.keep()">{{ copy.cancel }}</ki-button>
-            <ki-button variant="primary" tone="danger" size="sm" [waits]="asked.going" [disabled]="counting()" (click)="trees.remove()">{{ copy.confirm }}</ki-button>
-          </div>
-        </ki-dialog>
+          @if (!asked.work.archived) {
+            <ki-button slot="footer" class="start" variant="quaternary" size="sm" [disabled]="asked.going" (click)="trees.archive(asked.work)">{{ archive }}</ki-button>
+          }
+        </vv-question-dialog>
       }
     }
   `,
   styles: `
-    ki-dialog { --ki-dialog-min-width: 440px; --ki-dialog-max-width: 440px; }
+    vv-question-dialog { --ki-dialog-min-width: 440px; --ki-dialog-max-width: 440px; }
     p { margin: 0; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
     .rather { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--vv-panel); }
   `,

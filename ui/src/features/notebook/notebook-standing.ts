@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { KiBadge } from '@kimen/angular';
-import type { Standing } from '../../rules/notebook';
+import type { Standing } from '../../rules/notebook/notebook';
 
 /** Where a decision stands, in a word: «Por llevar al texto» is a badge, the others are said quietly. */
 @Component({

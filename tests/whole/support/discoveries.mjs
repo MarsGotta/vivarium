@@ -72,11 +72,11 @@ const textOf = (browser, selector) => browser.execute((selector) => document.que
 export const said = (browser) => textOf(browser, 'vv-who-knows main');
 export const group = (browser, id) => textOf(browser, `vv-who-knows [data-group="${id}"]`);
 export const panel = (browser) => textOf(browser, 'vv-who-knows aside');
-export const toast = (browser) => textOf(browser, 'vv-who-knows vv-toast');
+export const toast = (browser) => textOf(browser, 'vv-notices ki-toast');
 
 export const press = (browser, selector, words) => eventually(() => browser.execute((selector, words) => {
   const found = [...document.querySelectorAll(selector)].find((item) => !words || item.textContent.replace(/\s+/g, ' ').includes(words) || item.getAttribute('aria-label')?.includes(words));
-  found?.click();
+  (found?.localName === 'ki-segment' ? found.shadowRoot.querySelector('button') : found)?.click();
   return Boolean(found);
 }, selector, words ?? null), Boolean, { message: `${words ?? selector} to press` });
 

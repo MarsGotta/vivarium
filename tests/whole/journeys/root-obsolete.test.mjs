@@ -1,5 +1,7 @@
 // gdd:obsolete-1 obsolete-2 obsolete-3 obsolete-4
 import assert from 'node:assert/strict';
+import { chmodSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { marks, mentionSpace, openMentionBranch } from '../support/mentions.mjs';
@@ -40,6 +42,22 @@ test('obsolete-3 · «Deshacer» and «Volver a activar» return the file to the
   await page(browser, 'click', 'Volver a activar', 'editor');
   await eventually(() => text(space, THEO), (source) => source === THEO_SOURCE, { message: 'the file as it was, from the card' });
   assert.equal(git(space, 'status', '--porcelain', '--', THEO.replace('tidewater/', '')).trim(), '');
+}));
+
+test('obsolete-notice-1 · a «Deshacer» that cannot bring the root back says so', () => inRootActions(async ({ browser, space }) => {
+  await openRoot(browser, 'Theo');
+  await chooseFromRootMenu(browser, 'Theo', 'Marcar como obsoleta…');
+  await confirm(browser);
+  await eventually(() => page(browser, 'find', 'Deshacer', null), (hits) => hits.length > 0, { message: 'the notice with its way back' });
+  const folder = path.dirname(path.join(space, THEO));
+  chmodSync(folder, 0o555);
+  try {
+    await page(browser, 'click', 'Deshacer', null);
+    await eventually(() => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent ?? ''), (said) => said.includes('No se ha podido deshacer.'), { message: 'that it could not' });
+    assert.match(text(space, THEO), /^status: deprecated$/m);
+  } finally {
+    chmodSync(folder, 0o755);
+  }
 }));
 
 test('obsolete-4 · a replacement is written as superseded_by and the old root opens as it', () => inRootActions(async ({ browser, space }) => {

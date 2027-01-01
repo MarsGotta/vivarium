@@ -15,14 +15,14 @@ describe('the states of the screenshot build', () => {
 
   it('a release build has no step: the hook is nothing without the build-time flag', () => {
     expect(process.env.EXPO_PUBLIC_E2E).toBeUndefined();
-    const { useLaunchStep } = require('../src/lib/launch-step') as typeof import('../src/lib/launch-step');
+    const { useLaunchStep } = require('../src/platform/launch-step') as typeof import('../src/platform/launch-step');
     const run = jest.fn();
     expect(useLaunchStep('cloud', run)).toBeUndefined();
     expect(run).not.toHaveBeenCalled();
   });
 
   it('reaches the made-up device only behind the flag', () => {
-    const device = source('lib/device.ts');
+    const device = source('platform/device.ts');
     expect(device.split('\n').filter((line) => line.includes('e2e/'))).toHaveLength(1);
     expect(device).toContain("process.env.EXPO_PUBLIC_E2E === '1' ? () => (require('../e2e/states')");
     expect(source('app/_layout.tsx')).not.toContain('e2e/states');

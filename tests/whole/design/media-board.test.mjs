@@ -30,6 +30,8 @@ const MEASURE = `(function () {
   };
   const q = (selector) => document.querySelector(selector);
   const box = ['marginTop', 'marginBottom', 'borderTopLeftRadius'];
+  // How much of its figure's width a box takes, in hundredths.
+  const share = (el) => el && Math.round(el.getBoundingClientRect().width / el.closest('.vv-media').getBoundingClientRect().width * 100);
   const text = ['fontSize', 'lineHeight', 'fontWeight', 'fontFamily', 'color'];
   return {
     figure: look(q('.vv-media'), [...box, 'maxWidth']),
@@ -40,6 +42,7 @@ const MEASURE = `(function () {
     track: look(q('.vv-audio-track'), ['height', 'borderTopLeftRadius']),
     time: look(q('.vv-audio-time'), ['color', 'fontSize', 'lineHeight', 'fontFamily']),
     missing: look(q('.vv-media-missing'), [...text, 'paddingTop', 'paddingLeft', 'borderTopStyle', 'borderTopWidth', 'borderTopLeftRadius', 'backgroundColor', 'display', 'columnGap']),
+    missingShare: share(q('.vv-media-missing')),
     drop: look(q('.vv-media-drop'), ['height', 'backgroundColor', 'marginTop', 'borderTopLeftRadius']),
     note: look(q('.vv-media-note'), [...text, 'paddingTop', 'paddingLeft', 'borderTopLeftRadius', 'backgroundColor', 'boxShadow']),
     viewer: look(q('.vv-media-viewer-image'), ['display', 'objectFit', 'borderTopLeftRadius']),
@@ -160,7 +163,8 @@ const MEASURE_ENTRY = `(function () {
     remove: look(q('.vv-media-remove'), ['position', 'top', 'right', 'width', 'height', 'color', 'backgroundColor', 'borderTopLeftRadius']),
     placeholder: (() => { const field = q('.entry-media .vv-media-caption'); return field ? getComputedStyle(field, '::placeholder').color : null; })(),
     add: look(q('.entry-media-add'), ['display', 'columnGap', 'marginTop']),
-    addButton: (() => { const inner = q('.entry-media-add ki-button')?.shadowRoot?.querySelector('button'); return inner ? { color: getComputedStyle(inner).color } : null; })(),
+    // One line of words: a button that breaks them is higher than the one drawn.
+    addButton: (() => { const button = q('.entry-media-add ki-button'); const inner = button?.shadowRoot?.querySelector('button'); return inner ? { color: getComputedStyle(inner).color, height: button.getBoundingClientRect().height } : null; })(),
   };
 })()`;
 
@@ -196,6 +200,69 @@ for (const [appearance, board] of [['Light', 'EstadosMedia'], ['Dark', 'OscuroEs
       assert.ok(ratio(made.addButton.color, wash) >= 4.5, `«Añadir imagen o archivo» reads at ${ratio(made.addButton.color, wash).toFixed(2)}:1 on the leaf wash ${wash}`);
       assert.ok(ratio(made.addButton.color, leaf) >= 4.5, `«Añadir imagen o archivo» reads at ${ratio(made.addButton.color, leaf).toFixed(2)}:1 on ${leaf}`);
       assert.deepEqual(made, drawn, `the entry: ${JSON.stringify({ made, drawn })}`);
+    } finally {
+      await app?.close();
+      removeSpace(space);
+    }
+  });
+}
+
+/** How the viewer of EstadosMedia stands around its picture: the band of the title, the foot, «Cerrar el visor» and an arrow. */
+const VIEWER = `(function () {
+  const app = document.querySelector('.vv-media-viewer');
+  const frame = (app ? app.shadowRoot.querySelector('dialog') : document.querySelector('#b-viewer')).getBoundingClientRect();
+  const picture = document.querySelector(app ? '.vv-media-viewer-image' : '#b-viewer img').getBoundingClientRect();
+  const close = document.querySelector(app ? '.vv-viewer-close' : '#b-viewer .foot');
+  const words = document.createRange();
+  words.selectNodeContents([...close.childNodes].find((node) => node.nodeType === 3 && node.data.trim()));
+  const inner = (el) => el.shadowRoot?.querySelector('[part~="button"]') ?? el;
+  const text = getComputedStyle(inner(close));
+  const arrow = inner(document.querySelector(app ? '.vv-viewer-previous' : '#b-viewer .arrow'));
+  const round = getComputedStyle(arrow);
+  const at = arrow.getBoundingClientRect();
+  return {
+    lengths: [picture.top - frame.top, frame.bottom - picture.bottom, frame.right - words.getBoundingClientRect().right, at.left - frame.left].map(Math.round),
+    words: [text.fontSize, text.fontWeight, text.color],
+    arrow: [Math.round(at.width), Math.round(at.height), parseFloat(round.borderTopLeftRadius) >= at.width / 2 || round.borderTopLeftRadius === '50%', round.backgroundColor, round.boxShadow, round.color],
+    border: round.borderTopStyle === 'none' ? '0px' : round.borderTopWidth,
+  };
+})()`;
+
+for (const [appearance, board] of [['Light', 'EstadosMedia'], ['Dark', 'OscuroEstadosMedia']]) {
+  test(`media-10 · in the ${appearance.toLowerCase()} appearance the title, the foot and the arrows of the viewer match ${board}.dc.html`, async () => {
+    const renderer = await artboardRenderer();
+    let drawn;
+    try {
+      const { page: artboard } = await renderer.render(board, { width: 1440, height: 1180 });
+      drawn = await artboard.evaluate(VIEWER);
+    } finally {
+      await renderer.close();
+    }
+    const space = makeSpace({ additions: [['roots', ROOTS]] });
+    const assets = path.join(space, ROOTS, 'characters/nora-vance.assets');
+    mkdirSync(assets, { recursive: true });
+    for (const name of ['una.png', 'otra.png']) writeFileSync(path.join(assets, name), Buffer.from(pngBase64(), 'base64'));
+    const file = path.join(space, NORA);
+    // Two pictures in her gallery, which the viewer goes through with its arrows.
+    writeFileSync(file, readFileSync(file, 'utf8').replace('---\n', '---\nx-vivarium-media:\n  - file: "nora-vance.assets/una.png"\n  - file: "nora-vance.assets/otra.png"\n'));
+    let app;
+    try {
+      app = await launchApp(space, { appearance: appearance.toLowerCase() });
+      const { browser } = app;
+      await sizeViewport(browser, 1440, 900);
+      await openWork(browser);
+      await page(browser, 'click', 'Raíces', 'navigator');
+      await eventually(() => page(browser, 'find', 'Nora Vance', 'navigator'), (hits) => hits.length > 0, { message: 'the root in the navigator' });
+      await page(browser, 'click', 'Nora Vance', 'navigator');
+      await eventually(() => browser.execute(`return document.querySelectorAll('vv-root-gallery button.tile-open').length`), (count) => count === 2, { message: 'the two pictures' });
+      await browser.execute(`document.querySelector('vv-root-gallery button.tile-open').click()`);
+      // The dialog opens by growing a little: it is measured once it is still.
+      const made = await eventually(async () => {
+        await browser.pause(400);
+        return browser.execute(`return document.querySelector('.vv-viewer-previous') && (${VIEWER})`);
+      }, Boolean, { message: 'the viewer and its arrows' });
+      const near = made.lengths.every((length, index) => Math.abs(length - drawn.lengths[index]) <= 1);
+      assert.deepEqual(near ? { ...made, lengths: drawn.lengths } : made, drawn);
     } finally {
       await app?.close();
       removeSpace(space);

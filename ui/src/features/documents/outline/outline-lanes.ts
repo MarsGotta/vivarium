@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { OutlineView } from '../../../engine/bindings';
-import { markTip, markWord } from '../../../rules/outline-edit';
-import { lane, visibleLines } from '../../../rules/outline-views';
+import { markTip, markWord } from '../../../rules/documents/outline-edit';
+import { lane, visibleLines } from '../../../rules/documents/outline-views';
 import { Tip } from '../../../shared/tip';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
 import { gridColumns } from './outline-shared';
 
 /**

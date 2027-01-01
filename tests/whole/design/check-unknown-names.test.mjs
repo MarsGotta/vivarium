@@ -13,6 +13,8 @@ function measureCard() {
   const label = [...document.querySelectorAll('span')].find((item) => item.textContent.includes('parece el nombre de una raíz'));
   const card = label.parentElement;
   const frame = card.getBoundingClientRect();
+  // What stands over the card: in the app, the last row of what the check says or its buttons.
+  const over = [...document.querySelectorAll('vv-review-now section > div')].at(-1) ?? card.previousElementSibling;
   const look = getComputedStyle(card);
   const text = getComputedStyle(label);
   const strong = label.querySelector('strong');
@@ -23,6 +25,7 @@ function measureCard() {
   });
   return {
     size: [frame.width, frame.height],
+    apart: frame.top - over.getBoundingClientRect().bottom,
     surface: [look.backgroundColor, look.borderTopColor, look.borderTopWidth, look.borderRadius, look.padding, look.gap, look.display, look.flexDirection],
     text: [label.textContent.replace(/\s+/g, ' ').trim(), text.fontSize, text.lineHeight, text.color, getComputedStyle(strong).fontWeight,
       label.getBoundingClientRect().top - frame.top, label.getBoundingClientRect().left - frame.left],

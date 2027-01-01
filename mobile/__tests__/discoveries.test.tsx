@@ -13,18 +13,18 @@ let mockWidth = 393;
 let mockSpace: ReturnType<typeof bridge> | null = null;
 let mockParams: Record<string, string> = { work: 'mareas' };
 const mockNavigate = jest.fn();
-const mockOpenRoot = jest.fn();
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useFocusEffect: () => undefined, router: { navigate: (to: unknown) => mockNavigate(to), back: jest.fn(), push: jest.fn() } }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: null, current: null }) }));
-jest.mock('../src/lib/use-roots', () => ({ useCatalogue: () => ({ catalogue: null }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useFocusEffect: () => undefined, router: { navigate: (to: unknown) => mockNavigate(to), back: jest.fn(), push: (to: unknown) => mockPush(to) } }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: null, current: null }) }));
+jest.mock('../src/features/roots/use-roots', () => ({ useCatalogue: () => ({ catalogue: null }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }), SafeAreaProvider: ({ children }: { children: ReactNode }) => children, SafeAreaView: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../src/search/strip', () => ({ SearchStrip: () => null }));
-jest.mock('../src/search/found', () => ({ FoundUnlisted: () => null, inKnowledge: () => false }));
+jest.mock('../src/features/search/strip', () => ({ SearchStrip: () => null }));
+jest.mock('../src/features/search/found', () => ({ FoundUnlisted: () => null, inKnowledge: () => false }));
 jest.mock('../src/shell/bar', () => ({ WideBar: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../src/shell/wide', () => ({ Detail: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../src/shell/phone', () => ({ NavBar: ({ actions }: { actions: ReactNode }) => actions, PhoneScreen: ({ children }: { children: ReactNode }) => children }));
-jest.mock('../src/review/frame', () => ({
+jest.mock('../src/ui/wide', () => ({ Detail: ({ children }: { children: ReactNode }) => children }));
+jest.mock('../src/ui/phone', () => ({ NavBar: ({ actions }: { actions: ReactNode }) => actions, PhoneScreen: ({ children }: { children: ReactNode }) => children }));
+jest.mock('../src/ui/frame', () => ({
   PhoneSheet: ({ children, testID }: { children: ReactNode; testID: string }) => {
     const { View } = jest.requireActual('react-native');
     return <View testID={testID}>{children}</View>;
@@ -39,14 +39,13 @@ jest.mock('../src/review/frame', () => ({
     );
   },
 }));
-jest.mock('../src/screens/Roots', () => ({ openRoot: (work: string, id: string) => mockOpenRoot(work, id) }));
-jest.mock('../src/screens/NewRoot', () => ({ NewRoot: () => null }));
-jest.mock('../src/screens/RootChat', () => ({ RootChat: () => null }));
+jest.mock('../src/features/roots/NewRoot', () => ({ NewRoot: () => null }));
+jest.mock('../src/features/roots/RootChat', () => ({ RootChat: () => null }));
 
-const { DiscoveriesScreen } = require('../src/screens/Discoveries') as typeof import('../src/screens/Discoveries');
-const { PrepareScene } = require('../src/discoveries/prepare-scene') as typeof import('../src/discoveries/prepare-scene');
-const { NamedEarly } = require('../src/discoveries/named-early') as typeof import('../src/discoveries/named-early');
-const { FoundInParts, FoundLines } = require('../src/docs/outline/found') as typeof import('../src/docs/outline/found');
+const { DiscoveriesScreen } = require('../src/features/story/discoveries/Discoveries') as typeof import('../src/features/story/discoveries/Discoveries');
+const { PrepareScene } = require('../src/features/story/discoveries/prepare-scene') as typeof import('../src/features/story/discoveries/prepare-scene');
+const { NamedEarly } = require('../src/features/story/discoveries/named-early') as typeof import('../src/features/story/discoveries/named-early');
+const { FoundInParts, FoundLines } = require('../src/features/documents/outline/found') as typeof import('../src/features/documents/outline/found');
 
 const read: Discoveries = {
   readerOnly: false,
@@ -180,7 +179,7 @@ it('asks for the sentence once a moment is placed in a part already written (E14
   press(tree, 'moment-cartas-theo-to');
   press(tree, 'choice-2');
   press(tree, 'discovery-notice-act');
-  expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/escribir', params: { work: 'mareas', part: 'dos.md' } });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/escribir', params: { work: 'mareas', part: 'dos.md' } });
 });
 
 it('says so and can try again when it could not be written (E169)', () => {
@@ -213,7 +212,7 @@ it('keeps what was chosen on «Recorrido» and tells its history, at the right o
   expect(has(tree, 'history')).toBe(true);
   expect(text(tree)).toContain('Iris abre la caja.');
   press(tree, 'open-root');
-  expect(mockOpenRoot).toHaveBeenCalledWith('mareas', 'cartas');
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/raiz', params: { work: 'mareas', root: 'cartas' } });
 });
 
 it('waits for a press on an iPad too narrow to hold the column beside the views (E170)', () => {
@@ -239,7 +238,7 @@ it('speaks of what is explained in a guide, with what is named before (E159, E16
   expect(has(tree, 'whose')).toBe(false);
   expect(has(tree, 'glances')).toBe(true);
   press(tree, 'glance-go-marea');
-  expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/escribir', params: { work: 'mareas', part: 'uno.md' } });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/escribir', params: { work: 'mareas', part: 'uno.md' } });
   press(tree, 'glance-marea-namedFirst');
   expect(has(tree, 'guide')).toBe(true);
   press(tree, 'panel-fine');

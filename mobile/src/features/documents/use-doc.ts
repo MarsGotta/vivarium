@@ -1,0 +1,44 @@
+// A document's view read through the bridge, and the changes a view makes. `useRead` reads it again when she comes back from the plain text, so
+// a paragraph she edited there shows as she saved it.
+import { useCallback, useState } from 'react';
+import { ViewChange_Tags } from 'vivarium-bridge';
+
+import { DOCUMENT_FILES, parseView, type DocKind } from './docs';
+import { useRead } from '../../space/use-read';
+import { useSpace } from '../../space/space-context';
+import type { DocumentViewAction, DocumentViewData, GuideViewAction } from '@engine/bindings';
+
+export type Change = 'done' | 'conflict' | 'failed';
+
+export function useDocView(kind: DocKind, work: string) {
+  const { space } = useSpace();
+  const ready = space !== null && (kind === 'guide' || work !== '');
+  const read = useRead<DocumentViewData>(
+    () => (space && ready ? parseView(kind === 'guide' ? space.guideView() : space.documentView(work, DOCUMENT_FILES[kind as Exclude<DocKind, 'guide'>])) : undefined),
+    [space, work, kind, ready],
+  );
+  const [problem, setProblem] = useState<Change | null>(null);
+  const { reload } = read;
+  /** Makes one change of the view over the revision it was read from, and reads the view again. */
+  const act = useCallback(
+    (action: DocumentViewAction | GuideViewAction): Change => {
+      const data = read.value;
+      if (!space || !data) return 'failed';
+      let result: Change = 'failed';
+      try {
+        const outcome =
+          kind === 'guide'
+            ? space.guideViewAction(data.revision, JSON.stringify(action))
+            : space.documentViewAction(work, DOCUMENT_FILES[kind as Exclude<DocKind, 'guide'>], data.revision, JSON.stringify(action));
+        result = outcome.tag === ViewChange_Tags.Done ? 'done' : outcome.tag === ViewChange_Tags.Conflict ? 'conflict' : 'failed';
+      } catch {
+        result = 'failed';
+      }
+      setProblem(result === 'done' ? null : result);
+      reload();
+      return result;
+    },
+    [space, read.value, kind, work, reload],
+  );
+  return { data: read.value, failed: read.failed, reload, act, problem, space };
+}

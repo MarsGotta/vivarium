@@ -11,13 +11,14 @@ mod front;
 mod items;
 mod kept;
 mod place;
+pub(crate) mod similar;
 
 pub use place::Placed;
 
 use std::ops::Range;
 
-use crate::diff::{Change, changes};
-use crate::frontmatter::split;
+use crate::base::diff::{Change, changes};
+use crate::front::frontmatter::split;
 
 /// How many lines two texts may differ by before the stretch between their first and last difference counts as one change.
 const MOST_DIFFERENCES: usize = 1_500;

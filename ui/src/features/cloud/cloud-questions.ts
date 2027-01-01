@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { CloudAnswer, CloudQuestion } from '../../engine/bindings';
-import { questionWords } from '../../rules/cloud';
-import { CloudStore } from '../../state/cloud.store';
+import { questionWords } from '../../rules/cloud/cloud';
+import { CloudStore } from '../../state/cloud/cloud.store';
 import { VersionsDesk } from './versions-desk';
-import { keepsBoth } from '../../rules/two-versions';
+import { keepsBoth } from '../../rules/writing/two-versions';
 
 /** The only thing the copy asks: two versions of one passage, or deleted on one device and changed on another. Both stay saved. */
 @Component({

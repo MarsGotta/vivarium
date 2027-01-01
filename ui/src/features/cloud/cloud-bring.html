@@ -16,7 +16,8 @@
       } @else {
         <form class="fields" (submit)="$event.preventDefault(); look()" (keydown.enter)="$event.preventDefault(); look()">
           <ki-input #address autofocus placeholder="https://" [label]="fields.addressLabel" [helpText]="fields.addressHelp" [value]="this.address()"
-            [customError]="refusalWords() ?? ''" (input)="this.address.set(address.value)" />
+            (input)="this.address.set(address.value)" />
+          <vv-cloud-no-entry [words]="refusalWords()" />
           <ki-input #user [label]="fields.user" [value]="this.user()" (input)="this.user.set(user.value)" />
           <ki-input #key type="password" [label]="fields.key" [helpText]="fields.keyHelp" [value]="this.key()" (input)="this.key.set(key.value)" />
         </form>
@@ -49,7 +50,11 @@
     }
     @case ('bringing') {
       @if (cutWords(); as cut) {
-        <ki-alert tone="warning"><b>{{ copy.cut }}</b> {{ cut }}</ki-alert>
+        <div class="cut" role="status">
+          <b>{{ copy.cut }}</b>
+          <p>{{ cut }}</p>
+          <vv-cloud-progress-bar [progress]="progress()" [label]="copy.bringing" />
+        </div>
       }
       @if (going()) {
         <b>{{ copy.bringing }}</b>

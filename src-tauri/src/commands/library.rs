@@ -1,16 +1,17 @@
-//! The library, the entry into a space and the migration of an existing folder.
+//! The author space: its works, its settings and how it looks.
 
-use super::{Reply, blocking};
-use crate::{author_folder, trash};
+use super::{Reply, blocking, failed};
+use crate::author_folder;
+use crate::mac::{finder, trash};
 use tauri::{AppHandle, State};
 use vivarium_engine::{
-    BibleKind, ComeIn, ConflictChoice, ConflictTexts, CreatedTree, Engine, EngineError,
-    FileDecision, FolderOffer, FolderPreview, GroupDecision, GroupKind, LibraryOrder, Migration,
-    MigrationOffer, MigrationProblem, NewTreeOptions, PickedFolder, ReviewStage, SpaceChoice,
-    SpacePlan, SpaceStatus, TreeDraft, TreeReply, TreeState,
+    Appearance, ComeIn, CreatedTree, Engine, FolderOffer, FolderPreview, LayoutSettings,
+    LibraryOrder, ModelSettings, NewTreeOptions, PickedFolder, RevealTarget, SpaceChoice,
+    SpaceStatus, SpeciesEdit, SpeciesView, TextSettings, TreeDraft, TreeReply, TreeState, WorkView,
 };
 
 area! {
+    how_tos,
     space_status,
     default_author_folder,
     pick_author_folder,
@@ -35,27 +36,36 @@ area! {
     save_tree_draft,
     discard_tree_draft,
     discuss_tree,
+    stop_tree_reply,
     create_tree,
-    migration_offers,
-    migration,
-    run_migration_proposal,
-    decide_migration_group,
-    correct_migration_item,
-    decide_migration_file,
-    decide_migration_conflict,
-    set_migration_kind,
-    set_migration_published,
-    set_migration_title,
-    migration_conflict_texts,
-    apply_migration,
-    undo_migration,
-    space_plan,
-    set_space_name,
-    set_work_kit,
-    set_work_title,
-    set_work_included,
-    decide_duplicate,
-    bring_in_space,
+    appearance,
+    models,
+    text_settings,
+    layout_settings,
+    recent_blocks,
+    space_folder,
+    keeps_versions,
+    change_space,
+    open_work_id,
+    reveal_in_finder,
+    open_in_default_app,
+    species,
+    set_species,
+    open_work,
+    close_work,
+}
+
+/// The views whose explanation the author has already seen; `seen` adds one and `again` takes one back.
+#[tauri::command]
+async fn how_tos(
+    engine: State<'_, Engine>,
+    seen: Option<String>,
+    again: Option<String>,
+) -> Reply<Vec<String>> {
+    blocking(&engine, move |engine| {
+        engine.how_tos(seen.as_deref(), again.as_deref())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -74,9 +84,7 @@ fn default_author_folder(app: AppHandle) -> Option<String> {
 
 #[tauri::command]
 async fn pick_author_folder(app: AppHandle) -> Reply<Option<String>> {
-    author_folder::pick(&app)
-        .await
-        .map_err(|error| EngineError::Io(error.to_string()).to_api())
+    author_folder::pick(&app).await.map_err(failed)
 }
 
 #[tauri::command]
@@ -153,7 +161,7 @@ async fn rename_tree(engine: State<'_, Engine>, id: String, name: String) -> Rep
 /// Sends a tree's whole folder to the Mac's Trash, once the author confirmed it.
 #[tauri::command]
 async fn trash_tree(engine: State<'_, Engine>, id: String) -> Reply<SpaceStatus> {
-    blocking(&engine, move |engine| engine.trash_tree(&id, trash::send)).await
+    blocking(&engine, move |engine| engine.trash_tree(&id)).await
 }
 
 /// Brings back the tree sent to the Trash last.
@@ -235,202 +243,123 @@ async fn discuss_tree(
 }
 
 #[tauri::command]
+fn stop_tree_reply(engine: State<'_, Engine>) {
+    engine.stop_tree_reply();
+}
+
+#[tauri::command]
 async fn create_tree(engine: State<'_, Engine>, draft: TreeDraft) -> Reply<CreatedTree> {
     blocking(&engine, move |engine| engine.create_tree(&draft)).await
 }
 
+/// The appearance the space is shown in, or the one it is changed to.
 #[tauri::command]
-async fn migration_offers(engine: State<'_, Engine>) -> Reply<Vec<MigrationOffer>> {
-    blocking(&engine, |engine| Ok(engine.migration_offers())).await
+async fn appearance(engine: State<'_, Engine>, next: Option<Appearance>) -> Reply<Appearance> {
+    blocking(&engine, move |engine| engine.appearance(next)).await
 }
 
+/// The model of each task, in the work that is open if there is one, and the models that are connected now.
 #[tauri::command]
-async fn migration(engine: State<'_, Engine>, folder: String) -> Reply<Migration> {
-    blocking(&engine, move |engine| engine.migration(&folder)).await
-}
-
-#[tauri::command]
-async fn run_migration_proposal(engine: State<'_, Engine>, folder: String) -> Reply<ReviewStage> {
+async fn models(engine: State<'_, Engine>, work_id: Option<String>) -> Reply<ModelSettings> {
+    let connected = engine.connected_assistants().await;
     blocking(&engine, move |engine| {
-        engine.run_migration_proposal(&folder)
+        engine.models(work_id.as_deref(), connected.claude, connected.codex)
     })
     .await
 }
 
+/// How the text looks, or what it is changed to.
 #[tauri::command]
-async fn decide_migration_group(
+async fn text_settings(
     engine: State<'_, Engine>,
-    folder: String,
-    kind: GroupKind,
-    decision: GroupDecision,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.decide_migration_group(&folder, kind, decision)
-    })
-    .await
+    next: Option<TextSettings>,
+) -> Reply<TextSettings> {
+    blocking(&engine, move |engine| engine.text_settings(next)).await
 }
 
+/// The widths of the workspace's side columns, or what they are changed to.
 #[tauri::command]
-async fn correct_migration_item(
+async fn layout_settings(
     engine: State<'_, Engine>,
-    folder: String,
-    id: String,
-    name: String,
-    label: Option<String>,
-) -> Reply<()> {
+    next: Option<LayoutSettings>,
+) -> Reply<LayoutSettings> {
+    blocking(&engine, move |engine| engine.layout_settings(next)).await
+}
+
+/// The blocks the author inserted last, the newest first; `used` is the one they have just inserted.
+#[tauri::command]
+async fn recent_blocks(engine: State<'_, Engine>, used: Option<String>) -> Reply<Vec<String>> {
+    blocking(&engine, move |engine| engine.recent_blocks(used)).await
+}
+
+/// The folder of the author space.
+#[tauri::command]
+async fn space_folder(engine: State<'_, Engine>) -> Reply<String> {
+    blocking(&engine, |engine| engine.space_folder()).await
+}
+
+/// Whether the author space keeps versions.
+#[tauri::command]
+async fn keeps_versions(engine: State<'_, Engine>) -> Reply<bool> {
+    blocking(&engine, |engine| engine.keeps_versions()).await
+}
+
+/// Opens another folder, which the author picked, as the author space. Nothing is moved.
+#[tauri::command]
+async fn change_space(engine: State<'_, Engine>, folder: String) -> Reply<SpaceStatus> {
+    blocking(&engine, move |engine| engine.change_space(&folder)).await
+}
+
+/// The work open in the main window, if one is, for the sections of Settings that are about one work.
+#[tauri::command]
+async fn open_work_id(engine: State<'_, Engine>) -> Reply<Option<String>> {
+    blocking(&engine, |engine| Ok(engine.open_work_id())).await
+}
+
+/// Shows a file or folder of the space in the Finder. The engine resolves the target to its path.
+#[tauri::command]
+async fn reveal_in_finder(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
     blocking(&engine, move |engine| {
-        engine.correct_migration_item(&folder, &id, &name, label)
+        finder::reveal(&engine.reveal_path(&target)?)
     })
     .await
 }
 
-/// Says what happens to a file that cannot be read; `None` takes the decision back.
+/// Opens a file of the space in the program the Mac assigns to it.
 #[tauri::command]
-async fn decide_migration_file(
+async fn open_in_default_app(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
+    blocking(&engine, move |engine| {
+        finder::open(&engine.openable_path(&target)?)
+    })
+    .await
+}
+
+/// What the work's species decides.
+#[tauri::command]
+async fn species(engine: State<'_, Engine>, work_id: String) -> Reply<SpeciesView> {
+    blocking(&engine, move |engine| engine.species(&work_id)).await
+}
+
+/// Changes settings of the tree.
+#[tauri::command]
+async fn set_species(
     engine: State<'_, Engine>,
-    folder: String,
-    path: String,
-    decision: Option<FileDecision>,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.decide_migration_file(&folder, &path, decision)
+    work_id: String,
+    edit: SpeciesEdit,
+) -> Reply<SpeciesView> {
+    blocking(&engine, move |engine| engine.set_species(&work_id, &edit)).await
+}
+
+#[tauri::command]
+async fn open_work(engine: State<'_, Engine>, work_id: String) -> Reply<WorkView> {
+    blocking(&engine, move |engine| engine.open_work(&work_id)).await
+}
+
+#[tauri::command]
+async fn close_work(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.close_work();
+        Ok(())
     })
     .await
-}
-
-/// Says what happens to a file that is already in the tree; `None` takes the decision back.
-#[tauri::command]
-async fn decide_migration_conflict(
-    engine: State<'_, Engine>,
-    folder: String,
-    path: String,
-    choice: Option<ConflictChoice>,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.decide_migration_conflict(&folder, &path, choice)
-    })
-    .await
-}
-
-/// Says what a file of the bible, a section of a cast or a type of graph notes becomes.
-#[tauri::command]
-async fn set_migration_kind(
-    engine: State<'_, Engine>,
-    folder: String,
-    id: String,
-    kind: BibleKind,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.set_migration_kind(&folder, &id, kind)
-    })
-    .await
-}
-
-/// Says the day a branch was published; an empty day says it is a draft, and none takes the word back.
-#[tauri::command]
-async fn set_migration_published(
-    engine: State<'_, Engine>,
-    folder: String,
-    id: String,
-    day: Option<String>,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        let said = day.map(|day| (!day.trim().is_empty()).then_some(day));
-        engine.set_migration_published(&folder, &id, said)
-    })
-    .await
-}
-
-/// Names the work.
-#[tauri::command]
-async fn set_migration_title(
-    engine: State<'_, Engine>,
-    folder: String,
-    title: String,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.set_migration_title(&folder, &title)
-    })
-    .await
-}
-
-/// The file in the tree and what the conversion would make in its place.
-#[tauri::command]
-async fn migration_conflict_texts(
-    engine: State<'_, Engine>,
-    folder: String,
-    path: String,
-) -> Reply<ConflictTexts> {
-    blocking(&engine, move |engine| {
-        engine.migration_conflict_texts(&folder, &path)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn apply_migration(
-    engine: State<'_, Engine>,
-    folder: String,
-) -> Reply<Option<MigrationProblem>> {
-    blocking(&engine, move |engine| engine.apply_migration(&folder)).await
-}
-
-#[tauri::command]
-async fn undo_migration(engine: State<'_, Engine>, folder: String) -> Reply<Vec<String>> {
-    blocking(&engine, move |engine| engine.undo_migration(&folder)).await
-}
-
-/// What the whole space holds that can be brought in, and what the author is asked before it is.
-#[tauri::command]
-async fn space_plan(engine: State<'_, Engine>) -> Reply<SpacePlan> {
-    blocking(&engine, |engine| engine.space_plan()).await
-}
-
-#[tauri::command]
-async fn set_space_name(engine: State<'_, Engine>, name: String) -> Reply<()> {
-    blocking(&engine, move |engine| engine.set_space_name(&name)).await
-}
-
-#[tauri::command]
-async fn set_work_kit(engine: State<'_, Engine>, source: String, kit: Option<String>) -> Reply<()> {
-    blocking(&engine, move |engine| engine.set_work_kit(&source, kit)).await
-}
-
-#[tauri::command]
-async fn set_work_title(engine: State<'_, Engine>, source: String, title: String) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.set_work_title(&source, &title)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn set_work_included(
-    engine: State<'_, Engine>,
-    source: String,
-    included: Option<bool>,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.set_work_included(&source, included)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn decide_duplicate(
-    engine: State<'_, Engine>,
-    first: String,
-    second: String,
-    decision: Option<String>,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.decide_duplicate(&first, &second, decision)
-    })
-    .await
-}
-
-/// Applies the plan of the space: its name and the works made of texts.
-#[tauri::command]
-async fn bring_in_space(engine: State<'_, Engine>) -> Reply<Option<MigrationProblem>> {
-    blocking(&engine, |engine| engine.bring_in_space()).await
 }

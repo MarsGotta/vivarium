@@ -14,7 +14,7 @@
 //
 // A hold that is never reached makes `reached()` fail: a check that holds nothing has seen nothing.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -56,6 +56,17 @@ export function holdSaveOf(name) {
     call: (n) => readFileSync(path.join(marks, `held-${n}`), 'utf8').trim(),
     release: (n) => writeFileSync(path.join(marks, `go-${n}`), ''),
     releaseAll: () => writeFileSync(path.join(marks, 'go-all'), ''),
-    dispose: () => rmSync(dir, { recursive: true, force: true }),
+    /** The app may still be running, and leave a mark in the folder while it is being emptied: it is tried again. */
+    dispose: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
   };
+}
+
+/**
+ * Another program saves `staged` over `target` while Vivarium is in the middle of its own save of it: the save stands in front of
+ * its first call that touches the file, so the moment lasts as long as the other program needs. It then goes on to its end.
+ */
+export async function saveOverWhileHeld(hold, staged, target) {
+  await hold.reached(1, { timeout: 30_000 });
+  renameSync(staged, target);
+  hold.releaseAll();
 }

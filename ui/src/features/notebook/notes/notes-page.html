@@ -10,7 +10,7 @@
     </div>
   }
   @if (!store.loaded()) {
-    <vv-wait class="wait" shape="entries" [label]="copy.loading" (retry)="store.reload()" />
+    <vv-wait class="wait" shape="notes" [label]="copy.loading" (retry)="store.reload()" />
   }
   <div class="rows" [attr.aria-label]="copy.list">
     @for (row of shown(); track row.key) {
@@ -25,12 +25,14 @@
     }
   </div>
 </section>
-<div class="open">
+<div class="open" vvNoticeColumn>
   @if (unreadable()) {
     <div class="unreadable">
       <p role="alert">{{ copy.unreadable }}</p>
-      <ki-button variant="quaternary" size="sm" (click)="retryRead()">{{ copy.retry }}</ki-button>
-      <ki-button variant="quaternary" size="sm" (click)="openHealth()">{{ copy.health }}</ki-button>
+      <div class="unreadable-ways">
+        <ki-button variant="quaternary" size="xs" (click)="retryRead()">{{ copy.retry }}</ki-button>
+        <ki-button variant="quaternary" size="xs" (click)="openHealth()">{{ copy.health }}</ki-button>
+      </div>
     </div>
   } @else if (notes.current(); as note) {
     @for (key of [note.key]; track key) {

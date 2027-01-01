@@ -3,7 +3,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use vivarium_engine::{MacTarget, StartedOver, SyncChoice, SyncProgress};
+use vivarium_engine::{EngineError, MacTarget, StartedOver, SyncChoice, SyncProgress};
 
 use super::link::{LinkError, identity, run};
 use super::review::{Reviewed, reviewed};
@@ -34,6 +34,18 @@ fn choice_of(choice: &str) -> Result<SyncChoice, MobileError> {
     }
 }
 
+/// How a choice of hers ended: `done`; `busy` while a sync runs, to be asked again until it ends; or `changed` when what she was shown
+/// is not what there is now. Only `done` settles anything.
+fn ended(settled: Result<(), EngineError>) -> Result<String, MobileError> {
+    let how = match settled {
+        Ok(()) => "done",
+        Err(EngineError::Busy) => "busy",
+        Err(EngineError::ExternalEditConflict) => "changed",
+        Err(other) => return Err(other.into()),
+    };
+    Ok(how.to_owned())
+}
+
 #[uniffi::export]
 impl Space {
     /// What differs from the Mac's last state and what waits for the author's choice, as JSON (`SyncState`).
@@ -42,30 +54,33 @@ impl Space {
     }
 
     /// Settles the passages of a text both sides changed: `mine` keeps the phone's, `mac` puts the Mac's in their place by a save like
-    /// any other. `stamp` is the one of what the sheet showed; when either text changed since, nothing is settled and it fails.
+    /// any other. `stamp` is the one of what the sheet showed. Says `done`; `busy` while a sync runs, and then it is asked again until
+    /// it ends; or `changed` when either text is not the one she was shown. Only `done` settles anything.
     pub fn resolve_sync_conflict(
         &self,
         path: String,
         choice: String,
         stamp: String,
-    ) -> Result<(), MobileError> {
-        Ok(self
-            .engine
-            .resolve_sync_conflict(&path, choice_of(&choice)?, &stamp)?)
+    ) -> Result<String, MobileError> {
+        let choice = choice_of(&choice)?;
+        ended(self.engine.resolve_sync_conflict(&path, choice, &stamp))
     }
 
     /// Settles a note of the part at `path` both sides changed: `mine` keeps hers, `mac` puts the Mac's in its place (or takes hers out
-    /// when the Mac deleted it). Her choice travels at the next sync. `stamp` is the one of what the sheet showed, as for a text.
+    /// when the Mac deleted it). Her choice travels at the next sync. `stamp` is the one of what the sheet showed and what it says is
+    /// the same, as for a text.
     pub fn resolve_note_conflict(
         &self,
         path: String,
         id: String,
         choice: String,
         stamp: String,
-    ) -> Result<(), MobileError> {
-        Ok(self
-            .engine
-            .resolve_note_conflict(&path, &id, choice_of(&choice)?, &stamp)?)
+    ) -> Result<String, MobileError> {
+        let choice = choice_of(&choice)?;
+        ended(
+            self.engine
+                .resolve_note_conflict(&path, &id, choice, &stamp),
+        )
     }
 
     /// What is on this device and not on the Mac, as JSON (`Leaving`): what `start_over` would lose.
@@ -88,7 +103,8 @@ impl Space {
         Ok(ended.to_owned())
     }
 
-    /// How many things have come from the Mac since the app opened, whichever call synced: when it changes, what the screens read is old.
+    /// How many things have come from the Mac since the app opened, whichever call synced, or were moved by a change of hers: when
+    /// it changes, what the screens read is old.
     pub fn arrivals(&self) -> u64 {
         self.engine.arrivals()
     }
@@ -96,6 +112,12 @@ impl Space {
     /// What the syncs brought that she did not do here (`OutsideNotice[]` as JSON, one for each work): each is taken once.
     pub fn take_arrived(&self) -> Result<String, MobileError> {
         json(&self.engine.take_arrived())
+    }
+
+    /// Where the syncs, the copy and her changes of levels took each thing since it was last asked (`[from, to][]`, paths in
+    /// the space).
+    pub fn take_moved(&self) -> Result<String, MobileError> {
+        json(&self.engine.take_moved())
     }
 
     /// The words a sync changed in a text she was told of (`OutsidePassage[]` as JSON).
@@ -106,6 +128,16 @@ impl Space {
     /// «Volver a la de antes»: puts back what a text said before the sync changed it.
     pub fn take_back_arrived(&self, work_id: String, id: String) -> Reviewed {
         reviewed(self.engine.take_back_arrived(&work_id, &id))
+    }
+
+    /// «Recuperarla»: puts the file of a part that is not in the work any more back as it last was: as the versions keep it, or as a
+    /// sync found it when it took it away. A file that is there is left as it is.
+    pub fn recover_part(&self, work_id: String, part_id: String) -> Reviewed {
+        if self.engine.peek_branch(&work_id, &part_id).is_ok() {
+            return reviewed(Ok(()));
+        }
+        let kept = self.engine.restore_deleted(&work_id, &part_id).map(drop);
+        reviewed(kept.or_else(|_| self.engine.take_back_arrived(&work_id, &part_id)))
     }
 
     /// Where the part the editor holds open is now, as JSON (`{"work":"…","part":"…"}`): a sync may have taken it to another place.
@@ -149,5 +181,21 @@ impl Space {
         serde_json::to_string(&report).map_err(|error| LinkError::Failed {
             detail: error.to_string(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_choice_made_during_a_sync_is_told_apart_from_one_over_something_old() {
+        let how = |refused| ended(Err(refused)).ok();
+        assert_eq!(how(EngineError::Busy).as_deref(), Some("busy"));
+        assert_eq!(
+            how(EngineError::ExternalEditConflict).as_deref(),
+            Some("changed")
+        );
+        assert_eq!(how(EngineError::NotASpace), None);
     }
 }

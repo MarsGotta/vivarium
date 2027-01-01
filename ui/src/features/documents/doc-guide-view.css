@@ -1,6 +1,7 @@
 /* The practice guide's Vista, as DocGuia draws it: every measure below is the board's. */
 vv-doc-guide-view {
   display: block;
+  container: view / inline-size;
 }
 
 vv-doc-guide-view .bar {
@@ -89,7 +90,7 @@ vv-doc-guide-view .dg-ex > div {
   color: var(--vv-ink-soft);
 }
 
-vv-doc-guide-view .dg-ex span {
+vv-doc-guide-view .dg-ex .vv-in-place-content > span {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -100,17 +101,18 @@ vv-doc-guide-view .dg-ex span {
   margin-bottom: 4px;
 }
 
-vv-doc-guide-view .dg-ex span.so {
+vv-doc-guide-view .dg-ex .vv-in-place-content > span.so {
   color: var(--vv-moss);
 }
 
-vv-doc-guide-view .dg-ex span ki-icon {
+vv-doc-guide-view .dg-ex .vv-in-place-content > span ki-icon {
   width: 12px;
   height: 12px;
 }
 
 vv-doc-guide-view .dg-trace {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-top: auto;
@@ -139,6 +141,11 @@ vv-doc-guide-view .dg-sq i {
 vv-doc-guide-view .dg-sq i[data-on] {
   background: var(--vv-moss);
   box-shadow: none;
+}
+
+vv-doc-guide-view .dg-sq i:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
 }
 
 vv-doc-guide-view .trace-end {
@@ -280,6 +287,11 @@ vv-doc-guide-view .dg-hist li i[data-done] {
   background: var(--vv-moss);
 }
 
+/* What is being written stands beside its mark, where its words were. */
+vv-doc-guide-view .dg-hist .vv-in-place-writing {
+  grid-column: 2 / -1;
+}
+
 vv-doc-guide-view .dg-hist small {
   display: block;
   font-size: calc(12px * var(--vv-text-scale, 1));
@@ -292,4 +304,11 @@ vv-doc-guide-view .dg-hist .vv-meta {
 
 vv-doc-guide-view .failed {
   margin: 6px 0 0;
+}
+
+/* With large words, or little room for them, one thing under the other: the measure is in the words' own size. */
+@container view (max-width: 40em) {
+  vv-doc-guide-view :is(.dg-now, .dg-cols) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

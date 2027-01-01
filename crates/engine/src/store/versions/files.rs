@@ -10,21 +10,31 @@
 //! of each file it came with. A file whose hash differs from its base is a change of the phone's. With no
 //! Mac yet the base is empty.
 //!
-//! Every write goes through the store's own primitives (`create_new`, `write_stamped`) below a
-//! [`Directory`] opened on the space, so no link is followed and nothing replaces what is there.
+//! Every write goes through the store's own primitives (`create_new`, `put_over`) below a [`Directory`] opened on the space, so no
+//! link is followed. Nothing but Vivarium writes here, so its lists are put over the ones before in one step.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
+use std::fs;
 use std::io;
 use std::os::fd::AsFd;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::ledger::{Ledger, Past, Planned};
-use super::{AUTOMATIC, Outcome, SavedFile, Version, inside};
-use crate::store::{Directory, create_new, hash, write_stamped};
-use crate::sync::{Agreed, Place, Spelling, settled, spelling};
+use super::{Outcome, SavedFile, Version, inside};
+use crate::base::names;
+use crate::base::trouble_log::{Heeded, Level, Line, note};
+use crate::store::git::{Git, Writing};
+use crate::store::places::{Agreed, Place, settled};
+use crate::store::relocate::rename;
+use crate::store::review::read_record;
+use crate::store::spelling::{Spelling, spelling};
+use crate::store::version_names::AUTOMATIC;
+use crate::store::{Directory, create_new, hash, put_over};
 
 const FOLDER: &str = ".vivarium/phone";
 const VERSIONS: &str = ".vivarium/phone/versions";
@@ -32,9 +42,9 @@ const BASE: &str = ".vivarium/phone/base.json";
 const MANIFEST: &str = "manifest.json";
 const SENT: &str = ".vivarium/phone/sent.json";
 const CONFLICTS: &str = ".vivarium/phone/conflicts.json";
-const AI_QUEUE: &str = ".vivarium/phone/ai-queue.json";
-const TREE_DRAFTS: &str = ".vivarium/phone/new-trees.json";
-const TREE_RECORDS: &str = ".vivarium/phone/tree-records.json";
+pub(crate) const AI_QUEUE: &str = ".vivarium/phone/ai-queue.json";
+pub(crate) const TREE_DRAFTS: &str = ".vivarium/phone/new-trees.json";
+pub(crate) const TREE_RECORDS: &str = ".vivarium/phone/tree-records.json";
 /// The id of the Mac's author space the phone holds.
 pub(crate) const SPACE_ID: &str = ".vivarium/phone/space";
 /// What the phone last agreed with the Mac of each part's notes, the notes both changed, and the records that wait for the Mac.
@@ -142,11 +152,12 @@ pub(crate) fn base(root: &Path) -> Base {
     let Ok(space) = Directory::open(root) else {
         return Base::default();
     };
-    let Ok(bytes) = space.read(Path::new(BASE)) else {
+    // Both sides say it again at the next sync, which holds the texts that differ: one that cannot be read is noted and taken as none.
+    let read = read_record::<Base>(&space, BASE).noted("sync", "base-unreadable");
+    let Some((mut base, Some(held))) = read else {
         return Base::default();
     };
-    let mut base: Base = serde_json::from_slice(&bytes).unwrap_or_default();
-    if let Some(past) = Past::read(&space, LANDED).filter(|past| past.is_of(&hash(&bytes))) {
+    if let Some(past) = Past::read(&space, LANDED).filter(|past| past.is_of(&held)) {
         for agreed in past.agreed(|planned| landed(&space, planned)) {
             base.settle(agreed);
         }
@@ -217,24 +228,63 @@ pub(crate) fn phone_file(root: &Path, name: &'static str) -> Vec<u8> {
         .unwrap_or_default()
 }
 
+/// One of the phone's own records, read by the same rule as a work's: the empty one when there is no file, an error that names one
+/// that cannot be read.
+pub(crate) fn phone_record<T: DeserializeOwned + Default>(
+    root: &Path,
+    name: &str,
+) -> io::Result<T> {
+    Ok(read_record(&Directory::open(root)?, name)?.0)
+}
+
+/// One of the phone's own records that is about to be written over. Nothing but the app writes these and nobody can mend one from
+/// a phone, so one that cannot be read is put aside beside itself, under a name no other has, and a new one begins.
+pub(crate) fn phone_record_anew<T: DeserializeOwned + Default>(
+    root: &Path,
+    name: &str,
+) -> io::Result<T> {
+    let space = Directory::open(root)?;
+    match read_record(&space, name) {
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+            put_aside(&space, name)?;
+            let line = Line::new("device", "list-put-aside").id("file", name);
+            note(Level::Warn, line);
+            Ok(T::default())
+        }
+        read => Ok(read?.0),
+    }
+}
+
+/// Renames a file to `….unreadable-1`, or the first number after it that is free.
+fn put_aside(space: &Directory, path: &str) -> io::Result<()> {
+    let path = Path::new(path);
+    let parent = space.parent_of(path, false)?;
+    let leaf = path.file_name().and_then(OsStr::to_str);
+    let leaf = leaf.ok_or_else(|| failed("no file name"))?;
+    for number in 1..u16::MAX {
+        let aside = format!("{leaf}.unreadable-{number}");
+        match rename((&parent, leaf), (&parent, &aside)) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            done => return done,
+        }
+    }
+    Err(failed("no name is left to put it aside"))
+}
+
 /// Replaces one of the phone's own files for its notes and records.
 pub(crate) fn set_phone_file(root: &Path, name: &'static str, bytes: &[u8]) -> io::Result<()> {
     replace(&Directory::open(root)?, name, bytes)
 }
 
-/// Puts `bytes` in the phone's own file at `path`: it is created, or replaces the bytes it holds now.
+/// Puts `bytes` in the phone's own file at `path`, over the ones it holds. One that cannot be read now stays: whoever asks for this
+/// read it before, and took it for empty.
 pub(super) fn replace(space: &Directory, path: &str, bytes: &[u8]) -> io::Result<()> {
     let path = Path::new(path);
     let parent = space.parent_of(path, true)?;
     let leaf = path.file_name().ok_or_else(|| failed("no file name"))?;
     match space.read(path) {
-        Ok(current) => write_stamped(parent.as_fd(), Path::new(leaf), bytes, &hash(&current))
-            .map(|_| ())
-            .map_err(|error| failed(format!("{error:?}"))),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            create_new(parent.as_fd(), Path::new(leaf), bytes)
-        }
-        Err(error) => Err(error),
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => put_over(parent.as_fd(), Path::new(leaf), bytes),
     }
 }
 
@@ -289,8 +339,58 @@ pub(crate) fn mark_sent(root: &Path, ids: &[String]) -> io::Result<()> {
     let space = Directory::open(root)?;
     let mut sent = sent_ids(&space);
     sent.extend(ids.iter().cloned());
+    let_go(&space, root, &mut sent);
     let bytes = serde_json::to_vec_pretty(&sent).map_err(failed)?;
     replace(&space, SENT, &bytes)
+}
+
+/// Takes away the snapshots that are one copy too many, since all of them are read again and again: the Mac recorded them
+/// and the repository holds their texts. The newest snapshot of each file stays, which the next save is told apart from, and
+/// so do the ones from before the repository, which are all there is of their time. With no repository nothing goes.
+fn let_go(space: &Directory, root: &Path, sent: &mut BTreeSet<String>) {
+    let git = Git::new(root);
+    if !git.keeps() {
+        return;
+    }
+    let before = last_before_repository(space);
+    let mut all = manifests(space);
+    all.sort_by(|a, b| (b.at, b.seq, &b.id).cmp(&(a.at, a.seq, &a.id)));
+    let mut named = BTreeSet::new();
+    for manifest in &all {
+        // Every path is noted, so no `any`, which stops at the first.
+        let new = manifest.files.iter().map(|entry| named.insert(&entry.path));
+        let newest = new.fold(false, |newest, new| newest | new);
+        let spent = !newest && manifest.seq > before && sent.contains(&manifest.id);
+        if spent && holds_all(&git, space, manifest) && remove_snapshot(space, &manifest.id) {
+            sent.remove(&manifest.id);
+        }
+    }
+}
+
+/// Whether the repository has every text the snapshot holds.
+fn holds_all(git: &Git, space: &Directory, manifest: &Manifest) -> bool {
+    let files = Path::new(VERSIONS).join(&manifest.id).join("files");
+    let held = |entry: &Entry| {
+        let bytes = space.read(&files.join(&entry.path)).ok()?;
+        let writing = Writing {
+            input: Some(&bytes),
+            ..Writing::default()
+        };
+        let id = git.write(&["hash-object", "--no-filters", "--stdin"], &[], writing)?;
+        let id = String::from_utf8(id).ok()?;
+        git.read(&["cat-file", "-e", id.trim()], &[])
+    };
+    let texts = manifest.files.iter().filter(|entry| entry.hash.is_some());
+    texts.into_iter().all(|entry| held(entry).is_some())
+}
+
+/// Removes the folder of a snapshot, reached through no link. Says whether it is gone.
+fn remove_snapshot(space: &Directory, id: &str) -> bool {
+    let folder = Path::new(VERSIONS).join(id);
+    space.parent_of(&folder.join(MANIFEST), false).is_ok()
+        && fs::remove_dir_all(space.path().join(folder))
+            .noted("versions", "snapshot-not-removed")
+            .is_some()
 }
 
 /// A text the Mac did not merge and the author has not chosen yet.
@@ -307,12 +407,8 @@ pub(crate) struct Held {
 }
 
 /// The texts waiting for the author's choice.
-pub(crate) fn held(root: &Path) -> Vec<Held> {
-    Directory::open(root)
-        .ok()
-        .and_then(|space| space.read(Path::new(CONFLICTS)).ok())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
+pub(crate) fn held(root: &Path) -> io::Result<Vec<Held>> {
+    phone_record(root, CONFLICTS)
 }
 
 /// Replaces the list of texts waiting for the author's choice.
@@ -334,7 +430,7 @@ pub(crate) fn keep_text(root: &Path, text_hash: &str, bytes: &[u8]) -> io::Resul
 
 /// A text of a conflict, when it is kept and still holds what its hash says.
 pub(crate) fn kept_text(root: &Path, text_hash: &str) -> Option<Vec<u8>> {
-    if !crate::sync::is_hash(text_hash) {
+    if !names::is_hash(text_hash) {
         return None;
     }
     let space = Directory::open(root).ok()?;
@@ -508,12 +604,17 @@ pub(crate) fn mark_before_repository(root: &Path) -> io::Result<()> {
     )
 }
 
-fn before_repository(space: &Directory) -> impl Iterator<Item = Manifest> {
-    let last = space
+/// The number of the last snapshot taken before the space had a repository; 0 when none was.
+fn last_before_repository(space: &Directory) -> u32 {
+    space
         .read(Path::new(BEFORE_REPOSITORY))
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok()?.parse::<u32>().ok())
-        .unwrap_or(0);
+        .unwrap_or(0)
+}
+
+fn before_repository(space: &Directory) -> impl Iterator<Item = Manifest> {
+    let last = last_before_repository(space);
     manifests(space)
         .into_iter()
         .filter(move |manifest| manifest.seq <= last)
@@ -730,4 +831,61 @@ fn plain_id(id: &str) -> bool {
 
 fn close_key(id: &str) -> String {
     format!("close:{}", hash(id.as_bytes()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::side::side;
+    use crate::store::{creation, use_phone_side};
+
+    type Test = Result<(), Box<dyn std::error::Error>>;
+
+    fn saved(part: &Path, text: &str) -> [SavedFile; 1] {
+        [SavedFile::new(part, text.as_bytes().to_vec())]
+    }
+
+    /// Five snapshots of one part on a phone, none of them sent: one from before the repository, two it holds, one it
+    /// never got and the newest, which it holds.
+    fn five_snapshots(root: &Path, part: &Path) -> Test {
+        fs::create_dir_all(root.join("work/branches"))?;
+        fs::write(part, "Antes.\n")?;
+        use_phone_side(root);
+        record_batch(root, &saved(part, "Antes del repositorio.\n"));
+        mark_before_repository(root)?;
+        creation::initialize_versions(root)?;
+        for text in ["Una.\n", "Dos.\n"] {
+            side(root).record_batch(root, &saved(part, text), true);
+        }
+        record_batch(root, &saved(part, "Solo en la foto.\n"));
+        side(root).record_batch(root, &saved(part, "Tres.\n"), true);
+        Ok(())
+    }
+
+    #[test]
+    fn a_snapshot_the_mac_has_and_the_repository_holds_is_let_go() -> Test {
+        let space = tempfile::tempdir()?;
+        let root = fs::canonicalize(space.path())?;
+        let part = root.join("work/branches/part.md");
+        five_snapshots(&root, &part)?;
+        let ids: Vec<String> = unsent(&root).into_iter().map(|one| one.id).collect();
+        assert_eq!(ids.len(), 5);
+
+        mark_sent(&root, &ids)?;
+
+        let kept = Directory::open(&root)?;
+        let mut left: Vec<u32> = manifests(&kept).iter().map(|one| one.seq).collect();
+        left.sort_unstable();
+        assert_eq!(
+            left,
+            [1, 4, 5],
+            "before the repository, not in it, the newest"
+        );
+        assert!(unsent(&root).is_empty());
+        let again = record_batch(&root, &saved(&part, "Tres.\n")).0;
+        assert_eq!(again, Outcome::Nothing);
+        let listed = side(&root).list(&root, &part).ok_or("no list")?;
+        assert!(listed.iter().any(|version| version.id == ids[0]));
+        Ok(())
+    }
 }

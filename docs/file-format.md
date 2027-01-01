@@ -28,7 +28,7 @@ author-space/
 │   ├── distance/<kind>.md     what separates the two
 │   ├── log.md                 dated changes
 │   ├── preferences.md         preferences learnt from the author's decisions
-│   └── caps.md                capital letter and dialogue choices
+│   └── caps.md                the most a part may hold of what you name, and the dialogue dialect
 ├── practice/
 │   ├── narrative-guide.md     the author's practice guide
 │   └── practice-log.md        type: Practice
@@ -41,7 +41,7 @@ All of these except `vivarium.yml` appear when something needs them. The voice k
 
 A **work** is a direct child folder of the space whose `index.md` has `okf_version` in its front matter. Names that start with a dot are skipped, and `voice/` is not a work although it has that key.
 
-Vivarium does not use `redes/` or `marca/` at the root of a space, and the cloud copy leaves them out. It reads `escritura/` and `origen.md` as guides for the assistants and does not write them.
+Vivarium does not use `redes/` or `marca/` at the root of a space, and the cloud copy leaves them out. It reads `escritura/` and `origen.md` as guides for the assistants and does not write them. A new tree takes its folder from its name, and never one of these or of the space's own folders (`is_the_authors_own` in `crates/engine/src/store/layout.rs`).
 
 ## A work
 
@@ -76,13 +76,13 @@ x-vivarium-form: "serial"
 ---
 ```
 
-The **kit** says what kind of writing the work is, as data: `long-form-narrative`, `free`, `poetry` or `short-prose` (`crates/engine/kits/`).
+The **kit** says what kind of writing the work is, as data: `long-form-narrative`, `free`, `poetry` or `short-prose` (`crates/engine/kits/`). Its file also says the few things the app asks of it, so that a new kit that says one gets what comes with it: `ownLevels` (the author names the levels of the work herself, in its `species.md`), `narrative` (it tells a story, so the app speaks of one and its roots take the templates of a story), `shortTexts` (its works are short texts, so what is read of them is called stories and it is the kit offered for a folder brought in that says nothing of its kind) and `openToAny` (a work started as another kit may be changed into it).
 
 A file attached to a Markdown file `x.md` lives beside it, in `x.assets/`. The folder moves with its file.
 
 ## Front matter
 
-Vivarium edits front matter line by line and does not serialise it again, so comments, key order, quoting and unknown keys stay (`crates/core/src/front_data.rs`). A few keys have no `x-vivarium-` prefix: `okf_version`, `type`, `title`, `description`, `status`, `sources`, `generated`, `verified` and `superseded_by`.
+Vivarium edits front matter line by line and does not serialise it again, so comments, key order, quoting and unknown keys stay (`crates/core/src/front/front_data.rs`). A few keys have no `x-vivarium-` prefix: `okf_version`, `type`, `title`, `description`, `status`, `sources`, `generated`, `verified` and `superseded_by`.
 
 In the tables, the prefix `x-vivarium-` is written `x-`. **A branch path** and **a root path** are file paths, relative to the file that holds them.
 
@@ -224,7 +224,7 @@ x-vivarium-order: 1
 Iris dejó el farol junto a la verja y no lo apagó.
 ```
 
-A branch is identified by its path, for example `branches/ep3-harvest-festival/ch-05-iris/part-1.md`. When a leaf becomes a folder, `.vivarium/branch-locations.json` maps the old path to the new one, so `since` values still resolve. Hidden names and `*.assets` folders are not branches, and `index.md` and `log.md` are not leaves. A folder without `branch.md` shows as a plain group.
+A branch is identified by its path, for example `branches/ep3-harvest-festival/ch-05-iris/part-1.md`. When a leaf becomes a folder, or a branch moves to another one, `.vivarium/branch-locations.json` maps the old path to the new one, so a `since` or another link a root has to a branch still resolves. A deleted branch stays in the map as itself, and a new branch takes another name, so that it does not open with what the old one had. A branch that moves takes every Markdown file of its folder, archived texts and `notes.md` included, and the folder it leaves empty goes away. What Vivarium keeps of that one branch under `.vivarium/` (comments and their places and decisions, drafts, a close in progress) moves with it, and the files that name branches (`publication.json`, `mention-dismissals.json` and the rest) are rewritten. `decisions.jsonl`, `additions/` and `conversations/` keep the path of their time and are read through the same map: a card of changes accepted after its part moved is made where the part is now, and a question asked again is asked about it there. A branch that moves never writes over a record kept of another one, nor takes it up: it takes another name. One that goes back where it was takes up its own again. Hidden names and `*.assets` folders are not branches, and `index.md` and `log.md` are not leaves. A folder without `branch.md` shows as a plain group.
 
 **Levels** come from the species. Nesting is folders. Siblings sort by `x-order`, then by file name; those without an order go last.
 
@@ -342,7 +342,7 @@ A property of a template has `name` and `holds`, and optionally `help`, `accepts
 
 ## Species
 
-`species.md` holds the settings that shape one work. A work without it uses the species shipped for its kit (`crates/core/src/species/`). A key that is missing takes the value of the free species. Reading never changes the file.
+`species.md` holds the settings that shape one work. A work without it uses the species shipped for its kit (`crates/engine/kits/species/`), or the free one when the kit ships none. A key that is missing takes the value of the free species, except `released`, `goes-out` and `dash`, which then follow the work's kit and form. Reading never changes the file.
 
 | Key (after `x-vivarium-`) | Decides | Values |
 |---|---|---|
@@ -376,11 +376,13 @@ x-vivarium-readings: [Historia, Escritura, Corrección]
 
 ## The body
 
-Blocks are separated by blank lines. The editor understands `#` headings, bullet, numbered and task lists, quotes, tables, fenced code, `> [!NOTE]` notices and `<details>` folds. A block it does not model, such as other HTML or a setext heading, is kept byte for byte and not edited as rich text. A block the author does not change keeps its bytes.
+Blocks are separated by blank lines, except inside fenced code, a fold and an item of a list: what is indented under an item belongs to it, blank lines included. A blank line between two items parts two lists. The editor understands `#` headings, bullet, numbered and task lists, quotes, tables, fenced code, `> [!NOTE]` notices and `<details>` folds. A block it does not model, such as other HTML or a setext heading, is kept byte for byte and not edited as rich text. A block the author does not change keeps its bytes. What Markdown cannot write as the editor shows it, such as a space at the end of an item or an italic that ends on a space, is written in the nearest way it can, with every word. Fenced code a file never closes runs to its end; writing something after it closes it.
+
+A line alone that starts with a hyphen (`- Ven`) is a line of dialogue, so a list of one item is written with an asterisk (`* El muelle`). When what follows a list is indented and is not part of it, a line with `<!-- -->` keeps them apart: the app does not show it, and it never goes out.
 
 In verse (a level or kit marked as verse), line breaks and indentation are kept.
 
-**Scenes.** A row of asterisks (`* * *` or `***`) changes scene. A row of dashes only divides the text, unless a named scene starts there. A scene may carry its data in a comment under the row:
+**Scenes.** A row of asterisks (`* * *` or `***`) changes scene. A row of dashes only divides the text, unless a named scene starts there. In a text brought in from outside, a row of dashes did change scene, so the prose of a type with scenes comes in with a scene's comment under each row, but none under a row at the end of the text or inside a comment of the author's. A scene may carry its data in a comment under the row:
 
 ```markdown
 * * *
@@ -392,7 +394,7 @@ kind: conversation
 -->
 ```
 
-**What goes out.** A comment on the line before a block marks it: `<!-- vivarium: only-me -->` keeps it back, `<!-- vivarium: goes-out -->` sends it. HTML comments never go out. Task lists, views of roots and forms stay back even when `x-vivarium-goes-out` is `all`.
+**What goes out.** A comment on the line before a block marks it: `<!-- vivarium: only-me -->` keeps it back, `<!-- vivarium: goes-out -->` sends it. «Only me» keeps back the whole block after it, and every line under the mark up to the first blank one. When a block is taken out, moved or added and that would part such a line from its mark, the line gets a mark of its own. A mark on a line of its own is a mark, whatever comment or code was left open above it. HTML comments never go out. Task lists, views of roots and forms stay back even when `x-vivarium-goes-out` is `all`.
 
 **Media** are ordinary links on a line of their own. Two or more picture lines with no blank line between them are a gallery.
 
@@ -424,6 +426,8 @@ datos:
 ```
 ````
 
+In a chart, a row of `datos:` with no name or no value yet is left out, and `datos:` ends at the next of the chart's own lines on the left edge. A number may be under zero, though a ring cannot draw it. A fence with a line or a value that no chart can show is printed as its words in the HTML and the PDF.
+
 ## Notebook
 
 Each entry is a file in `notebook/<folder of its kind>/`. The kinds are decisions (`type: Decision`), revisions (`type: Revision`), notes (`type: Note`) and any a kit adds, such as `Knowledge` in long-form narrative. A decision filed as a root in `roots/decisions/` is read as a notebook decision and stays there.
@@ -448,7 +452,7 @@ A kept chat is a note with `x-vivarium-conversation`. Its body writes each messa
 
 ## Material and canon
 
-Each piece of material is one Markdown file in `material/`, with `type: Material`; its files are in `<name>.assets/`. Removed material waits in `.vivarium/removed/`.
+Each piece of material is one Markdown file in `material/`, with `type: Material`; its files are in `<name>.assets/`. The name is the day it was added and a number. Removed material waits in `.vivarium/removed/`, and its name is not given to anything else while it waits there or a text of the work links to it.
 
 `canon/` holds documents the work is built on, as Markdown with a stable anchor on each line, next to their originals.
 
@@ -485,7 +489,7 @@ A comment has `id`, `author`, `label`, `root`, `quote`, `prefix`, `suffix`, `rat
 | `close/` | a part's close, prepared | no | yes | yes |
 | `agent/` | the assistants' notes, memory, journal, settings and skills | no | yes | yes |
 | `presence.json`, `archived-roots-dismissed.json` | pending proposals; dismissed archived roots | no | yes | yes |
-| `proposals/undo/` | text before an accepted proposal | no | yes | yes |
+| `proposals/` | in `undo/`, the text before an accepted proposal | no | yes | yes |
 | `paragraph-proposals.json` | proposals on paragraphs | no | yes | yes |
 | `additions/` | facts added to roots, and how to undo them | no | yes | yes |
 | `canon/` | who the assistant thinks speaks, not yet confirmed | no | only with a cloud copy | yes |
@@ -505,7 +509,7 @@ Files named `.reorder-*.json` are the journal of a move in progress. Do not dele
 | `space.json` | settings of the space: appearance, text, dictation and others | yes | yes |
 | `agent/` | the assistants' model settings, identity and memory for the space | yes | yes |
 | `preferences-proposals.md` | proposed preferences not yet decided | yes | yes |
-| `voice.json` | voice setting | yes | yes |
+| `voice.json` | earlier versions of the voice's traits, and what the author waved off | yes | yes |
 | `questions/` | questions left by joining two copies | yes | yes |
 | `space/id` | an id for this folder on this computer | no | no |
 
@@ -526,7 +530,7 @@ The app's identifier is `app.vivarium.desktop`. On the Mac:
 | same folder, `dictation/` | the downloaded speech model |
 | same folder, `hub/` | pairing with a phone: keys, state, incoming files |
 | `~/Library/Caches/app.vivarium.desktop/` | prompt files that exist only while an assistant runs |
-| `~/Library/Logs/Vivarium/` | the error log, one file per day |
+| `~/Library/Logs/Vivarium/` | the error log, one file per day, and `open`, which the open app keeps locked so that a second copy does not start |
 
 The key of a cloud copy is kept in the macOS Keychain.
 

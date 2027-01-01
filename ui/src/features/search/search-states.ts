@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { totalOf } from '../../rules/search';
-import { areaName, unreadNames } from '../../rules/search-faces';
-import { SearchStore } from '../../state/search.store';
-import { WorkViewsStore } from '../../state/work-views.store';
+import { totalOf } from '../../rules/search/search';
+import { areaName, unreadNames } from '../../rules/search/search-faces';
+import { SearchStore } from '../../state/search/search.store';
+import { WorkViewsStore } from '../../state/story/work-views.store';
 import { SearchFirst } from './search-first';
+import { showHealth } from '../../shared/health-popover';
 
 /** Which of the things that are not results the page says. */
 type State = 'failed' | 'phrase' | 'none' | 'elsewhere' | 'waiting' | 'first' | null;
@@ -54,13 +55,12 @@ export class SearchStates {
   });
 
   protected searchFor(words: string): void {
-    this.store.words.set(words);
-    void this.store.enter();
+    void this.store.enter(words);
     this.used.emit();
   }
 
   protected everywhere(): void {
-    this.store.filter.set(null);
+    this.store.filterBy(null);
     this.used.emit();
   }
 
@@ -71,6 +71,6 @@ export class SearchStates {
 
   /** The status bar's «Salud», where what cannot be read is told. */
   protected health(): void {
-    (document.getElementById('project-health-details') as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
+    showHealth();
   }
 }

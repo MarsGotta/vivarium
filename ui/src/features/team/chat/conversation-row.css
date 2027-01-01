@@ -1,0 +1,18 @@
+:host { position: relative; display: block; }
+.row { display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 18px; }
+button.row:not([aria-current]):is(:hover, :has(~ .more[aria-expanded='true'])), :host(:focus-within) button.row:not([aria-current]) { background: var(--vv-sunk); }
+.row[aria-current] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
+.row:focus-visible { border-radius: 8px; }
+.name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.name > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.name ki-icon { flex: none; width: 12px; height: 12px; color: var(--vv-ink-3); }
+small { display: block; min-height: 18px; font-size: 12px; font-weight: 400; color: var(--vv-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The «⋯» stands over the end of the name, and comes with the mouse, the keys or its own menu. In the window the open conversation always has it. */
+.more { position: absolute; inset-block-start: var(--vv-s1); inset-inline-end: var(--vv-s1); opacity: 0; border-radius: var(--vv-r-sm); background: var(--vv-sunk); }
+:host(:hover) .more, .more:focus-within, .more[aria-expanded='true'], :host(:not(.panel)) .row[aria-current] ~ .more { opacity: 1; }
+.row[aria-current] ~ .more { background: var(--vv-moss-tint); }
+.editing { background: var(--vv-raised); box-shadow: 0 0 0 1px var(--vv-moss); }
+/* Beside the panel's chat (Chat): a closer row, with the day under the name. */
+:host(.panel) .row { padding: 6px var(--vv-s2); border-radius: var(--vv-r-sm); line-height: normal; }
+:host(.panel) small { min-height: 0; font-size: var(--vv-text-xs); }
+:host(.panel) .row[aria-current] small { color: var(--vv-moss-ink); font-weight: 500; }

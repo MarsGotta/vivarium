@@ -38,7 +38,8 @@
             "production": {
               "outputHashing": "none",
               "budgets": [
-                { "type": "initial", "maximumWarning": "5.5MB", "maximumError": "6MB" },
+                { "type": "initial", "maximumWarning": "1.3MB", "maximumError": "1.4MB" },
+                { "type": "allScript", "maximumWarning": "5.3MB", "maximumError": "5.8MB" },
                 { "type": "anyComponentStyle", "maximumWarning": "16kB", "maximumError": "32kB" }
               ]
             },

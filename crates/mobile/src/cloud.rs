@@ -11,8 +11,8 @@ use std::sync::{Arc, PoisonError};
 use serde::Serialize;
 use serde_json::json;
 use vivarium_engine::{
-    CloudAnswer, CloudConnect, CloudKeys, Engine, EngineError, EngineEvent, GithubCreate,
-    GithubPage,
+    CloudAnswer, CloudConnect, CloudEvent, CloudKeys, Engine, EngineError, EngineEvent,
+    GithubCreate, GithubPage, Services,
 };
 
 use super::ai::decoded;
@@ -92,7 +92,10 @@ impl Space {
         keys: Arc<dyn PhoneKeys>,
     ) -> Result<(), MobileError> {
         self.engine.keep_cloud_notes_in(Path::new(&device_folder));
-        self.engine.set_cloud_keys(Arc::new(Keys(keys)));
+        self.engine.hand_services(Services {
+            keys: Some(Arc::new(Keys(keys))),
+            ..Services::default()
+        });
         self.engine.start_cloud().map_err(failed)
     }
 
@@ -107,7 +110,7 @@ impl Space {
         let inbox = self.inbox.lock().unwrap_or_else(PoisonError::into_inner);
         let mut came: Option<(String, Vec<String>)> = None;
         while let Ok(event) = inbox.try_recv() {
-            if let EngineEvent::CloudArrived { device, paths } = event {
+            if let EngineEvent::Cloud(CloudEvent::Arrived { device, paths }) = event {
                 let (from, all) = came.get_or_insert_with(Default::default);
                 *from = device;
                 all.extend(paths);

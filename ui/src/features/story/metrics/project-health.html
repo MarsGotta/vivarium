@@ -1,0 +1,37 @@
+@if (findings()?.length) {
+  <button type="button" class="health" [attr.popovertarget]="popover"
+    [attr.aria-controls]="popover" [attr.aria-expanded]="open()">
+    <span class="dot" aria-hidden="true"></span>{{ label }}
+  </button>
+  <div #details class="vv-pop checks" [id]="popover" popover="auto"
+    role="region" [attr.aria-label]="copy.title" (toggle)="open.set(details.matches(':popover-open'))">
+    <p class="vv-eyebrow">{{ copy.treeTitle }}</p>
+    @for (row of shown(); track row.item.key) {
+      <div class="check" [class.member]="row.member">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="finding">{{ row.item.text }}
+          @if (asking() === row.item.key) {
+            <span class="choices">
+              @for (choice of choices(row.item); track $index) {
+                <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="choice.run()">{{ choice.label }}</ki-button>
+              }
+            </span>
+          }
+          @if (archivedOf(row.item); as proposal) {
+            <vv-archived-roots [workId]="proposal.workId" [archived]="proposal.archived" (settled)="archivedSettled()" />
+          }
+          @if (repairing(row.item); as repair) {
+            <vv-link-repair [workId]="repair.workId" [rootId]="repair.rootId" [target]="repair.target"
+              (repaired)="repaired()" (cancelled)="asking.set(null)" />
+          }
+        </span>
+        @if (actionOf(row.item); as action) {
+          <ki-button variant="secondary" size="xs" [attr.aria-expanded]="expands(row.item) ? isOpen(row.item) : null"
+            (click)="act(row.item, details)">{{ action }}</ki-button>
+        }
+      </div>
+    }
+    @if (failed()) { <p class="vv-meta" role="status">{{ copy.rows.fixFailed }}</p> }
+    <p class="vv-meta outside">{{ copy.outside }}</p>
+  </div>
+}

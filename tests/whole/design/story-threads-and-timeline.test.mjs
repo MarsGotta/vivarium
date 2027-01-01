@@ -1,6 +1,8 @@
 // gdd:timeline-8 — Cronología says what it shares with "Cronologia.dc.html" as that board draws it, light and dark, and every text
 // in it keeps the 4.5:1 contrast, with an event chosen and its card open.
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { artboardRenderer } from '../support/artboard.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { boards } from '../support/same-words.mjs';
@@ -15,7 +17,7 @@ const withTimeline = (appearance, run) => inTimeline(async (browser) => {
   await run({ browser });
 }, { appearance });
 
-const inStory = (browser, words) => browser.execute((said) => [...document.querySelectorAll('vv-timeline .modes button')].find((button) => button.textContent.trim() === said).click(), words);
+const inStory = (browser, words) => browser.execute((said) => [...document.querySelectorAll('vv-timeline .modes ki-segment')].find((segment) => segment.textContent.trim() === said).shadowRoot.querySelector('button').click(), words);
 
 /** What the drawing says nothing about, on «Por orden de lectura», where the events are. */
 async function readable({ browser }) {
@@ -68,3 +70,36 @@ boards('timeline-8 · Cronología of a serial with days', withDays, [
     board: 'Cronologia', within: 'vv-timeline', drawnWithin: 'main', least: 9,
   },
 ]);
+
+/** The column beside a view: its width, its line on the left, its surface and its air. */
+function column(selector) {
+  const css = getComputedStyle(document.querySelector(selector));
+  return [css.width, `${css.borderLeftWidth} ${css.borderLeftStyle} ${css.borderLeftColor}`, css.backgroundColor, css.padding];
+}
+
+/** How far the detail is from the three edges of the room under the bar: none, when it is a column as high as the page. */
+function edges() {
+  const [side, body] = ['vv-timeline vv-side.detail aside', 'vv-timeline .body'].map((selector) => document.querySelector(selector).getBoundingClientRect());
+  return [side.top - body.top, side.bottom - body.bottom, side.right - body.right].map(Math.round);
+}
+
+// The detail beside a view (`.vv-side`, as Metricas draws it) is a column of the page, whatever it says (ComoSeUsa).
+for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
+  test(`timeline-8 · the detail of the Cronología is the column drawn beside a view, in ${appearance}`, async () => {
+    const renderer = await artboardRenderer();
+    try {
+      const drawn = await (await renderer.render(`${prefix}Metricas`)).page.evaluate(column, 'aside.vv-side');
+      await inTimeline(async (browser) => {
+        await sizeViewport(browser, 1440, 900);
+        await openTimeline(browser);
+        await inStory(browser, 'Por orden de lectura');
+        await pick(browser, 'La tormenta');
+        await eventually(() => detail(browser), Boolean, { message: 'the event card' });
+        assert.deepEqual(await browser.execute(column, 'vv-timeline vv-side.detail aside'), drawn);
+        assert.deepEqual(await browser.execute(edges), [0, 0, 0]);
+      }, { appearance });
+    } finally {
+      await renderer.close();
+    }
+  });
+}

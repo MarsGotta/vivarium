@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
 import { KiButton, KiList, KiListItem, KiStatus } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
+import { es } from '../../copy/es';
 import type { ArchivedRoots, ClaudeStatus, CodexStatus, HealthFinding, LinkFile } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { ArchivedRootsProposal, LinkRepair } from '../metrics';
-import { type HealthItem, healthItems } from '../../rules/health';
-import { outsideTarget } from '../../rules/outside-files';
-import { DictationStore } from '../../state/dictation.store';
-import { HealthStore } from '../../state/health.store';
-import { OutsideStore } from '../../state/outside.store';
+import { ArchivedRootsProposal, LinkRepair } from '../story';
+import { type HealthItem, healthItems } from '../../rules/story/health';
+import { type Offer, type Remedy, type Way, offerOf } from '../../rules/story/health-offers';
+import { outsideTarget } from '../../rules/writing/outside-files';
+import { DictationStore } from '../../state/language/dictation.store';
+import { HealthStore } from '../../state/story/health.store';
+import { HealthRemedies } from '../../state/story/health-remedies.store';
 
 interface Action {
   label: string;
@@ -53,7 +54,7 @@ interface Trees {
 })
 export class HealthSettings {
   private readonly engine = inject(Engine);
-  private readonly outside = inject(OutsideStore);
+  private readonly remedies = inject(HealthRemedies);
   private readonly health = inject(HealthStore);
   private readonly dictation = inject(DictationStore);
   protected readonly copy = es.settings;
@@ -148,76 +149,33 @@ export class HealthSettings {
 
   /** A problem of one tree, with the button that puts it right; a group's button unfolds its rows. */
   private treeRow(workId: string, item: HealthItem): Check {
-    const { finding } = item;
     const row: Check = { key: `${workId}:${item.key}`, tone: 'warning', title: item.title, detail: item.text };
     if (item.members) return this.groupRow(row, item.members.map((member) => ({ ...this.treeRow(workId, member), member: true })));
-    const choices = this.choicesOf(finding, workId);
-    if (choices) return { ...row, choices, action: { label: this.health_.choose, run: () => this.asking.set(row.key) } };
-    switch (finding.kind) {
-      case 'brokenLink':
-        this.brokenLinkRow(row, workId, item);
-        break;
-      case 'missingCover':
-        row.action = { label: this.health_.open, run: () => this.engine.showPlaceInMain(workId, 'branch', finding.branchId) };
-        break;
-      case 'archivedRoots':
-        row.action = { label: this.health_.show, run: () => this.asking.update((key) => (key === row.key ? null : row.key)) };
-        row.archived = { workId, archived: finding.archived };
-        break;
-      case 'missingFile':
-        row.action = { label: this.health_.recover, run: () => this.fix(() => this.engine.recoverFile(workId, finding.path)) };
-        break;
-      case 'indexStale':
-        row.action = { label: this.health_.rebuild, run: () => this.fix(() => this.engine.rebuildIndex(workId)) };
-        break;
-      case 'linksNowhere':
-        row.action = finding.opens
-          ? { label: this.health_.open, run: () => this.engine.showPlaceInMain(workId, finding.place, finding.id) }
-          : { label: this.health_.reveal, run: () => this.engine.revealInFinder(finding.place === 'branch'
-            ? { kind: 'branch', workId, branchId: finding.id } : { kind: 'work', workId }) };
-        break;
-      default:
-        this.oldKeysRow(row, workId, finding);
-    }
-    return row;
+    const offer = offerOf(item);
+    return offer ? { ...row, ...this.offered(workId, row.key, offer) } : row;
   }
 
-  /** What she can choose for a problem that has more than one way out; none for the others. */
-  private choicesOf(finding: HealthFinding, workId: string): Check['choices'] | null {
-    if (finding.kind === 'repeatedAlias') {
-      return finding.rootIds.map((rootId, at) => ({
-        label: fill(this.rows.aliasKeep, { root: finding.roots[at] ?? rootId }),
-        run: () => this.fix(() => this.engine.resolveAlias(workId, finding.alias, rootId)),
-      }));
-    }
-    if (finding.kind === 'aliasInName') {
-      return [
-        { label: fill(this.rows.aliasKeepHere, { root: finding.root }), run: () => this.fix(() => this.engine.keepAlias(workId, finding.alias)) },
-        { label: fill(this.rows.aliasDrop, { root: finding.root }), run: () => this.fix(() => this.engine.dropAlias(workId, finding.alias)) },
-      ];
-    }
-    if (finding.kind !== 'unreadable') return null;
-    return [
-      { label: es.outsideFiles.reveal, run: () => this.engine.revealInFinder(outsideTarget(finding, workId)) },
-      { label: es.outsideFiles.useGood, run: () => this.fix(() => this.outside.takeBack({ ...finding, change: 'unreadable' })) },
-    ];
+  /** The button of a problem's row, and what it opens under the row. */
+  private offered(workId: string, key: string, offer: Offer): Partial<Check> {
+    const { label } = offer;
+    const opens = { label, run: () => this.asking.update((open) => (open === key ? null : key)) };
+    if ('way' in offer) return { action: { label, run: () => this.go(workId, offer.way) } };
+    if ('remedy' in offer) return { action: this.action(workId, label, offer.remedy) };
+    if ('repair' in offer) return { action: opens, repair: { workId, ...offer.repair } };
+    if ('archived' in offer) return { action: opens, archived: { workId, archived: offer.archived } };
+    const choices = offer.choices.map((choice) => this.action(workId, choice.label, choice.remedy));
+    return { action: { label, run: () => this.asking.set(key) }, choices };
   }
 
-  /** Data left in the old format is only seen on its root. */
-  private oldKeysRow(row: Check, workId: string, finding: HealthFinding): void {
-    if (finding.kind !== 'oldKeys') return;
-    row.action = { label: this.health_.open, run: () => this.engine.showRootInMain(workId, finding.rootId) };
+  private action(workId: string, label: string, remedy: Remedy): Action {
+    // Showing a file changes nothing: the checks are not read again after it.
+    if (remedy.kind === 'reveal') return { label, run: () => this.engine.revealInFinder(outsideTarget(remedy, workId)) };
+    return { label, run: () => this.fix(() => this.remedies.run(workId, remedy)) };
   }
 
-  /** A broken link the author can edit asks which root it should lead to; one she cannot opens its root. */
-  private brokenLinkRow(row: Check, workId: string, item: HealthItem): void {
-    if (item.finding.kind !== 'brokenLink') return;
-    const { rootId } = item.finding;
-    const target = item.repairable?.[0];
-    if (target) {
-      row.action = { label: this.health_.repair, run: () => this.asking.update((key) => (key === row.key ? null : row.key)) };
-      row.repair = { workId, rootId, target };
-    } else row.action = { label: this.health_.open, run: () => this.engine.showRootInMain(workId, rootId) };
+  private go(workId: string, way: Way): Promise<void> | void {
+    if (way.kind === 'connect') return this.connect.emit();
+    return this.engine.showPlaceInMain(workId, way.place, way.id);
   }
 
   /** A group of rows: its button unfolds them under it, or folds them again. */
@@ -289,14 +247,10 @@ export class HealthSettings {
   }
 
   /** Runs a fix, and reads the checks again whether it worked or not. A fix that fails changes nothing. */
-  private async fix(run: () => Promise<unknown>): Promise<void> {
+  private async fix(run: () => Promise<boolean>): Promise<void> {
     this.notice.set(null);
     this.asking.set(null);
-    try {
-      await run();
-    } catch {
-      this.notice.set(this.rows.fixFailed);
-    }
+    if (!await run()) this.notice.set(this.rows.fixFailed);
     this.changed.update((count) => count + 1);
   }
 

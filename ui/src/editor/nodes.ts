@@ -7,9 +7,9 @@ import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Decoration, NodeView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { BLOCK_ID, FIXED, isEditableComment, lockedBecause } from '../rules/blocks';
+import { BLOCK_ID, FIXED, isEditableComment, lockedBecause } from '../rules/writing/blocks';
 import { newBlockId } from '../rules/ids';
-import { isSceneBreak, isSceneMarker, STARS } from '../rules/scenes';
+import { isSceneBreak, isSceneMarker, STARS } from '../rules/writing/scenes';
 import type { FixedCommentMark } from './comment-marks';
 import type { FixedMarks } from './norm-marks';
 import type { FixedListenMark } from './listen-marks';
@@ -71,11 +71,16 @@ export const FixedBlock = Node.create<{ open: ((blockId: string, anchor: HTMLEle
   },
 });
 
+/** Whether a read-only block is a row that changes scene; a row of dashes only divides the text. */
+function changesScene(node: ProseNode): boolean {
+  return node.attrs['rule'] === true && isSceneBreak(String(node.attrs['text']));
+}
+
 /** How many scene breaks come before a block, plus one: the number of the scene the block sits in. */
 function sceneNumber(doc: ProseNode, position: number | undefined): number {
   let count = 1;
   doc.forEach((child, offset) => {
-    if (position !== undefined && offset < position && child.type.name === FIXED && child.attrs['rule'] === true) count += 1;
+    if (position !== undefined && offset < position && child.type.name === FIXED && changesScene(child)) count += 1;
   });
   return count;
 }
@@ -270,9 +275,9 @@ class FixedBlockView implements NodeView {
   }
 }
 
-/** Whether a read-only block is a scene's divider: any scene break, or the marker of the first scene. */
+/** Whether a read-only block is a scene's divider: a row that changes scene, or the marker of the first scene. */
 function isScene(node: ProseNode): boolean {
-  return node.attrs['rule'] === true || isSceneMarker(String(node.attrs['text'] ?? ''));
+  return changesScene(node) || isSceneMarker(String(node.attrs['text'] ?? ''));
 }
 
 /** Inline ranges carried by the read-only block's node decorations. */
@@ -305,22 +310,24 @@ function fixedBlocks(doc: ProseNode): { id: string; rule: boolean }[] {
   return blocks;
 }
 
-function withUniqueIds(state: EditorState): Transaction | null {
-  const seen = new Set<string>();
-  const fixes: { offset: number; id: string }[] = [];
+/**
+ * Of two blocks with one name the first keeps it, unless only the other was there before: undo brings a block back with the name it
+ * had, and the engine may have given that one to another since.
+ */
+function withUniqueIds(before: EditorState, state: EditorState): Transaction | null {
+  const named = new Map<unknown, { node: ProseNode; offset: number }>();
+  const unnamed: number[] = [];
+  const wasThere = (node: ProseNode): boolean => before.doc.children.includes(node);
   state.doc.forEach((node, offset) => {
     const id: unknown = node.attrs[BLOCK_ID];
-    if (typeof id === 'string' && id.length > 0 && !seen.has(id)) {
-      seen.add(id);
-      return;
-    }
-    const fresh = newBlockId();
-    seen.add(fresh);
-    fixes.push({ offset, id: fresh });
+    const other = named.get(id);
+    if (!id || (other && (wasThere(other.node) || !wasThere(node)))) return void unnamed.push(offset);
+    if (other) unnamed.push(other.offset);
+    named.set(id, { node, offset });
   });
-  if (fixes.length === 0) return null;
+  if (unnamed.length === 0) return null;
   const fix = state.tr;
-  for (const { offset, id } of fixes) fix.setNodeAttribute(offset, BLOCK_ID, id);
+  for (const offset of unnamed) fix.setNodeAttribute(offset, BLOCK_ID, newBlockId());
   // The id is bookkeeping: it is not an edit, it stays out of the undo history and moves no selection.
   return fix.setMeta('addToHistory', false);
 }
@@ -332,7 +339,7 @@ export const UniqueBlockIds = Extension.create({
     return [
       new Plugin({
         key: IDS_KEY,
-        appendTransaction: (transactions, _before, state) => (transactions.some((tr) => tr.docChanged) ? withUniqueIds(state) : null),
+        appendTransaction: (transactions, before, state) => (transactions.some((tr) => tr.docChanged) ? withUniqueIds(before, state) : null),
       }),
     ];
   },

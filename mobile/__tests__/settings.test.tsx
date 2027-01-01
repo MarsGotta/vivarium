@@ -1,13 +1,17 @@
 import { KimenThemeProvider } from '@kimen/react-native/theme';
-import { noteStore } from '../src/lib/note-store';
+import { noteStore } from '../src/features/notebook/note-store';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import type { LinkState, MacFacts } from '../src/model/link';
-import { NO_SYNC, type LeftOut, type SyncLine, type SyncStateView } from '../src/model/sync';
-import { Settings } from '../src/screens/Settings';
+import { dropText, heldText, holdText, type HeldText } from '../src/space/held-root-text';
+import { dropWords, heldWords, holdWords } from '../src/space/held-words';
+import { dropField, heldField, holdField } from '../src/space/held-voice';
+import type { LinkState, MacFacts } from '../src/features/phone/link';
+import type { Part } from '../src/space/part';
+import { NO_SYNC, type LeftOut, type SyncLine, type SyncStateView } from '../src/features/phone/sync';
+import { Settings } from '../src/features/settings/Settings';
 import models from './payloads/settings/models.json';
 import queued from './payloads/settings/queued.json';
 import spelling from './payloads/settings/spelling.json';
@@ -15,16 +19,16 @@ import voice from './payloads/voice.json';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 let mockHub: { mac: { name: string } | null; state: LinkState; facts: MacFacts | null; refresh: () => Promise<void> };
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => mockHub }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => mockHub }));
 let mockSync: { state: SyncStateView; line: SyncLine } | null = null;
-jest.mock('../src/lib/use-sync', () => {
-  const real = jest.requireActual('../src/lib/use-sync') as typeof import('../src/lib/use-sync');
+jest.mock('../src/features/phone/use-sync', () => {
+  const real = jest.requireActual('../src/features/phone/use-sync') as typeof import('../src/features/phone/use-sync');
   return { ...real, useSync: () => ({ ...real.useSync(), ...mockSync }) };
 });
-jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
+jest.mock('../src/features/phone/PairingSheet', () => ({ PairingSheet: () => null }));
 // The iPad's Ajustes opens Salud from its list of sections, as its board draws it: the project's health is read through the bridge.
 let mockWarnings = 0;
-jest.mock('../src/screens/Health', () => ({
+jest.mock('../src/features/story/Health', () => ({
   HealthSheet: () => null,
   useHealth: () => ({ rows: Array.from({ length: mockWarnings }, (_unused, at) => ({ key: String(at), text: 'aviso' })), reload: () => undefined, meta: undefined }),
 }));
@@ -52,11 +56,14 @@ const nothing = { files: [] as string[], versions: 0, requests: 0, drafts: 0, re
 let mockLeaving = nothing;
 let mockEnded = 'done';
 const mockRenew = jest.fn((spend: () => string) => spend());
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockReads, reading: null, current: null, reload: () => undefined, renew: mockRenew }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockReads, reading: null, current: null, reload: () => undefined, renew: mockRenew }) }));
 let mockQueue: unknown[] = [];
 const mockSubmit = jest.fn(async () => ({ kind: 'waiting' }));
-jest.mock('../src/lib/ai-context', () => ({
-  useAi: () => ({ standing: 'away', queue: mockQueue, client: { ask: async () => ({ kind: 'away' }), submit: mockSubmit, discard: jest.fn() }, refresh: jest.fn(), flush: async () => undefined, onSent: () => () => undefined }),
+const mockDiscard = jest.fn();
+/** The queue of the device takes nothing: its disk is full. */
+const refuseOnce = () => mockSubmit.mockImplementationOnce(() => { throw new Error('full'); });
+jest.mock('../src/features/team/ai-context', () => ({
+  useAi: () => ({ standing: 'away', queue: mockQueue, client: { ask: async () => ({ kind: 'away' }), submit: mockSubmit, discard: mockDiscard }, refresh: jest.fn(), flush: async () => undefined, onSent: () => () => undefined }),
 }));
 let mockWidth = 393;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -69,6 +76,8 @@ function words(tree: renderer.ReactTestRenderer, id: string): string {
   const row = tree.root.findAll((node) => node.props.testID === id && typeof node.type === 'string')[0];
   return (row?.findAll((node) => String(node.type) === 'Text') ?? []).map((text) => text.children.join('')).join(' · ');
 }
+
+const said = (tree: renderer.ReactTestRenderer) => JSON.stringify(tree.toJSON());
 
 // What each test drew leaves with it: a page that reads the Mac a moment later finds no test to log in.
 const drawn: renderer.ReactTestRenderer[] = [];
@@ -285,6 +294,25 @@ describe('Ajustes › La IA, Escribir', () => {
     mockList = undefined;
   });
 
+  it('says that a choice could not be kept, and leaves the one that waits', async () => {
+    mockQueue = queued;
+    mockParams = { page: 'models' };
+    const tree = render(393);
+    await press(tree, 'task-chat');
+    refuseOnce();
+    mockDiscard.mockClear();
+    await press(tree, 'model-sonnet');
+    expect(said(tree)).toContain('No se pudo enviar el mensaje.');
+    expect(mockDiscard).not.toHaveBeenCalled();
+  });
+
+  it('says that «Pulir mi voz» could not be asked', async () => {
+    const tree = render(393);
+    refuseOnce();
+    await press(tree, 'polish-settings');
+    expect(said(tree)).toContain('No se pudo enviar el mensaje.');
+  });
+
   it('shows her choice that waits under its task', () => {
     mockQueue = queued;
     mockParams = { page: 'models' };
@@ -300,6 +328,19 @@ describe('Ajustes › La IA, Escribir', () => {
     expect(mockReads.changeSpelling).toHaveBeenCalledWith(JSON.stringify({ kind: 'remove', word: 'Ciénaga' }));
   });
 
+  it('tells each choice of one as a group of radio buttons, with the chosen one checked', () => {
+    mockParams = { page: 'appearance' };
+    const tree = render(393);
+    const group = tree.root.findAll((node) => String(node.type) === 'View' && node.props.accessibilityRole === 'radiogroup');
+    expect(group.map((node) => node.props.accessibilityLabel)).toEqual(['Tema']);
+    const radios = tree.root.findAll((node) => String(node.type) === 'View' && node.props.accessibilityRole === 'radio');
+    expect(radios.map((node) => [node.props.testID, node.props.accessibilityState.checked])).toEqual([
+      ['appearance-light', false],
+      ['appearance-dark', false],
+      ['appearance-system', true],
+    ]);
+  });
+
   it('lists the iPad’s sections of the board in its side column', async () => {
     mockWidth = 1180;
     const tree = render(1180);
@@ -309,7 +350,8 @@ describe('Ajustes › La IA, Escribir', () => {
   });
 });
 
-jest.mock('../src/lib/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
+jest.mock('../src/space/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
+jest.mock('expo-file-system', () => require('../jest/files-fake').files);
 
 describe('Ajustes › «Empezar con otro espacio»', () => {
   const pressed = (tree: renderer.ReactTestRenderer, id: string) => {
@@ -395,6 +437,50 @@ describe('Ajustes › «Empezar con otro espacio»', () => {
       pressed(tree, 'start-over-go');
       expect(mockReads.startOver).not.toHaveBeenCalled();
       expect(words(tree, 'start-over-lost')).toContain('«La cocina, de noche»');
+    });
+  });
+
+  describe('with texts their files do not have', () => {
+    const faro = { space: 'este', work: 'mareas', part: 'faro.md' };
+    const elsewhere = { ...faro, space: 'otro' };
+    const nora = { space: 'este', work: 'mareas', root: 'roots/characters/nora.md' };
+
+    beforeEach(() => {
+      holdWords({ ...faro, as: { label: 'El faro' } as Part, kept: false });
+      holdWords({ ...elsewhere, as: { label: 'El puerto' } as Part, kept: false });
+      holdText({ ...nora, revision: '', base: [], blocks: [], edits: [] } satisfies HeldText);
+      holdField({ space: 'este', field: 'narrative/declared', text: 'Seca.', over: '' });
+    });
+    afterEach(() => {
+      dropWords(faro);
+      dropWords(elsewhere);
+      dropText(nora);
+      dropField({ space: 'este', field: 'narrative/declared' });
+    });
+
+    it('names them, and takes them off with the space when she says so', () => {
+      const tree = screen();
+      pressed(tree, 'start-over');
+      const lost = words(tree, 'start-over-lost');
+      expect(lost).toContain('«El faro»');
+      expect(lost).toContain('«nora»');
+      expect(lost).toContain('«Tu voz»');
+      expect(lost).not.toContain('«El puerto»');
+      pressed(tree, 'start-over-next');
+      pressed(tree, 'start-over-go');
+      expect(mockReads.startOver).toHaveBeenCalledWith('s0');
+      expect([heldWords(faro), heldText(nora), heldField({ space: 'este', field: 'narrative/declared' })]).toEqual([null, null, null]);
+      expect(heldWords(elsewhere)).not.toBeNull();
+    });
+
+    it('keeps them when nothing could be taken off', () => {
+      mockEnded = 'busy';
+      const tree = screen();
+      pressed(tree, 'start-over');
+      pressed(tree, 'start-over-next');
+      pressed(tree, 'start-over-go');
+      expect(heldWords(faro)).not.toBeNull();
+      expect(heldText(nora)).not.toBeNull();
     });
   });
 

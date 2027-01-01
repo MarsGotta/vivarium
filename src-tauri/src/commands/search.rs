@@ -1,4 +1,4 @@
-//! «Buscar en toda la obra»: what the author's own files say, with no AI and no network.
+//! The search in the whole work.
 
 use super::{Reply, blocking};
 use tauri::State;

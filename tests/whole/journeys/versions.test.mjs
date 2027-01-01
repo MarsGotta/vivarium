@@ -6,6 +6,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { openHealth } from '../support/metrics.mjs';
 import { saveClipboard } from '../support/pasteboard.mjs';
 import { COPY, DECISIONS } from '../support/publish.mjs';
 import { bytes, makeSpace, removeSpace, text } from '../support/space.mjs';
@@ -191,6 +192,33 @@ test('versions-2 · closing the work, and quitting the app, record what was save
     assert.equal(quit[0].subject, AUTOMATIC, 'the version recorded when the app quit is not one Vivarium recorded by itself');
     assert.ok(bytesOf(space, quit[0].id, PART_2).equals(bytes(space, PART_2)), 'the version holds part-2.md with "Se oyó el ferry."');
     assert.deepEqual(quit.slice(1).map((version) => version.id), closed.map((version) => version.id), 'an earlier version is gone');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('a history that another program does not let go of is said in the status bar, until a version is made', async () => {
+  const space = spaceWithIdentity();
+  const before = versionsOf(space, PART_2).length;
+  const app = await launchVersions(space, { pauseMs: SOON });
+  try {
+    const { browser } = app;
+    const checks = () => browser.execute(() => document.querySelector('footer [role=region]')?.innerText ?? '');
+    const refused = (shown) => shown.includes('Lo que escribes no está entrando en ninguna versión');
+    await openPart2(browser);
+    await sleep(300);
+    const held = path.join(space, '.git/index.lock');
+    writeFileSync(held, '');
+    await typeAndSave(browser, space, BOATS);
+    await openHealth(browser);
+    await eventually(checks, refused, { timeout: 12_000, message: 'the notice that no version is made' });
+    assert.equal(versionsOf(space, PART_2).length, before);
+
+    // The other program ends, and there is nothing to press.
+    rmSync(held);
+    await eventually(() => versionsOf(space, PART_2), (now) => now.length === before + 1, { timeout: 12_000, message: 'the version that waited' });
+    await eventually(checks, (shown) => !refused(shown), { timeout: 8000, message: 'the notice to go' });
   } finally {
     await app.close();
     removeSpace(space);

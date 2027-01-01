@@ -48,6 +48,7 @@ const proposal = {
   rowB: { css: '.vv-row', nth: 1 },
   rowC: { css: '.vv-row', nth: 2 },
   rowD: { css: '.vv-row', nth: 3 },
+  chosenIcon: { css: '.vv-row[aria-current="page"] ki-icon' },
   metaA: { css: '.vv-row-meta', nth: 0 },
   metaB: { css: '.vv-row-meta', nth: 1 },
   eyebrow: { text: 'Grupo 2 de 4' },
@@ -153,6 +154,10 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await measure('the proposal', proposal, proposalSkip, { board: drawn.proposal });
         assert.ok(claude.saw('proposed'));
         await shot(app().browser, `proposal-${appearance}`);
+
+        // A group longer than the window scrolls above the foot, which keeps its height: the button stays where it is drawn.
+        await openGroup(browser, 'Ramas');
+        await measure('the foot under a long group', { apply: proposal.apply }, {}, { board: drawn.proposal });
 
         // Step 4: applying, held after three files.
         for (const group of ['Secretos', 'Ramas']) {

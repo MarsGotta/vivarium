@@ -1,5 +1,10 @@
-import { Metrics } from '../../screens/Metrics';
+import { EachWork } from '../../space/each-work';
+import { Metrics } from '../../features/story/metrics/Metrics';
 
 export default function Screen() {
-  return <Metrics />;
+  return (
+    <EachWork>
+      <Metrics />
+    </EachWork>
+  );
 }

@@ -26,8 +26,7 @@
       </div>
     </div>
     <section>
-      <p class="vz-lab">{{ copy.why }}</p>
-      @if (why(item); as why) { <p>{{ why }}</p> }
+      <p class="vz-lab">{{ copy.why }}@if (why(item); as why) { <span>{{ why }}</span> }</p>
       @for (quote of item.quotes; track $index) {
         @let split = parts(quote);
         <div class="quote">

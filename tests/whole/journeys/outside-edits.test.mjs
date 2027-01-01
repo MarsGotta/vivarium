@@ -7,11 +7,10 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, renameSync, rmSync, statS
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { Worker } from 'node:worker_threads';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { appendTo, assertSameBytes } from '../support/bytes.mjs';
-import { holdSaveOf } from '../support/hold-rename.mjs';
+import { holdSaveOf, saveOverWhileHeld } from '../support/hold-rename.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { bytes, makeSpace, removeSpace, replaceLastParagraph, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page, typeAtEnd } from '../support/ui.mjs';
@@ -197,16 +196,15 @@ test('writing-12 · variation: a newer outside version saved after "Ver diferenc
   }
 });
 
-// An outside program saves the same file in the middle of Vivarium's own save. A save that replaces a
-// file puts its bytes beside it first, so a new entry shows up in the folder before the file changes:
-// the worker of support/inject-on-save.mjs renames the other program's version over part-2.md the
-// instant it sees one. Vivarium may keep either version on disk but never the author's over the other
-// program's without the author having chosen: whatever it does has to leave "La marea subía." in
-// part-2.md, the author's "Theo no dijo nada." in the editor, and the question asked.
+// An outside program saves the same file in the middle of Vivarium's own save: the save stands half made (support/hold-rename.mjs)
+// while the other program renames its version over part-2.md. Vivarium may keep either version on disk but never the author's over
+// the other program's without the author having chosen: whatever it does has to leave "La marea subía." in part-2.md, the author's
+// "Theo no dijo nada." in the editor, and the question asked.
 test('writing-11 · variation: another program saving part-2.md while Vivarium is saving it leaves what the other program wrote, keeps the unsaved text in the editor and asks which version to keep', async () => {
   const space = makeSpace();
   const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
-  const app = await launchApp(space);
+  const hold = holdSaveOf('part-2.md');
+  const app = await launchApp(space, { env: hold.env });
   try {
     const { browser } = app;
     await openPart2(browser);
@@ -216,27 +214,20 @@ test('writing-11 · variation: another program saving part-2.md while Vivarium i
     const staged = path.join(staging, 'part-2.md');
     writeFileSync(staged, theirs);
 
-    const lastKey = await typeAtEnd(browser, -1, ` ${MINE}`, { gap: 30 });
-    // The save is due 2 seconds after the last key: from then on, any new entry beside the file is it.
-    const watch = [path.join(space, CHAPTER_5), path.join(space, path.dirname(CHAPTER_5)), space];
-    const worker = new Worker(new URL('../support/inject-on-save.mjs', import.meta.url), {
-      workerData: { watch, staged, target: path.join(space, PART_2), notBefore: lastKey + 1500, giveUpAt: lastKey + 9000 },
-    });
-    const outcome = await new Promise((resolve, reject) => {
-      worker.once('message', resolve);
-      worker.once('error', reject);
-    });
-    assert.ok(outcome.injected, 'Vivarium never began a save beside part-2.md, so the check could not play the other program in the middle of it');
+    await typeAtEnd(browser, -1, ` ${MINE}`, { gap: 30 });
+    await saveOverWhileHeld(hold, staged, path.join(space, PART_2));
 
-    await sleep(Math.max(0, outcome.at + 3500 - Date.now()));
-    assertSameBytes(bytes(space, PART_2), theirs, `part-2.md is what the other program wrote: Vivarium replaced it while saving (the other program wrote when ${outcome.entry} appeared)`);
+    await sleep(3500);
+    assertSameBytes(bytes(space, PART_2), theirs, 'part-2.md is what the other program wrote: Vivarium replaced it while saving');
     const editor = await page(browser, 'editor');
     assert.ok(editor.text.includes(MINE), `the author's unsaved text stays in the editor; it shows: ${editor.text}`);
     assert.ok(await page(browser, 'regionExists', 'dialog'), 'Vivarium asks the author which version to keep');
     const words = (await page(browser, 'shownWords', null)).join(' ');
     assert.ok(words.includes(MINE), `the question or the editor shows "${MINE}": ${words.slice(0, 300)}`);
   } finally {
+    hold.releaseAll();
     await app.close();
+    hold.dispose();
     removeSpace(space);
     rmSync(staging, { recursive: true, force: true });
   }

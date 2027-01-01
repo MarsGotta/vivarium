@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, resource, signal 
 import { KiButton, KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuGroup, KiMenuItem, KiProgress } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
-import { type StateWayOut, leftOutWords, stateView } from '../../rules/cloud';
-import { CloudConnectStore } from '../../state/cloud-connect.store';
-import { CloudStore } from '../../state/cloud.store';
+import { type StateWayOut, leftOutWords, spaceComing, stateView } from '../../rules/cloud/cloud';
+import { CloudConnectStore } from '../../state/cloud/cloud-connect.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { SpaceStore } from '../../state/library/space.store';
+import { VisitStore } from '../../state/writing/visit.store';
 
 /** How the copy is, with its way out (CopiaEstados), «Poner al día», the menu of the copy and the files that do not fit. */
 @Component({
@@ -18,6 +20,8 @@ export class CloudState {
   protected readonly cloud = inject(CloudStore);
   protected readonly connect = inject(CloudConnectStore);
   private readonly engine = inject(Engine);
+  private readonly visit = inject(VisitStore);
+  private readonly space = inject(SpaceStore);
   protected readonly copy = es.cloud;
   /** What she asks of the menu that needs a dialog: the page draws them. */
   protected readonly view = computed(() => {
@@ -28,10 +32,13 @@ export class CloudState {
     const { state } = this.cloud.status();
     return state.type === 'catchingUp' ? state.progress : null;
   });
+  /** The menu is for a space that is whole: one still coming has nothing to send, to change or to disconnect. */
+  protected readonly whole = computed(() => !this.cloud.status().cut && !spaceComing(this.cloud.status()));
   protected readonly leftOut = computed(() => leftOutWords(this.cloud.status().leftOut));
   private readonly moving = signal(false);
   protected readonly busy = this.moving.asReadonly();
-  protected readonly moveFailed = signal(false);
+  /** Why the folder is still where it was, after asking to move it. */
+  protected readonly notMoved = signal('');
   /** Where the copy is and as whom, on top of the menu as the board draws it. */
   protected readonly account = computed(() => {
     const { github, user } = this.cloud.status();
@@ -42,7 +49,7 @@ export class CloudState {
   protected selected(event: Event): void {
     const { value } = (event as CustomEvent<{ value: string }>).detail;
     if (value === 'sends') this.connect.sends.set(true);
-    else if (value === 'view') void this.engine.openGithubPage('copy').catch(() => undefined);
+    else if (value === 'view') void this.cloud.openGithubPage('copy').catch(() => undefined);
     else if (value === 'change') this.connect.start();
     else if (value === 'disconnect') this.connect.disconnecting.set(true);
   }
@@ -58,16 +65,19 @@ export class CloudState {
     const path = this.folder.value();
     if (!path || this.moving()) return;
     this.moving.set(true);
-    this.moveFailed.set(false);
+    this.notMoved.set('');
     try {
       const name = path.slice(path.lastIndexOf('/') + 1);
-      const parent = pick ? await this.engine.pickAuthorFolder() : /^\/Users\/[^/]+/.exec(path)?.[0] ?? null;
+      const parent = pick ? await this.space.pickFolder() : /^\/Users\/[^/]+/.exec(path)?.[0] ?? null;
       if (!parent) return;
-      await this.engine.moveSpaceOutOfIcloud(`${parent}/${name}`);
+      if (!await this.visit.moveSpace(() => this.cloud.moveOutOfICloud(`${parent}/${name}`))) {
+        this.notMoved.set(this.copy.state.moveUnsaved);
+        return;
+      }
       this.cloud.inICloud.set(false);
       this.folder.reload();
     } catch {
-      this.moveFailed.set(true);
+      this.notMoved.set(this.copy.state.moveFailed);
     } finally {
       this.moving.set(false);
       await this.cloud.refresh();

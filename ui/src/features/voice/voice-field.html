@@ -7,10 +7,10 @@
         <input type="url" [attr.aria-label]="copy.linkLabel" [placeholder]="copy.linkLabel" />
       </form>
     } @else {
-      <button type="button" [attr.aria-label]="copy.bold" (mousedown)="$event.preventDefault()" (click)="mark('bold')"><ki-icon name="bold" /></button>
-      <button type="button" [attr.aria-label]="copy.italic" (mousedown)="$event.preventDefault()" (click)="mark('italic')"><ki-icon name="italic" /></button>
-      <button type="button" [attr.aria-label]="copy.list" (mousedown)="$event.preventDefault()" (click)="list()"><ki-icon name="list" /></button>
-      <button type="button" [attr.aria-label]="copy.link" (mousedown)="$event.preventDefault()" (click)="linking.set(true)"><ki-icon name="link-2" /></button>
+      <ki-icon-button variant="quaternary" size="sm" [label]="copy.bold" (mousedown)="$event.preventDefault()" (click)="mark('bold')"><ki-icon name="bold" /></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" [label]="copy.italic" (mousedown)="$event.preventDefault()" (click)="mark('italic')"><ki-icon name="italic" /></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" [label]="copy.list" (mousedown)="$event.preventDefault()" (click)="list()"><ki-icon name="list" /></ki-icon-button>
+      <ki-icon-button variant="quaternary" size="sm" [label]="copy.link" (mousedown)="$event.preventDefault()" (click)="linking.set(true)"><ki-icon name="link" /></ki-icon-button>
     }
   </div>
 }

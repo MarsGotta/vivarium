@@ -6,9 +6,9 @@ import type { Node as ProseNode, ResolvedPos } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { type Decoration, DecorationSet, Decoration as Draw, type NodeView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
+import { BLOCK_ID, PARAGRAPH } from '../rules/writing/blocks';
 import { newBlockId } from '../rules/ids';
-import { DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY } from '../rules/rich';
+import { DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY } from '../rules/writing/rich';
 
 const copy = es.insert;
 const CARET = new PluginKey('vivarium-fold-caret');

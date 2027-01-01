@@ -7,7 +7,7 @@ use vivarium_engine::VoicePart;
 
 use crate::docs::parsed;
 
-use super::clock::offset_at;
+use super::clock::{now, offset_at};
 use super::{MobileError, Space, json};
 
 #[uniffi::export]
@@ -33,19 +33,14 @@ impl Space {
     }
 
     /// Creates a root of a type of the work's kit with the desktop's own function: a draft from the kit's template, written through
-    /// the store (`RootView`), as JSON. `date` is today as `YYYY-MM-DD`.
+    /// the store (`RootView`), as JSON.
     pub fn create_root(
         &self,
         work_id: String,
         type_id: String,
         name: String,
-        date: String,
     ) -> Result<String, MobileError> {
-        json(
-            &self
-                .engine
-                .create_root(&work_id, &type_id, &name, &date, None)?,
-        )
+        json(&self.engine.create_root(&work_id, &type_id, &name, None)?)
     }
 
     /// The parts of the work with their days, as the desktop's `work_calendar` returns them (`Calendar`), as JSON.
@@ -53,21 +48,11 @@ impl Space {
         json(&self.engine.work_calendar(&work_id)?)
     }
 
-    /// «Dónde estamos» as the desktop's `where_we_are_view` returns it (`WhereWeAreView`), as JSON, on the author's clock: `now` in
-    /// seconds since 1970 and `zone` her offset from UTC then, in seconds east; a moment of the other half of the year has its own.
-    /// Nothing is written and no model is asked.
-    pub fn where_we_are_view(
-        &self,
-        work_id: String,
-        now: u32,
-        zone: i32,
-    ) -> Result<String, MobileError> {
-        let pinned = zone - offset_at(i64::from(now));
-        json(
-            &self
-                .engine
-                .where_we_are_view(&work_id, now, &|seconds| offset_at(seconds) + pinned)?,
-        )
+    /// «Dónde estamos» as the desktop's `where_we_are_view` returns it (`WhereWeAreView`), as JSON, on the author's clock; a moment
+    /// of the other half of the year has its own offset. Nothing is written and no model is asked.
+    pub fn where_we_are_view(&self, work_id: String) -> Result<String, MobileError> {
+        let now = u32::try_from(now()).unwrap_or(0);
+        json(&self.engine.where_we_are_view(&work_id, now, &offset_at)?)
     }
 
     /// How many words the saved text of a part holds, without opening it for writing: what tells a part that is written from one that is still to be written.

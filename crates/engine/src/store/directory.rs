@@ -4,13 +4,16 @@ use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::os::fd::{AsFd, BorrowedFd};
-use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use rustix::fs::{AtFlags, CWD, Dir, FileType, Mode, OFlags, mkdirat, openat, statat};
 use rustix::io::Errno;
 use vivarium_core::normalize_name;
+
+use crate::base::reads;
 
 /// How many times a file that is replaced over and over is opened before giving up.
 const REPLACED_TRIES: usize = 100;
@@ -160,6 +163,7 @@ impl Directory {
     }
 
     pub(crate) fn read(&self, relative: &Path) -> io::Result<Vec<u8>> {
+        reads::note_file(&self.path.join(relative));
         let mut bytes = Vec::new();
         self.open_regular(relative)?.read_to_end(&mut bytes)?;
         Ok(bytes)
@@ -218,6 +222,7 @@ pub(super) fn open_file(dir: BorrowedFd<'_>, name: &Path) -> io::Result<File> {
 }
 
 pub(super) fn read_file(dir: BorrowedFd<'_>, name: &Path) -> io::Result<Vec<u8>> {
+    reads::note_file(name);
     let mut bytes = Vec::new();
     open_file(dir, name)?.read_to_end(&mut bytes)?;
     Ok(bytes)

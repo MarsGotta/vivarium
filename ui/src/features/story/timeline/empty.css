@@ -1,0 +1,11 @@
+.message {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+/* What comes stands where the page's own content does. */
+.waiting {
+  padding: 32px 40px;
+}

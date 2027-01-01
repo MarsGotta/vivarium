@@ -4,8 +4,8 @@ import { type Editor, Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { type BlockText, shownElsewhere } from '../rules/root-elsewhere';
-import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { type BlockText, shownElsewhere } from '../rules/roots/root-elsewhere';
+import { BLOCK_ID, FIXED } from '../rules/writing/blocks';
 import { ENGINE_BLOCKS } from './nodes';
 
 const KEY = new PluginKey<ReadonlySet<string>>('vivarium-kept-elsewhere');

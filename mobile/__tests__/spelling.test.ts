@@ -1,7 +1,8 @@
 import type { SpellingCheck, SpellingParagraph, SpellingResult, SpellingSettings } from '@engine/bindings';
 
-import { SPELLING_BATCH, SpellingDriver, spellingLine, type SpellingEnginePort, type SpellingPagePort, type SpellingState } from '../src/model/spelling';
-import { outcomeOf } from '../src/lib/review-bridge';
+import { SPELLING_BATCH, SpellingDriver, spellingLine, type SpellingEnginePort, type SpellingPagePort } from '../src/features/writing/spelling';
+import { type SpellingState } from '../src/features/review/check-model';
+import { outcomeOf } from '../src/space/reviewed';
 import checkJson from './payloads/spelling/check.json';
 
 // What the bridge answers for the fixture's paragraphs, recorded on the simulator with iOS's own checker (`src/e2e/spelling-proof.ts`).

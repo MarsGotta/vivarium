@@ -2,7 +2,7 @@
 import { StyleSheet, Text } from 'react-native';
 import renderer, { act, type ReactTestInstance } from 'react-test-renderer';
 
-import { NavBar } from '../src/shell/phone';
+import { NavBar } from '../src/ui/phone';
 
 jest.mock('../src/ui/Icon', () => ({ Icon: () => null }));
 

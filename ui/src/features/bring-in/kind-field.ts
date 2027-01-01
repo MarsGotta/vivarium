@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { KiOption, KiSelect } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { BibleKind, MigrationItem } from '../../engine/bindings';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 
 /** What a file of the bible, a section of a cast or a type of graph notes becomes: the author's to choose. */
 @Component({

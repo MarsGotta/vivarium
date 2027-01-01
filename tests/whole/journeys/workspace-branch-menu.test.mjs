@@ -3,14 +3,15 @@
 // its name, putting it away and the «+» of a container.
 // Corrected for outputs-7 (the branch menu offers «Preparar HTML y PDF…» for a part, published or not): the menus of a part list it.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { waitForText } from '../support/claude-review.mjs';
 import { openerRequests } from '../support/opener.mjs';
 import { CHAPTER_5 } from '../support/paths.mjs';
 import { bytes, frontMatterFields, snapshot, snapshotDiff, splitBranch } from '../support/space.mjs';
-import { addPartToChapter5, eventually, page, rowsInside } from '../support/ui.mjs';
+import { addPartToChapter5, eventually, openBranch, page, rowsInside } from '../support/ui.mjs';
 import {
   CH5_ID, PART_1_ID, PART_2_ID, branchDialog, branchMenuItems, chooseFromBranchMenu, addRevealedBy, openBranchMenu, typeInDialog, withWork,
 } from '../support/workspace-shell.mjs';
@@ -173,4 +174,18 @@ test('row-add-1 · the «+» of a container shows on hover, adds the branch the 
   assert.equal(fields['x-vivarium-level'], 'part');
   assert.equal(fields['x-vivarium-order'], '3');
   assert.ok(readFileSync(path.join(space, PART_3), 'utf8').startsWith('---'));
+}));
+
+test('a part whose file cannot be read says so when she chooses it, and the one she is in stays', () => withWork(async ({ browser, space }) => {
+  await openBranch(browser, 'Parte (II)');
+  const before = (await page(browser, 'editor')).text;
+  const file = path.join(space, CHAPTER_5, 'part-1.md');
+  chmodSync(file, 0o000);
+  try {
+    await page(browser, 'click', 'Parte (I)', 'navigator');
+    await waitForText(browser, 'No se ha podido abrir «Parte (I)». Lo que has escrito sigue en su carpeta. Vuelve a intentarlo.');
+    assert.equal((await page(browser, 'editor')).text, before);
+  } finally {
+    chmodSync(file, 0o644);
+  }
 }));

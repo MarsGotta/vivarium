@@ -8,10 +8,10 @@ import { Clipboard, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { pinClock } from '../src/model/clock';
-import { Decisions } from '../src/screens/Decisions';
-import { Deliveries } from '../src/screens/Deliveries';
-import { Revisions } from '../src/screens/Revisions';
+import { pinClock } from '../src/platform/clock';
+import { Decisions } from '../src/features/notebook/Decisions';
+import { Deliveries } from '../src/features/publishing/Deliveries';
+import { Revisions } from '../src/features/notebook/Revisions';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import mockDeliveries from './payloads/deliveries-tidewater.json';
 import mockBook from './payloads/notebook-tidewater.json';
@@ -32,7 +32,7 @@ const answer = (name: string, args: unknown[], json: unknown) => {
 const mockSpace = {
   deliveries: () => JSON.stringify(mockParts),
   documentView: () => JSON.stringify({ view: null }),
-  notebook: () => JSON.stringify({ sections: [...mockBook.sections.filter((section) => section.kind !== 'note'), { kind: 'note', label: null, hint: null, entries: [], ledger: [] }] }),
+  notebook: () => JSON.stringify({ sections: [...mockBook.sections.filter((section) => section.kind !== 'note'), { kind: 'note', label: null, hint: null, entries: [] }] }),
   retiredEverywhere: () => JSON.stringify(mockRetired),
   changeDeliveries: (work: string, moves: string) => answer('changeDeliveries', [work, JSON.parse(moves)], { undo: 'back-1' }),
   takeBack: (...args: unknown[]) => answer('takeBack', args, null),
@@ -42,8 +42,8 @@ const mockSpace = {
   writeDownDecision: (...args: unknown[]) => answer('writeDownDecision', args, { entry: {}, undo: { undo: null } }),
 };
 
-jest.mock('../src/review/use-second-reading', () => ({ useReadsFirst: () => () => false }));
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/features/review/use-second-reading', () => ({ useReadsFirst: () => () => false }));
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockWork], views: { [mockWork.id]: mockView } }, current: mockWork }),
 }));
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args), back: jest.fn() } }));
@@ -107,11 +107,9 @@ describe('Entregas', () => {
     press(tree, 'delivery-move');
     expect(words(tree)).toContain('Toca el día nuevo para Capítulo 5 (I).');
     press(tree, 'day-2026-12-22');
-    // The parts behind it would be overtaken: it asks what goes with it.
-    if (has(tree, 'order-question')) {
-      press(tree, 'move-only');
-      press(tree, 'move-answer');
-    }
+    // The parts behind it would be overtaken: it asks what goes with it, and the others stay on their days unless she says (EntregasEstados).
+    expect(words(tree)).toContain('Mover solo estaLas otras se quedan en el 16, el 18, el 19 y el 20Mover las cinco');
+    press(tree, 'move-answer');
     expect(mockCalls[0]).toEqual(['changeDeliveries', 'tidewater', [{ branchId: id, change: { kind: 'day', day: '2026-12-22' } }]]);
     expect(words(tree)).toContain('Capítulo 5 (I), el martes 22');
     press(tree, 'notice-action');

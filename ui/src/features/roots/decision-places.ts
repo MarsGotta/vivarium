@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { KiBadge } from '@kimen/angular';
-import { es, fill } from '../../copy/es';
+import { agree, es, fill } from '../../copy/es';
 import type { RetiredPlace } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
 import { approvedWord } from '../../rules/phrases';
-import { WorkStore } from '../../state/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 /** The places of the work that still tell what a decision replaced: where, the sentence and its paragraph. */
 @Component({
@@ -38,10 +38,11 @@ export class DecisionPlaces {
   readonly opened = output<{ place: RetiredPlace; block: number | null }>();
   protected readonly copy = es.decisions.view;
 
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
 
   protected word(place: RetiredPlace): string {
-    return approvedWord(this.work.work()?.nodes.find((node) => node.id === place.id)) ?? this.copy.published;
+    const node = this.openWork.work()?.nodes.find((one) => one.id === place.id);
+    return approvedWord(node) ?? agree(es.badge.published, node?.level.gender ?? 'masculine');
   }
 
   protected label(place: RetiredPlace): string {

@@ -4,10 +4,12 @@
 // kit defines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { CHAPTER_5 } from '../support/paths.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, expandAll, openWork, page } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, openWork, page } from '../support/ui.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const EPISODE_3 = 'tidewater/branches/ep3-harvest-festival';
 
@@ -158,6 +160,34 @@ test('writing-3 · variation: branches whose front matter spells keys and values
     assert.deepEqual(keys.blocks.map((b) => b.text), ['Las claves de este archivo llevan escapes de YAML.'], 'part 3 opens with its prose and none of its front matter');
     const values = await firstBlockAfterClick(browser, 5);
     assert.deepEqual(values.blocks.map((b) => b.text), ['Los valores de este archivo llevan escapes de YAML.'], 'part 4 opens with its prose and none of its front matter');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('navigator · a part pressed while another is opening is opened after it, and of several the last one pressed', async () => {
+  const space = makeSpace({ additions: [['space-additions/ch-04-low-tide', `${EPISODE_3}/ch-04-low-tide`]] });
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await expandAll(browser);
+    await openBranch(browser, 'Parte (I)');
+    const rows = await page(browser, 'rows');
+    const at = (label, nth = 0) => rows.map((row, index) => [row.label, index]).filter(([name]) => name === label)[nth][1];
+    await slow(browser, 'open_branch', 1500);
+    await page(browser, 'clickRowAt', at('Parte (III)'));
+    await eventually(() => answersHeld(browser), (held) => held === 1, { message: 'the first part on its way' });
+    await page(browser, 'clickRowAt', at('Parte (IV)'));
+    await page(browser, 'clickRowAt', at('Parte (II)', 1));
+    await eventually(() => page(browser, 'editor'), (editor) => editor.text?.includes('El muelle olía'), { timeout: 15_000, message: 'the part pressed last' });
+    const marked = () => browser.execute(() => [...document.querySelectorAll('nav [aria-current="page"]')].map((row) => row.textContent.replace(/\s+/g, '')));
+    assert.equal((await marked()).length, 1);
+    await sleep(2500);
+    const after = await page(browser, 'rows');
+    assert.match((await page(browser, 'editor')).text, /El muelle olía/, 'nothing opens over it afterwards');
+    assert.equal((await marked())[0], after[at('Parte (II)', 1)].text.replace(/\s+/g, ''));
   } finally {
     await app.close();
     removeSpace(space);

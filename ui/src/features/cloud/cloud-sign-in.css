@@ -6,46 +6,91 @@
 }
 
 p {
-  margin: 0 0 8px;
+  margin: 0;
 }
 
 .code {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 12px 0;
-  padding: 12px 16px;
+  margin: 16px 0;
+  padding: 12px 12px 12px 18px;
   border-radius: 12px;
-  background: var(--vv-panel);
+  background: var(--vv-sunk);
 }
 
 .code strong {
   flex: 1;
+  font-family: var(--vv-font-mono);
   font-size: 24px;
   line-height: 32px;
-  letter-spacing: 0.1em;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   color: var(--vv-ink);
   user-select: text;
 }
 
-ol {
+/* The code that no longer works, over why. In the dialog the title is right above it. */
+.code.gone {
   margin: 0 0 12px;
-  padding-left: 20px;
 }
 
+:host-context(ki-dialog) .code.gone {
+  margin-top: 16px;
+}
+
+.code.gone strong {
+  color: var(--vv-ink-4);
+}
+
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: line;
+}
+
+li {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+  counter-increment: line;
+}
+
+li::before {
+  content: counter(line) '.';
+  color: var(--vv-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.unseen {
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vv-ink-3);
+}
+
+/* To bring a space there is no dialog with a foot to say it in. */
 .waiting {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 14px;
+  color: var(--vv-ink-3);
 }
 
 .waiting ki-button {
   margin-left: auto;
 }
 
-.ended b {
+b {
   display: block;
   margin-bottom: 4px;
   font-size: 15px;
+  font-weight: 600;
   color: var(--vv-ink);
+}
+
+.why {
+  margin-bottom: 12px;
 }

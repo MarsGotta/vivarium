@@ -48,7 +48,7 @@ const EXPECTED = {
   title: 'Parte (II)',
   badge: 'Borrador',
   // The workspace audit (item 8) brings SinIA's "Conectar una IA" under the text, as the drawing has it.
-  panel: ['Chat', 'Comentarios', 'Escribes sin IA', 'El editor, las raíces, el mapa y lo que Revisar mira sin IA funcionan igual. Para idear y revisar, conecta Claude o Codex.', 'Conectar'],
+  panel: ['Chat', 'Comentarios', 'Escribes sin IA', 'El editor, las raíces, el mapa y el repaso sin IA de Revisar funcionan igual. Para idear y revisar, conecta Claude o Codex.', 'Conectar'],
   // Corrected for the 13 December Salud (REVISION2 S14; writing-18 says the screen shows no project health): Tidewater never had
   // documents, so nothing asks to be put right and the status bar shows no «Salud: revisar».
   statusBar: ['Guardado', 'Sin IA'],

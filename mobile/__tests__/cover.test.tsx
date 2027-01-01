@@ -7,21 +7,21 @@ import renderer, { act } from 'react-test-renderer';
 import { es } from '@ui/copy/es';
 import type { BranchView } from '@engine/bindings';
 
-import { headerImage } from '../src/model/copy';
-import { actionsFor, drawnSize, pickedName, problemWords, refusalOf } from '../src/model/cover';
-import { Takeaway } from '../src/review/takeaway';
-import { useCover, type CoverController } from '../src/review/use-cover';
-import { useOutputs, type OutputsController } from '../src/review/use-outputs';
-import type { ReviewPorts } from '../src/review/use-review';
-import { HeaderImage } from '../src/screens/cover';
-import { CoverPopup } from '../src/screens/cover-popup';
+import { headerImage } from '../src/copy/copy';
+import { actionsFor, drawnSize, pickedName, problemWords, refusalOf } from '../src/features/writing/cover-model';
+import { Takeaway } from '../src/features/writing/takeaway';
+import { useCover, type CoverController } from '../src/features/writing/use-cover';
+import { useOutputs, type OutputsController } from '../src/features/publishing/use-outputs';
+import type { ReviewPorts } from '../src/editor/part-ports';
+import { HeaderImage } from '../src/features/writing/cover';
+import { CoverPopup } from '../src/features/writing/cover-popup';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const mockPick = jest.fn();
 const mockKeep = jest.fn();
 const mockFolder = jest.fn();
-jest.mock('../src/lib/cover-sources', () => ({ pickPicture: (source: string) => mockPick(source), keepInPhotos: (path: string) => mockKeep(path) }));
-jest.mock('../src/lib/outputs-folder', () => ({ pickOutputsFolder: (last: string | null) => mockFolder(last) }));
+jest.mock('../src/features/writing/cover-sources', () => ({ pickPicture: (source: string) => mockPick(source), keepInPhotos: (path: string) => mockKeep(path) }));
+jest.mock('../src/features/publishing/outputs-folder', () => ({ pickOutputsFolder: (last: string | null) => mockFolder(last) }));
 jest.mock('../src/ui/insets', () => ({ useInsets: () => ({ top: 0, bottom: 0 }) }));
 
 type Tree = renderer.ReactTestRenderer;
@@ -43,11 +43,13 @@ const space = {
 };
 
 const saver = { current: { state: 'saved', revision: 'r1', flush: async () => undefined, written: jest.fn(), changedOutside: false } };
-const ports = { space, work: 'mareas', part: 'branches/part-1.md', saver } as unknown as ReviewPorts;
+const portsOf = (part: string) => ({ space, work: 'mareas', part, saver }) as unknown as ReviewPorts;
+const PORTS = [portsOf('branches/part-1.md'), portsOf('branches/part-2.md')] as const;
 
 let cover!: CoverController;
 let outputs!: OutputsController;
-function Screen({ frozen, opened, wide }: { frozen: boolean; opened: object; wide: boolean }) {
+function Screen({ frozen, opened, wide, at }: { frozen: boolean; opened: object; wide: boolean; at: 0 | 1 }) {
+  const ports = PORTS[at];
   cover = useCover(ports, opened, null, wide ? 'iPad' : 'iPhone');
   outputs = useOutputs(ports);
   return (
@@ -61,9 +63,9 @@ function Screen({ frozen, opened, wide }: { frozen: boolean; opened: object; wid
 }
 
 const PART = {};
-const screen = (props: { frozen?: boolean; opened?: object; wide?: boolean }) => (
+const screen = (props: { frozen?: boolean; opened?: object; wide?: boolean; at?: 0 | 1 }) => (
   <KimenThemeProvider theme={selectVivariumTheme} groups={[icon].map(vivariumGroup)}>
-    <Screen frozen={props.frozen ?? false} opened={props.opened ?? PART} wide={props.wide ?? false} />
+    <Screen frozen={props.frozen ?? false} opened={props.opened ?? PART} wide={props.wide ?? false} at={props.at ?? 0} />
   </KimenThemeProvider>
 );
 
@@ -178,6 +180,36 @@ describe('the image above the title', () => {
     expect(has('cover-failure')).toBe(false);
   });
 
+  it('is not touched by the picture she chose for the part before, which came once she had left it', async () => {
+    let bring!: (picked: object) => void;
+    mockPick.mockReturnValue(new Promise((resolve) => (bring = resolve)));
+    draw();
+    act(() => void cover.choose('photos'));
+    held = { cover: null, file: null };
+    act(() => tree.update(screen({ opened: {}, at: 1 })));
+    held = { cover: FARO, file: '/space/faro.png' };
+    await run(() => bring({ kind: 'picked', path: '/tmp/muelle.png', name: 'muelle.png' }));
+    expect(space.putPartCover).not.toHaveBeenCalled();
+    expect(has('cover-image')).toBe(false);
+    expect(has('cover-failure')).toBe(false);
+    expect(cover.notice).toBeNull();
+  });
+
+  it('says nothing of a change of the part before that could not be made once she had left it', async () => {
+    let settle!: () => void;
+    const flush = jest.spyOn(saver.current, 'flush').mockReturnValueOnce(new Promise<undefined>((resolve) => (settle = () => resolve(undefined))));
+    space.removePartCover.mockReturnValueOnce(failed('save'));
+    draw();
+    act(() => void cover.remove());
+    held = { cover: null, file: null };
+    act(() => tree.update(screen({ opened: {}, at: 1 })));
+    held = { cover: FARO, file: '/space/faro.png' };
+    await run(settle);
+    flush.mockRestore();
+    expect(has('cover-image')).toBe(false);
+    expect(has('cover-failure')).toBe(false);
+  });
+
   it('says it is not found, with «Buscarla» and «Quitar», and neither on a published part', async () => {
     held = { cover: FARO, file: null };
     draw();
@@ -199,6 +231,18 @@ describe('the image above the title', () => {
     act(() => input.props.onChangeText('Un muelle\nde noche'));
     await wait(600);
     expect(space.describePartCover).toHaveBeenLastCalledWith('mareas', 'branches/part-1.md', 'Un muelle de noche', 'r1');
+  });
+
+  it('writes her description in no other part when the one it was asked over has gone from under it', async () => {
+    draw();
+    await run(() => cover.show('describe', { x: 0, y: 0, width: 300, height: 100 }));
+    const input = tree.root.findAll((node) => node.props.testID === 'cover-words' && typeof node.props.onChangeText === 'function')[0]!;
+    act(() => input.props.onChangeText('Un muelle de noche'));
+    held = { cover: { ...FARO, alt: 'Una barca' }, file: '/space/barca.png' };
+    await run(() => tree.update(screen({ opened: {}, at: 1 })));
+    await wait(600);
+    act(() => tree.unmount());
+    expect(space.describePartCover).not.toHaveBeenCalled();
   });
 
   it('asks Fotos for the file, and says so when she does not let it', async () => {

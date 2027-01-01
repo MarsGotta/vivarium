@@ -10,7 +10,7 @@ import { eventually, expandAll, openBranch, openWork, page, waitForLibrary } fro
 import { branchDialog } from '../support/workspace-shell.mjs';
 
 const state = (browser) => browser.executeAsync((done) => {
-  window.__TAURI_INTERNALS__.invoke('menu_state').then(done, (error) => done({ error: String(error) }));
+  window.__TAURI_INTERNALS__.invoke('debug_menu_state').then(done, (error) => done({ error: String(error) }));
 });
 const choose = (browser, action) => browser.executeAsync((action, done) => {
   window.__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'app-menu', payload: action }).then(() => done(true), (error) => done(String(error)));
@@ -58,6 +58,25 @@ test('menu-bar-3 and menu-bar-4 · the menu is unavailable with no work, follows
     await page(browser, 'click', 'Cancelar', 'dialog');
     await choose(browser, 'draft');
     assert.equal(await branchDialog(browser), null, 'an action that cannot be done does nothing');
+
+    // The two items that carry the shortcuts the title bar says, ⌃⌘S and ⌥⌘0, do what its buttons do.
+    for (const side of ['navigator', 'panel']) {
+      const shown = () => page(browser, 'regionExists', side);
+      const before = await shown();
+      await choose(browser, side);
+      await eventually(shown, (now) => now === !before, { message: `the menu changing the ${side}` });
+      await choose(browser, side);
+      await eventually(shown, (now) => now === before, { message: `the menu putting the ${side} back` });
+    }
+
+    // The menu of new roots opens in the lateral, which comes back when it was folded.
+    await choose(browser, 'navigator');
+    await eventually(() => page(browser, 'regionExists', 'navigator'), (now) => !now, { message: 'the lateral folded' });
+    await choose(browser, 'newRoot');
+    await eventually(() => browser.execute(() => document.querySelector('.root-menu')?.checkVisibility() ?? false), Boolean, { message: 'the menu of new roots, with the lateral folded before' });
+    await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await choose(browser, 'focus');
+    await eventually(() => state(browser), (items) => !available(items).includes('Nueva raíz…'), { message: '«Nueva raíz…» unavailable where there is no lateral to open it in' });
   } finally {
     await app.close();
     removeSpace(space);

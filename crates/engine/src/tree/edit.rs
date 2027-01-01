@@ -1,6 +1,6 @@
 //! What the author does to a branch that is neither moving it nor writing in it: giving it a name,
-//! archiving it and taking it back. Each is one checked change through the store, over the bytes
-//! that were read, and none of them touches the prose.
+//! archiving it and taking it back. Each is worked out as one change over the bytes that were read,
+//! and none of them touches the prose.
 
 use std::path::{Path, PathBuf};
 
@@ -8,63 +8,72 @@ use vivarium_core::{
     Kit, next_order, read_branch_header, split, with_archived, with_name, with_order, with_type,
 };
 
-use super::reorder::{checked_source, find, invalid_move, read_node, siblings};
-use super::scan_open;
-use crate::engine::refused;
-use crate::error::EngineError;
-use crate::store::{Change, Directory, Store, hash};
+use super::reorder::{self, Planned, checked_source, find, invalid_move, read_node, siblings};
+use super::{Locations, folder, scan_open};
+use crate::base::error::EngineError;
+use crate::store::{Change, Directory, hash, layout};
 
 /// The longest name a branch may be given.
 const NAME_LIMIT: usize = 80;
 
+/// The change that leaves `after` in the file of the branch `id`, which held `before` when it existed.
+fn rewritten(id: &str, (before, existed): (Vec<u8>, bool), after: String) -> Planned {
+    let mut planned = Planned {
+        to: id.to_owned(),
+        ..Planned::default()
+    };
+    if before != after.as_bytes() {
+        planned.changes.push(Change {
+            path: PathBuf::from(id),
+            before: existed.then_some(before),
+            after: Some(after.into_bytes()),
+            permissions: None,
+        });
+    }
+    planned
+}
+
+/// A branch's name as it is kept: its spaces collapsed, none when it is blank. Refused when it is too long.
+pub(crate) fn branch_name(name: Option<&str>) -> Result<Option<String>, EngineError> {
+    let name = name.map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "));
+    let name = name.filter(|name| !name.is_empty());
+    let long = |name: &String| name.chars().count() > NAME_LIMIT;
+    if name.as_ref().is_some_and(long) {
+        let why = format!("the name is too long: it takes {NAME_LIMIT} letters at most");
+        return Err(EngineError::Invalid(why));
+    }
+    Ok(name)
+}
+
 /// Gives the branch a name, or takes the name away when `name` is `None` or blank.
 pub(crate) fn rename(
-    store: &mut Store,
     work: &Directory,
     kit: &Kit,
     id: &str,
     name: Option<&str>,
     open: Option<(&str, &str)>,
-) -> Result<(), EngineError> {
-    let name = name.map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "));
-    let name = name.filter(|name| !name.is_empty());
-    if name
-        .as_ref()
-        .is_some_and(|name| name.chars().count() > NAME_LIMIT)
-    {
-        return Err(EngineError::Invalid("the name is too long".to_owned()));
-    }
+) -> Result<Planned, EngineError> {
+    let name = branch_name(name)?;
     let nodes = scan_open(work, kit);
     let node = &nodes[find(&nodes, id)?];
-    let path = PathBuf::from(&node.id);
-    let (before, existed) = read_node(work, node)?;
-    let source = checked_source(&before, node, open)?;
-    let after = with_name(source, name.as_deref()).ok_or_else(|| {
+    let held = read_node(work, node)?;
+    let source = checked_source(&held.0, node, open)?;
+    let after = with_name(&source, name.as_deref()).ok_or_else(|| {
         EngineError::Invalid("the branch front matter cannot be edited".to_owned())
     })?;
-    if after == source {
-        return Ok(());
-    }
-    let change = Change {
-        path,
-        before: existed.then_some(before),
-        after: Some(after.into_bytes()),
-        permissions: None,
-    };
-    store.reorder(work, &[change]).map_err(refused)
+    Ok(rewritten(id, held, after))
 }
 
 /// Archives a branch that is not published, and the container of none that is: the file stays where it
 /// is with `status: deprecated` and the day. Numbers follow from where the others stand, so nothing else
 /// is written.
 pub(crate) fn archive(
-    store: &mut Store,
     work: &Directory,
     kit: &Kit,
     id: &str,
     day: &str,
     open: Option<(&str, &str)>,
-) -> Result<(), EngineError> {
+) -> Result<Planned, EngineError> {
     let nodes = scan_open(work, kit);
     let at = find(&nodes, id)?;
     if published_inside(&nodes, at) {
@@ -73,28 +82,10 @@ pub(crate) fn archive(
         ));
     }
     let node = &nodes[at];
-    let path = PathBuf::from(&node.id);
-    let (before, existed) = read_node(work, node)?;
-    let source = checked_source(&before, node, open)?;
-    let after = with_archived(source, Some(day)).ok_or_else(invalid_move)?;
-    let changes = vec![Change {
-        path,
-        before: existed.then_some(before),
-        after: Some(after.into_bytes()),
-        permissions: None,
-    }];
-    store.reorder(work, &changes).map_err(refused)
-}
-
-/// How deep a folder of branches may go, and how many files it may hold, for the author to delete it whole.
-const DEPTH_LIMIT: usize = 32;
-const FILE_LIMIT: usize = 10_000;
-
-/// What deleting a branch takes: the files of it and of whatever it holds, with the bytes they hold now,
-/// and the folders that held them, the innermost first.
-pub(crate) struct Removal {
-    pub(crate) files: Vec<(PathBuf, Vec<u8>)>,
-    pub(crate) folders: Vec<PathBuf>,
+    let held = read_node(work, node)?;
+    let source = checked_source(&held.0, node, open)?;
+    let after = with_archived(&source, Some(day)).ok_or_else(invalid_move)?;
+    Ok(rewritten(id, held, after))
 }
 
 /// Reads what deleting the branch `id` takes. Nothing in it, or in what it holds, may be published, and
@@ -104,7 +95,7 @@ pub(crate) fn removal(
     kit: &Kit,
     id: &str,
     open: Option<(&str, &str)>,
-) -> Result<Removal, EngineError> {
+) -> Result<folder::Contents, EngineError> {
     let nodes = scan_open(work, kit);
     let at = find(&nodes, id)?;
     if published_inside(&nodes, at) {
@@ -112,20 +103,15 @@ pub(crate) fn removal(
             "a published part cannot be deleted".to_owned(),
         ));
     }
-    let mut taken = Removal {
-        files: Vec::new(),
-        folders: Vec::new(),
-    };
     let node = &nodes[at];
-    if node.dir.is_some() {
-        let folder = Path::new(&node.id).parent().ok_or_else(invalid_move)?;
-        gather(work, folder, 0, &mut taken)?;
-        taken.folders.push(folder.to_path_buf());
+    let taken = if node.dir.is_some() {
+        folder::contents(work, Path::new(&node.id).parent().ok_or_else(invalid_move)?)?
     } else {
-        taken
-            .files
-            .push((PathBuf::from(&node.id), work.read(Path::new(&node.id))?));
-    }
+        folder::Contents {
+            files: vec![(PathBuf::from(&node.id), work.read(Path::new(&node.id))?)],
+            folders: Vec::new(),
+        }
+    };
     if let Some((open_id, base)) = open
         && taken
             .files
@@ -137,105 +123,90 @@ pub(crate) fn removal(
     Ok(taken)
 }
 
-/// Every file below `folder`, and every folder in it, as the work's opened directory lists them.
-fn gather(
-    work: &Directory,
-    folder: &Path,
-    depth: usize,
-    taken: &mut Removal,
-) -> Result<(), EngineError> {
-    if depth > DEPTH_LIMIT || taken.files.len() > FILE_LIMIT {
-        return Err(EngineError::Invalid(
-            "too much to delete at once".to_owned(),
-        ));
-    }
-    let mut entries = work.entries(folder)?;
-    entries.sort();
-    for (name, is_folder) in entries {
-        // The pictures a branch keeps beside it stay: what is brought back from «Borrados» finds them again.
-        if is_folder && name.to_string_lossy().ends_with(".assets") {
-            continue;
-        }
-        let path = folder.join(name);
-        if is_folder {
-            gather(work, &path, depth + 1, taken)?;
-            taken.folders.push(path);
-        } else {
-            let bytes = work.read(&path)?;
-            taken.files.push((path, bytes));
-        }
-    }
-    Ok(())
-}
-
-/// Deletes a branch that is not published, and what it holds: its file, or its whole folder. The files
-/// go in one checked change, each over the bytes that were read; the version history keeps them.
+/// Takes away a branch that is not published, and what it holds: its file, or its whole folder. The
+/// version history keeps them.
 pub(crate) fn delete(
-    store: &mut Store,
     work: &Directory,
     kit: &Kit,
     id: &str,
     open: Option<(&str, &str)>,
-) -> Result<(), EngineError> {
+) -> Result<Planned, EngineError> {
     let taken = removal(work, kit, id, open)?;
-    let changes: Vec<Change> = taken
-        .files
-        .into_iter()
-        .map(|(path, bytes)| Change {
-            path,
-            before: Some(bytes),
-            after: None,
-            permissions: None,
-        })
-        .collect();
-    store.reorder(work, &changes).map_err(refused)?;
-    for folder in taken.folders {
-        // A folder that still holds something the author put there stays.
-        let _ = crate::store::remove_empty_dir(&work.path().join(folder));
-    }
-    Ok(())
+    let named = taken.files.iter().filter_map(|(path, _)| path.to_str());
+    // A name that goes stays taken: what was kept of the branch, and its versions, are not a new one's.
+    let spent: Vec<_> = named.map(|id| (id.to_owned(), id.to_owned())).collect();
+    let spent = Locations::read(work)?.moved_all(&spent)?;
+    let gone = taken.files.into_iter().map(|(path, bytes)| Change {
+        path,
+        before: Some(bytes),
+        after: None,
+        permissions: None,
+    });
+    Ok(Planned {
+        to: id.to_owned(),
+        changes: gone.chain([spent]).collect(),
+        folders: taken.folders,
+        ..Planned::default()
+    })
 }
 
-/// Takes an archived branch back: a draft again, last among its siblings.
-pub(crate) fn restore(
-    store: &mut Store,
-    work: &Directory,
-    kit: &Kit,
-    id: &str,
-) -> Result<(), EngineError> {
-    let path = PathBuf::from(id);
-    if !super::valid_id(id) {
+/// Takes an archived branch back: a draft again, last among its siblings. One whose container is gone comes back where that
+/// container went, or at the top of the work.
+pub(crate) fn restore(work: &Directory, kit: &Kit, id: &str) -> Result<Planned, EngineError> {
+    let path = Path::new(id);
+    if !layout::valid_id(id) {
         return Err(EngineError::NotFound(id.to_owned()));
     }
-    let before = work.read(&path)?;
+    let before = work.read(path)?;
     let source = std::str::from_utf8(&before).map_err(|_| invalid_move())?;
     read_branch_header(split(source).front)
         .filter(|info| info.archived)
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
     let nodes = scan_open(work, kit);
-    let parent = holder(&nodes, &path);
-    let parent = match parent {
-        Some(found) => found,
-        None => {
-            return Err(EngineError::Invalid(
-                "its container is not in the tree".to_owned(),
-            ));
-        }
-    };
-    let orders: Vec<Option<u32>> = siblings(&nodes, parent)
+    if let Some(parent) = holder(&nodes, path) {
+        let restored = unarchived(source, &nodes, parent)?;
+        return Ok(rewritten(id, (before, true), restored));
+    }
+    let (mut planned, parent) = reorder::rehomed(work, &nodes, id)?;
+    unarchive_moved(&mut planned, &nodes, parent)?;
+    Ok(planned)
+}
+
+/// Brings back the text a move takes home, from what the move writes: that calls the folder of its
+/// pictures what it is called there.
+fn unarchive_moved(
+    planned: &mut Planned,
+    nodes: &[super::Node],
+    parent: Option<usize>,
+) -> Result<(), EngineError> {
+    let taken = planned
+        .changes
+        .iter_mut()
+        .find(|change| change.path == Path::new(&planned.to))
+        .ok_or_else(invalid_move)?;
+    let moved = taken.after.as_deref().map(std::str::from_utf8);
+    let restored = unarchived(
+        moved.and_then(Result::ok).ok_or_else(invalid_move)?,
+        nodes,
+        parent,
+    )?;
+    taken.after = Some(restored.into_bytes());
+    Ok(())
+}
+
+/// The text of an archived branch as a draft again, after what `parent` holds.
+fn unarchived(
+    source: &str,
+    nodes: &[super::Node],
+    parent: Option<usize>,
+) -> Result<String, EngineError> {
+    let orders: Vec<Option<u32>> = siblings(nodes, parent)
         .into_iter()
         .map(|i| nodes[i].order)
         .collect();
-    let restored = with_archived(source, None)
+    with_archived(source, None)
         .and_then(|text| with_order(&text, next_order(&orders)))
-        .ok_or_else(invalid_move)?;
-    let change = Change {
-        path,
-        before: Some(before),
-        after: Some(restored.into_bytes()),
-        permissions: None,
-    };
-    store.reorder(work, &[change]).map_err(refused)
+        .ok_or_else(invalid_move)
 }
 
 /// Whether the branch, or something it holds, is published.
@@ -267,13 +238,12 @@ fn holder(nodes: &[super::Node], file: &Path) -> Option<Option<usize>> {
 /// Gives the branch another type, or none when `kind` is `None`. Only its `x-vivarium-level` line
 /// changes. A published branch keeps its type: what was published stays what it was.
 pub(crate) fn set_type(
-    store: &mut Store,
     work: &Directory,
     kit: &Kit,
     id: &str,
     kind: Option<&str>,
     open: Option<(&str, &str)>,
-) -> Result<(), EngineError> {
+) -> Result<Planned, EngineError> {
     if let Some(kind) = kind
         && kit.node_type(kind).is_none()
     {
@@ -286,20 +256,10 @@ pub(crate) fn set_type(
             "a published branch keeps its type".to_owned(),
         ));
     }
-    let path = PathBuf::from(&node.id);
-    let (before, existed) = read_node(work, node)?;
-    let source = checked_source(&before, node, open)?;
-    let after = with_type(source, kind).ok_or_else(|| {
+    let held = read_node(work, node)?;
+    let source = checked_source(&held.0, node, open)?;
+    let after = with_type(&source, kind).ok_or_else(|| {
         EngineError::Invalid("the branch front matter cannot be edited".to_owned())
     })?;
-    if after == source {
-        return Ok(());
-    }
-    let change = Change {
-        path,
-        before: existed.then_some(before),
-        after: Some(after.into_bytes()),
-        permissions: None,
-    };
-    store.reorder(work, &[change]).map_err(refused)
+    Ok(rewritten(id, held, after))
 }

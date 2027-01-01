@@ -4,15 +4,19 @@
 
 use std::path::Path;
 
-use vivarium_engine::{EngineError, RevealTarget, Spoken};
+use vivarium_engine::{EngineError, MAX_MATERIAL_BYTES, RevealTarget, Spoken};
 
 use super::ai::decoded;
 use super::{MobileError, Space, json};
 
+/// What a picker left, up to the most a file of the material may weigh on the Mac: its size is asked before a byte is read.
 fn read(source: &str) -> Result<Vec<u8>, MobileError> {
-    std::fs::read(source).map_err(|error| MobileError::Failed {
-        detail: error.to_string(),
-    })
+    let failed = |detail: String| MobileError::Failed { detail };
+    let weighs = std::fs::metadata(source).map_err(|error| failed(error.to_string()))?;
+    if weighs.len() > MAX_MATERIAL_BYTES as u64 {
+        return Err(failed("the file is over the limit".to_owned()));
+    }
+    std::fs::read(source).map_err(|error| failed(error.to_string()))
 }
 
 /// A link of a part that names a file beside it: plain names only, nothing that climbs or starts at a root.

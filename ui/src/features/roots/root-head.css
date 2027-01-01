@@ -50,11 +50,7 @@
   gap: 6px;
 }
 
-.type-name {
-  margin: 0;
-}
-
-/* A relationship (PropRelacion): its two people span the column, with the type and state above them. */
+/* A relationship (Relacion): its two people span the column, with the type and state above them. */
 .relation-top .root-header, .relation-top .root-title {
   flex: 1 1 auto;
 }

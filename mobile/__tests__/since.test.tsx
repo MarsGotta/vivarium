@@ -1,18 +1,18 @@
 // «Desde cuándo»: what holds is always seen marked, wherever in the tree it is.
 import renderer, { act } from 'react-test-renderer';
-import { referenceTo } from '@ui/rules/properties';
+import { referenceTo } from '@ui/rules/roots/properties';
 
 import mockView from './payloads/work-tidewater.json';
 
 jest.mock('../src/theme/palette', () => ({ usePalette: () => new Proxy({}, { get: () => '#000' }), useScheme: () => 'light', withAlpha: () => '#000' }));
 jest.mock('../src/ui/Icon', () => ({ Icon: () => null }));
-jest.mock('../src/lib/launch-step', () => ({ useLaunchStep: () => undefined }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ reading: { resumes: {} }, current: { id: 'tidewater' } }) }));
+jest.mock('../src/platform/launch-step', () => ({ useLaunchStep: () => undefined }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ reading: { resumes: {} }, current: { id: 'tidewater' } }) }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { SinceChoices } = require('../src/root/since') as typeof import('../src/root/since');
+const { SinceChoices } = require('../src/features/roots/page/since') as typeof import('../src/features/roots/page/since');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { branchChoices } = require('@ui/rules/properties') as typeof import('@ui/rules/properties');
+const { branchChoices } = require('@ui/rules/roots/properties') as typeof import('@ui/rules/roots/properties');
 
 const ROOT = 'roots/characters/nora.md';
 

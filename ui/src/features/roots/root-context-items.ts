@@ -9,6 +9,8 @@ import type { RootContext } from '../../engine/bindings';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiIcon],
   templateUrl: './root-context-items.html',
+  // Its rows are rows of the menu: they fill it, and their notes end on one edge.
+  styles: ':host { display: contents; }',
 })
 export class RootContextItems {
   protected readonly copy = es.rootContext;

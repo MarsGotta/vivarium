@@ -23,8 +23,10 @@
           <ki-icon name="chevron-right" />
         </button>
       }
+      <div class="add">
+        <ki-button variant="quaternary" size="xs" (click)="add()"><ki-icon slot="start" name="plus" />{{ copy.addTrait }}</ki-button>
+      </div>
     </div>
-    <ki-button class="add" variant="quaternary" size="xs" (click)="add()"><ki-icon slot="start" name="plus" />{{ copy.addTrait }}</ki-button>
     @if (kind.kept.length) {
       <p class="vv-meta">{{ copy.kept }}</p>
       @for (text of kind.kept; track $index) { <p class="kept">{{ line(text) }}</p> }

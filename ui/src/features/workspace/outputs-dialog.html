@@ -1,6 +1,0 @@
-<ki-dialog open [heading]="heading()" (ki-close)="close()">
-  <div class="content">
-    <vv-outputs-save [workId]="workId()" [branch]="branch()" [(busy)]="busy" />
-  </div>
-  <ki-button slot="footer" variant="quaternary" size="sm" autofocus [waits]="busy()" (click)="close()">{{ copy.close }}</ki-button>
-</ki-dialog>

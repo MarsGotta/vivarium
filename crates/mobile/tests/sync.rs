@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime};
 
 use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
 use vivarium_mobile::{
-    DeviceIdentity, LinkedMac, MacLink, Reviewed, Space, confirmation_digits, new_device_identity,
-    pair_with_mac, sync_progress,
+    DeviceIdentity, LinkedMac, MacLink, PartView, Reviewed, SaveOutcome, Space,
+    confirmation_digits, new_device_identity, pair_with_mac, sync_progress,
 };
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
@@ -79,7 +79,7 @@ fn start_mac() -> Result<Mac, Box<dyn std::error::Error>> {
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine)),
+        host: Some(Arc::new(engine)),
     })?;
     hub.open_pairing()?;
     Ok(Mac {
@@ -100,7 +100,8 @@ async fn pair_phone(hub: &Hub) -> Result<(DeviceIdentity, LinkedMac), Box<dyn st
     let me = new_device_identity("iPhone de prueba".to_owned())?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits);
                 hub.confirm_pairing();
@@ -229,11 +230,15 @@ fn both_change_the_same_paragraph(mac: &Mac, phone: &Phone) -> Tested {
     Ok(())
 }
 
-/// She chooses the Mac's text: it is written on the phone and nothing is left waiting.
+/// She chooses the Mac's text: it is written on the phone and nothing is left waiting. A choice over anything but what she was shown
+/// settles nothing.
 async fn assert_choosing_the_mac_settles_it(mac: &Mac, phone: &Phone) -> Tested {
-    phone
-        .space
-        .resolve_sync_conflict(PART.to_owned(), "mac".to_owned(), phone.shown()?)?;
+    let choose = |stamp| {
+        let (path, choice) = (PART.to_owned(), "mac".to_owned());
+        phone.space.resolve_sync_conflict(path, choice, stamp)
+    };
+    assert_eq!(choose("another".to_owned())?, "changed");
+    assert_eq!(choose(phone.shown()?)?, "done");
     assert_eq!(phone.sync(&mac.hub).await?["conflicts"], 0);
     let macs = std::fs::read_to_string(mac.space.path().join(PART))?;
     assert_eq!(phone.part()?, macs);
@@ -277,6 +282,58 @@ async fn assert_a_conflict_is_news_once(mac: &Mac, phone: &Phone) -> Tested {
     assert!(phone.ask(&mac.hub, true).await?);
     assert_the_conflict_is_told(phone)?;
     assert!(!phone.ask(&mac.hub, true).await?);
+    Ok(())
+}
+
+/// Her words over the part she has open, as the writing screen saves them.
+fn write_in_the_part(
+    space: &Space,
+    view: &PartView,
+) -> Result<SaveOutcome, Box<dyn std::error::Error>> {
+    Ok(space.save_part(
+        "work".to_owned(),
+        "branches/part-1.md".to_owned(),
+        view.blocks_json.replace("Segunda frase.", "Segunda, suya."),
+        view.revision.clone(),
+        false,
+        None,
+    )?)
+}
+
+/// The Mac deletes the part she has open on the phone: her save writes nothing in its place, and once she asks for it back the same
+/// save goes through.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_deleted_on_the_mac_takes_no_words_until_she_asks_for_it_back() -> Tested {
+    let _turn = SYNCING.lock().await;
+    let mac = start_mac()?;
+    let (me, linked) = pair_phone(&mac.hub).await?;
+    let phone = Phone::open(me, linked)?;
+    assert_the_first_copy(&mac, &phone).await?;
+    let (work, part) = ("work".to_owned(), "branches/part-1.md".to_owned());
+    let view = phone.space.open_part(work.clone(), part.clone())?;
+
+    std::fs::remove_file(mac.space.path().join(PART))?;
+    phone.sync(&mac.hub).await?;
+    assert!(phone.space.part_stamp(work, part).is_err());
+    let saved = write_in_the_part(&phone.space, &view)?;
+    assert!(matches!(saved, SaveOutcome::Conflict), "{saved:?}");
+    assert!(phone.part().is_err(), "nothing is written in its place");
+    assert_back_it_takes_her_words(&phone, &view)
+}
+
+/// She asks for the part back, and what she wrote while it was gone goes into it.
+fn assert_back_it_takes_her_words(phone: &Phone, view: &PartView) -> Tested {
+    let back = phone
+        .space
+        .recover_part("work".to_owned(), "branches/part-1.md".to_owned());
+    assert!(matches!(back, Reviewed::Done { .. }), "{back:?}");
+    assert_eq!(phone.part()?, TEXT);
+    let saved = write_in_the_part(&phone.space, view)?;
+    assert!(matches!(saved, SaveOutcome::Saved { .. }), "{saved:?}");
+    assert_eq!(
+        phone.part()?,
+        TEXT.replace("Segunda frase.", "Segunda, suya.")
+    );
     Ok(())
 }
 

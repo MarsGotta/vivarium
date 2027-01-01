@@ -2,9 +2,9 @@
 // menu anchored to the grip; it only lists what is possible for the blocks it was opened for and reports what was chosen.
 import { addToRoot } from '../copy/add-to-root';
 import { es } from '../copy/es';
-import { FIXED, MEDIA } from '../rules/blocks';
-import { INSERT_ITEMS } from '../rules/insert';
-import { DRAWN, TABLE, TASK_LIST } from '../rules/rich';
+import { FIXED, MEDIA } from '../rules/writing/blocks';
+import { INSERT_ITEMS } from '../rules/writing/insert';
+import { DRAWN, TABLE, TASK_LIST } from '../rules/writing/rich';
 import { type Form, formsOf } from './block-convert';
 import type { BlockRange } from './block-ops';
 import type { Scope } from './item-ops';

@@ -1,0 +1,65 @@
+@let diff = changes();
+@let active = form();
+<div class="vv-prop">
+  <div class="vv-prop-body">
+    @if (finding(); as finding) {
+      <span class="vv-meta">{{ finding.head }}</span>
+      <span><strong>{{ finding.who }}</strong> {{ finding.since }}</span>
+      <q class="found-quote">{{ finding.quote }}</q>
+    } @else if (proposal().kind === 'plan') {
+      <span [title]="markdown()">{{ proposal().note }}</span>
+    } @else if (proposal().kind === 'practice' || proposal().kind === 'function') {
+      <span>{{ replacement() }}</span>
+    } @else if (proposal().voice) {
+      <span>{{ proposal().replacement }}</span>
+      <span class="vv-meta">{{ voiceQuote() }}</span>
+    } @else if (proposal().title && !proposal().quote && proposal().note) {
+      <span><strong>{{ proposal().title }}</strong><span class="vv-meta">{{ proposal().rootType ? ' · ' + proposal().rootType : '' }}</span></span>
+      <span class="vv-add root-change">{{ proposal().note }}</span>
+    } @else if (proposal().title) {
+      <span><strong>{{ proposal().title ?? proposal().target }}</strong><span class="vv-meta">{{ detail() ? ' · ' + detail() : '' }}</span></span>
+      @if (newParagraph(); as paragraph) {
+        <span class="vv-add root-change" [title]="markdown()">{{ paragraph }}</span>
+      } @else {
+        <span class="root-change" [title]="markdown()">{{ diff.lead }}<span [hidden]="!diff.removed" class="vv-del">{{ diff.removed }}</span>{{ diff.removed && diff.added ? ' ' : '' }}<span [hidden]="!diff.added" class="vv-add">{{ diff.added }}</span></span>
+      }
+    } @else {
+      <span class="state-change" [class.verbatim]="preserveWhitespace()" [title]="markdown()">{{ diff.lead }}@if (diff.removed) {<span class="vv-del">{{ diff.removed }}</span>{{ ' ' }}}@if (diff.added) {<span class="vv-add">{{ diff.added }}</span>}</span>
+    }
+    <span class="vv-meta" [hidden]="!remark()">{{ remark() }}</span>
+    @let read = found.all();
+    @if (active?.kind === 'accept' && left() && read && proposal().status === 'pending') {
+      <vv-close-found [left]="left()!" [read]="read" [closing]="closing()" (changed)="leave($event)" />
+    } @else if (active && proposal().status === 'pending') {
+      <ki-textarea #field class="form" spellcheck="false" [label]="active.kind === 'accept' ? copy.replacement : copy.reason"
+        [rows]="3" [value]="active.text" (input)="setText(field.value)" />
+    }
+  </div>
+  @if (proposal().status === 'accepted') {
+    <span class="accepted"><ki-icon name="check" aria-hidden="true" />{{ copy.accepted }}</span>
+    <vv-close-undo [shown]="undoable()" [busy]="busy()" (undone)="undone.emit()" />
+  } @else if (proposal().status === 'rejected') {
+    <span class="rejected">{{ copy.rejected }}</span>
+  } @else {
+    <div class="vv-prop-actions">
+      @switch (active?.kind) {
+        @case ('accept') {
+          <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ copy.cancel }}</ki-button>
+        }
+        @case ('reject') {
+          <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="form.drop()">{{ copy.cancel }}</ki-button>
+        }
+        @default {
+          <ki-button variant="secondary" size="xs" [waits]="busy()" (click)="choose('accept')">{{ copy.accept }}</ki-button>
+          @if (editable()) {
+            <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="edit()">{{ copy.edit }}</ki-button>
+          }
+          <ki-button variant="quaternary" size="xs" [waits]="busy()" (click)="choose('reject')">{{ copy.reject }}</ki-button>
+        }
+      }
+    </div>
+  }
+  <p class="issue" role="status" [hidden]="!issue()">{{ issue() }}</p>
+</div>

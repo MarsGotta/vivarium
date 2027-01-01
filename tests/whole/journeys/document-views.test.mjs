@@ -119,7 +119,8 @@ test('docview-2 · «Texto» shows the editor with the text and no Markdown, the
   }
 });
 
-test('docview-3 · a double click edits a decision in place, and Escape or a click outside saves exactly that paragraph', async () => {
+// Corrected for v1-spec.md, «Six gestures»: a press opens the paragraph and ↵ ends it; Esc now leaves it as it was.
+test('docview-3 · a press edits a decision in place, and ↵ or a press outside saves exactly that paragraph', async () => {
   const space = seededSpace();
   const app = await launchAt(space, NOW);
   try {
@@ -127,24 +128,24 @@ test('docview-3 · a double click edits a decision in place, and Escape or a cli
     await openWork(browser);
     await openDocument(browser, 'Semilla');
     await vistaOf(browser, 'docview-3: the Semilla in its Vista');
-    await inView(browser, 'dblclickCard', 'Solo lo que dicen las cartas');
+    await inView(browser, 'pressCard', 'Solo lo que dicen las cartas');
     await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'docview-3: the paragraph open in place' });
     const open = await inView(browser, 'read');
     assert.equal(open.editing[0], 'Solo lo que dicen las cartas (decidido). Lo demás lo cuenta el farero.', 'docview-3: the paragraph opens with other words, or with its Markdown');
     await inView(browser, 'caretAtEndOfInPlace');
     await type(browser, ' Y nada más.');
-    await inView(browser, 'pressEscapeInPlace');
+    await inView(browser, 'pressInPlace', 'Enter');
     const once = SEED.replace(DECISION, `${DECISION} Y nada más.`);
     await fileHolds(space, once, 'docview-3: zeed.md holding the paragraph edited in place, and nothing else changed');
     await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 0 && view.cards[0].body === 'Lo demás lo cuenta el farero. Y nada más.', { message: 'docview-3: the card showing the new text' });
 
-    await inView(browser, 'dblclickCard', 'La duda de Iris');
+    await inView(browser, 'pressCard', 'La duda de Iris');
     await eventually(() => inView(browser, 'read'), (view) => view.editing.length === 1, { message: 'docview-3: the second paragraph open in place' });
     await inView(browser, 'caretAtEndOfInPlace');
     await type(browser, ' Luego no.');
     await inView(browser, 'clickOutside');
     const twice = once.replace('Al principio guarda cada carta que encuentra.', 'Al principio guarda cada carta que encuentra. Luego no.');
-    await fileHolds(space, twice, 'docview-3: a click outside saving the second paragraph');
+    await fileHolds(space, twice, 'docview-3: a press outside saving the second paragraph');
   } finally {
     await app.close();
     removeSpace(space);

@@ -8,10 +8,9 @@
     </div>
   } @else {
     <p>{{ found() }}</p>
-    <div class="folders" role="radiogroup" [attr.aria-label]="copy.folders">
+    <div class="folders" role="radiogroup" vvOneStop [attr.aria-label]="copy.folders">
       @for (offer of offers; track offer.folder) {
-        <button type="button" class="folder" role="radio" [attr.aria-checked]="adding.chosen() === offer.folder" [attr.aria-disabled]="offer.can === 'unknown' ? 'true' : null"
-          [attr.tabindex]="stop() === offer.folder ? 0 : -1" (click)="adding.choose(offer)" (keydown)="move($event, offer)">
+        <button type="button" class="folder" role="radio" [attr.aria-checked]="adding.chosen() === offer.folder" [attr.aria-disabled]="offer.can === 'unknown' ? 'true' : null" (click)="adding.choose(offer)">
           <i aria-hidden="true"></i>
           <span><b>{{ offer.name }}</b><small>{{ holds(offer) }}</small></span>
           <em>{{ copy.can[offer.can] }}</em>
@@ -26,8 +25,8 @@
 } @else {
   <p role="status">{{ copy.looking }}</p>
   <div class="looking" aria-hidden="true">
-    @for (row of [110, 80, 130]; track $index) {
-      <div><span class="vv-sk" data-t="dot"></span><span class="bones"><span class="vv-sk" [style.width.px]="row"></span><span class="vv-sk thin" [style.width.px]="row + 100"></span></span></div>
+    @for (row of [[110, 210], [80, 170], [130, 130]]; track $index) {
+      <div><span class="vv-sk" data-t="dot"></span><span class="bones"><span class="vv-sk" [style.width.px]="row[0]"></span><span class="vv-sk thin" [style.width.px]="row[1]"></span></span></div>
     }
   </div>
 }

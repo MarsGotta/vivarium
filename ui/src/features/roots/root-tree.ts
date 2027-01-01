@@ -3,14 +3,18 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootGroup, RootSummary, RootType } from '../../engine/bindings';
-import { type RootTypeRows, openByDefault } from '../../rules/roots';
-import { RootFolds } from '../../state/root-folds';
-import { WorkStore } from '../../state/work.store';
-import { WorkspaceViews } from '../../state/workspace-views';
-import { FitLabel } from '../../shared/fit-label';
+import { type RootTypeRows, openByDefault } from '../../rules/roots/roots';
+import { RootFolds } from '../../state/roots/root-folds';
+import { RootStore } from '../../state/roots/root.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { EngineWritesStore } from '../../state/writing/engine-writes.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
+import { CentreStore } from '../../state/shell/centre.store';
+import { dragSlip } from '../../shared/drag-slip';
 import { MediaImage } from '../../shared/media-image';
 import { RootGroupName } from './root-group-name';
 import { RootFolder } from './root-folder';
+import { RootRowName } from './root-row-name';
 
 /**
  * The roots each open type lists before the rest fold into «N más»: with the board's 29 px pitch, two for each of the two types
@@ -67,7 +71,7 @@ function restingPlace(list: HTMLElement, group: HTMLElement, below: number, line
 @Component({
   selector: 'vv-root-tree',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FitLabel, KiIcon, MediaImage, NgTemplateOutlet, RootGroupName, RootFolder],
+  imports: [KiIcon, MediaImage, NgTemplateOutlet, RootGroupName, RootFolder, RootRowName],
   templateUrl: './root-tree.html',
   styleUrl: './root-tree.css',
 })
@@ -84,15 +88,18 @@ export class RootTree {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly work = inject(WorkStore);
-  protected readonly roots = this.work.roots;
-  private readonly views = inject(WorkspaceViews, { optional: true });
+  private readonly writes = inject(EngineWritesStore);
+  private readonly openWork = inject(OpenWorkStore);
+  private readonly rootStore = inject(RootStore);
+  protected readonly roots = this.rootStore;
+  private readonly centre = inject(CentreStore);
   protected readonly openedRootId = computed(() => this.roots.view()?.summary.id);
   /** The root whose page is in the centre: a view or a page standing over it leaves its row unmarked (one selected row). */
-  protected readonly currentRootId = computed(() => (this.views?.centreTaken() || this.roots.notebookOpen() ? null : this.openedRootId() ?? null));
+  protected readonly currentRootId = computed(() => (this.centre.taken() || this.roots.notebookOpen() ? null : this.openedRootId() ?? null));
   protected readonly copy = es.roots;
   protected readonly dragging = signal<RootSummary | null>(null);
   private readonly folds = inject(RootFolds);
-  private readonly workId = computed(() => this.work.work()?.id ?? '');
+  private readonly workId = computed(() => this.openWork.id() ?? '');
   /** The types open in the lateral: Personajes and Relaciones the first time, then what the author left (S37). */
   private readonly opened = computed(() => this.folds.open(this.workId(), openByDefault(this.groups())));
 
@@ -228,7 +235,8 @@ export class RootTree {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', root.name);
     const grip = event.currentTarget;
-    if (grip instanceof HTMLElement && grip.parentElement) event.dataTransfer.setDragImage(grip.parentElement, 12, 14);
+    const row = grip instanceof HTMLElement ? grip.parentElement : null;
+    if (row) dragSlip(event.dataTransfer, row, { name: root.name, width: 160, marks: [row.querySelector('.vv-grip ki-icon'), row.querySelector('vv-media-image :is(ki-icon, img)')] });
   }
 
   protected hover(event: DragEvent, group: RootGroup): void {
@@ -292,7 +300,7 @@ export class RootTree {
   }
 
   private moveRoot(root: RootSummary, group: RootGroup): void {
-    void this.work.moveRootToGroup(root, group.id);
+    void this.writes.moveRootToGroup(root, group.id);
   }
 
   protected label(pattern: string, value: string): string {

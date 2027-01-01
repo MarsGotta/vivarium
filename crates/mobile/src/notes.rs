@@ -40,7 +40,8 @@ impl Space {
         }
     }
 
-    /// Puts both texts of a note another program changed into versions, before she is asked which stays.
+    /// Puts both texts of a note another program changed into versions, before she is asked which stays. Refused when the space
+    /// keeps versions and none could be made, so that nothing is chosen over words that are nowhere else.
     pub fn keep_both_notes(
         &self,
         work_id: String,
@@ -48,7 +49,11 @@ impl Space {
         draft_json: String,
     ) -> Result<(), MobileError> {
         let draft = parsed::<NoteDraft>(&draft_json)?;
-        self.engine.keep_both_notes(&work_id, &id, draft)?;
+        if !self.engine.keep_both_notes(&work_id, &id, draft)? && self.engine.keeps_versions()? {
+            return Err(MobileError::Failed {
+                detail: "no version could be made of the note".to_owned(),
+            });
+        }
         Ok(())
     }
 

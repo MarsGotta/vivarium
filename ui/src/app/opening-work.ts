@@ -3,8 +3,8 @@ import { es, fill } from '../copy/es';
 import { noticed } from '../shared/noticed';
 import { Skeleton } from '../shared/skeleton';
 import { Wait } from '../shared/wait';
-import { SpaceStore } from '../state/space.store';
-import { WorkStore } from '../state/work.store';
+import { SpaceStore } from '../state/library/space.store';
+import { OpenWorkStore } from '../state/tree/open-work.store';
 
 /** A work on its way from the library (CargaPantallas): its bar with its name, and the gap of the lateral and of the text. */
 @Component({
@@ -17,7 +17,7 @@ import { WorkStore } from '../state/work.store';
         <header class="bar" data-tauri-drag-region><div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div><b>{{ title() }}</b></header>
         <div class="row">
           <div class="lateral"><vv-skeleton shape="lateral" /></div>
-          <main><vv-wait noticed shape="part" [label]="label()" (halted)="store.stopOpening()" /></main>
+          <main><vv-wait noticed shape="part" [label]="label()" (halted)="openWork.stopOpening()" /></main>
         </div>
       </div>
     }
@@ -33,12 +33,12 @@ import { WorkStore } from '../state/work.store';
   `,
 })
 export class OpeningWork {
-  protected readonly store = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly space = inject(SpaceStore);
-  protected readonly waits = noticed(() => this.store.opening() !== null && this.store.work() === null);
+  protected readonly waits = noticed(() => this.openWork.opening() !== null && this.openWork.work() === null);
   protected readonly title = computed(() => {
     const status = this.space.status();
-    return status?.kind === 'space' ? status.works.find((work) => work.id === this.store.opening())?.title ?? '' : '';
+    return status?.kind === 'space' ? status.works.find((work) => work.id === this.openWork.opening())?.title ?? '' : '';
   });
   protected readonly label = computed(() => fill(es.waits.openingWork, { title: this.title() }));
 }

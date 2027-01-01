@@ -1,7 +1,7 @@
 //! E158 · a stanza of verse: a paragraph whose lines end in a hard break, kept byte for byte.
 
 use vivarium_core::{
-    Document, Edit, OutputBlock, RichNode, RichText, Run, html_output, pdf_output,
+    Document, Edit, OutputBlock, Quiet, RichNode, RichText, Run, html_output, pdf_output,
 };
 
 const SOURCE: &str = "---\ntype: Branch\n---\n\nNora cerró la lonja\\\ny guardó las *llaves*\\\nen el bolsillo de Iris.\n\n  Nadie dijo nada,\\\n  ni siquiera Theo.\n\nUn párrafo.\n";
@@ -100,6 +100,60 @@ fn e158_a_stanza_of_one_line_stays_a_stanza_when_it_is_read_again() {
     );
     assert!(!document.publishing_copy().plain.contains('\\'));
     assert!(!html_output(&document.output_blocks()).contains('\\'));
+}
+
+fn quote(content: &[RichNode]) -> RichNode {
+    RichNode::Quote {
+        notice: None,
+        content: content.to_vec(),
+        style: Quiet::default(),
+    }
+}
+
+#[test]
+fn e158_the_line_about_to_be_written_in_a_verse_inside_a_quote_waits_for_its_words() {
+    let line = |text: &str| RichNode::Paragraph(RichText::new(vec![Run::plain(text)]));
+    for (typed, kept, written) in [
+        ("Uno\ndos\n", verse("Uno\ndos"), "> Uno\\\n> dos\n"),
+        (
+            "\nUno\n\ndos \n ",
+            verse("Uno\n\ndos"),
+            "> Uno\\\n> \\\n> dos\n",
+        ),
+        ("  Uno\n", line("Uno"), "> Uno\n"),
+    ] {
+        let source = composed("Nada.\n", quote(&[verse(typed)])).unwrap_or_default();
+        assert_eq!(source, written);
+        let again = Document::parse(source);
+        assert_eq!(again.rich_of(&again.blocks()[0]), Some(quote(&[kept])));
+    }
+}
+
+#[test]
+fn e158_an_indented_verse_under_a_list_inside_a_quote_is_not_one_more_block_of_the_list() {
+    let list = Document::parse("- Nora\n- Iris\n".to_owned());
+    let list = list.rich_of(&list.blocks()[0]).into_iter();
+    let held: Vec<RichNode> = list.chain([verse(""), verse("  Uno\n  dos")]).collect();
+    let source = composed("Nada.\n", quote(&held)).unwrap_or_default();
+    assert_eq!(source, "> - Nora\n> - Iris\n>\n> Uno\\\n>   dos\n");
+    let again = Document::parse(source);
+    let kept = [held[0].clone(), verse("Uno\n  dos")];
+    assert_eq!(again.rich_of(&again.blocks()[0]), Some(quote(&kept)));
+}
+
+#[test]
+fn e158_a_verse_keeps_its_indentation_as_far_as_a_text_in_prose_can_hold_it() {
+    for (typed, kept) in [
+        ("Uno\n\tdos\n        tres", "Uno\n\tdos\n        tres"),
+        // Four spaces before the first line would make code of it.
+        ("      Uno\n      dos", "   Uno\n      dos"),
+        ("\tUno\n\tdos", "Uno\n\tdos"),
+    ] {
+        let source = composed("Nada.\n", verse(typed)).unwrap_or_default();
+        assert_eq!(source, format!("{}\n", kept.replace('\n', "\\\n")));
+        let again = Document::parse(source);
+        assert_eq!(again.rich_of(&again.blocks()[0]), Some(verse(kept)));
+    }
 }
 
 #[test]

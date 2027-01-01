@@ -3,7 +3,7 @@ const mockNoted: string[] = [];
 jest.mock('vivarium-bridge', () => ({ noteTrouble: (json: string) => mockNoted.push(json) }), { virtual: true });
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const record = require('../src/lib/record') as typeof import('../src/lib/record');
+const record = require('../src/platform/record') as typeof import('../src/platform/record');
 
 const MARK = 'Nora guarda la llave ZAFIRO';
 const last = () => JSON.parse(mockNoted.at(-1) ?? 'null') as Record<string, unknown>;

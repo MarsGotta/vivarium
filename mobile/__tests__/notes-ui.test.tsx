@@ -7,10 +7,10 @@ import { tokens as progress } from '@kimen/react-native/theme/onmars/ki-progress
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { noteStore } from '../src/lib/note-store';
-import { conflictName } from '../src/model/sync';
-import { pinClock } from '../src/model/clock';
-import { LooseNotes } from '../src/screens/Notes';
+import { noteStore } from '../src/features/notebook/note-store';
+import { conflictName } from '../src/features/phone/sync';
+import { pinClock } from '../src/platform/clock';
+import { LooseNotes } from '../src/features/notebook/Notes';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import status from './payloads/space-status.json';
 import mockView from './payloads/work-notebook.json';
@@ -19,9 +19,11 @@ const mockWork = status.works.find((item) => item.id === 'tidewater')!;
 const mockOther = { ...mockWork, id: 'manual', title: 'El manual' };
 let mockCurrent = mockWork;
 let mockLinked: string | undefined;
+let mockAsked: { work?: string; note?: string; asked?: string } = {};
 let mockWidth = 393;
 let mockEntries: ReturnType<typeof entry>[] = [];
 const mockCalls: string[] = [];
+let mockNoVersions = false;
 let mockWeb: Record<string, unknown> = {};
 
 const id = (name: string) => `notebook/notes/${name}.md`;
@@ -32,7 +34,7 @@ const mockIn = (work: string) => (work === mockWork.id ? mockEntries : [entry('i
 const paragraph = { kind: 'paragraph', id: 'b0', runs: [] };
 
 const mockSpace = {
-  notebook: (work: string) => JSON.stringify({ sections: [{ kind: 'note', label: null, hint: null, entries: mockIn(work), ledger: [] }] }),
+  notebook: (work: string) => JSON.stringify({ sections: [{ kind: 'note', label: null, hint: null, entries: mockIn(work) }] }),
   retiredEverywhere: () => '[]',
   roots: () => '{"types":[],"roots":[]}',
   recordVersion: () => void mockCalls.push('version'),
@@ -43,30 +45,33 @@ const mockSpace = {
   },
   // The file is gone, so nothing is written over it.
   saveNote: () => 'null',
-  keepBothNotes: () => void mockCalls.push('both'),
+  keepBothNotes: () => {
+    if (mockNoVersions) throw new Error('nothing could be kept');
+    mockCalls.push('both');
+  },
   removeNote: (_work: string, note: string) => {
     mockCalls.push(`remove ${note}`);
     mockEntries = mockEntries.filter((one) => one.id !== note);
   },
 };
 
-jest.mock('../src/lib/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
+jest.mock('../src/space/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
 jest.mock('../src/editor/NoteWeb', () => ({
   NoteWeb: (props: Record<string, unknown>) => {
     mockWeb = props;
     return null;
   },
 }));
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockWork, mockOther], views: { [mockWork.id]: mockView, [mockOther.id]: mockView }, resumes: {} }, current: mockCurrent, reload: () => undefined }),
 }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ client: null }) }));
-jest.mock('../src/lib/search-context', () => ({ useTrip: () => null, useSearchSession: () => null }));
-jest.mock('../src/search/strip', () => ({ SearchStrip: () => null }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ client: null }) }));
+jest.mock('../src/features/search/search-context', () => ({ useTrip: () => null, useSearchSession: () => null }));
+jest.mock('../src/features/search/strip', () => ({ SearchStrip: () => null }));
 jest.mock('../src/shell/bar', () => ({ WideBar: () => null }));
-jest.mock('../src/screens/Health', () => ({ HealthSheet: () => null, useHealth: () => null }));
-jest.mock('../src/screens/Roots', () => ({ openRoot: jest.fn(), SearchField: () => null }));
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ entry: mockLinked }), useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
+jest.mock('../src/features/story/Health', () => ({ HealthSheet: () => null, useHealth: () => null }));
+jest.mock('../src/features/roots/Roots', () => ({ SearchField: () => null }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ entry: mockLinked, ...mockAsked }), useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: 852, scale: 2, fontScale: 1 }),
@@ -111,6 +116,8 @@ beforeEach(() => {
   mockWidth = 393;
   mockCurrent = mockWork;
   mockLinked = undefined;
+  mockAsked = {};
+  mockNoVersions = false;
   mockCalls.length = 0;
   mockWeb = {};
   mockEntries = [entry('cocina', 'La cocina'), entry('leo', 'La sospecha', 'c1')];
@@ -253,4 +260,30 @@ it('follows a link once: the note it named is not asked of the next work', () =>
   change(tree);
   expect(node(tree, `note-${id('indice')}`)).toBeDefined();
   expect(said(tree)).not.toContain('No se ha podido abrir');
+});
+
+it('opens the note the notice of what waits asks for, in its tree, each time it asks', () => {
+  mockAsked = { work: mockWork.id, note: id('leo'), asked: '1' };
+  const tree = make();
+  expect(said(tree)).toContain('Conversación guardada el 12 dic');
+  press(tree, 'nav-back');
+  expect(said(tree)).toContain('Todas · 2');
+  mockAsked = { ...mockAsked, asked: '2' };
+  press(tree, 'seg-mine');
+  expect(said(tree)).toContain('Conversación guardada el 12 dic');
+});
+
+it('says so when the two texts of a note cannot be put in its versions, and leaves hers as it was', () => {
+  const tree = make();
+  press(tree, `note-${id('cocina')}`);
+  act(() => noteStore.outside(mockWork.id, id('cocina')));
+  mockNoVersions = true;
+  for (const answer of ['keep-mine', 'follow-outside']) {
+    press(tree, answer);
+    expect(said(tree)).toContain('No se ha podido. Lo que has escrito sigue aquí.');
+    expect(noteStore.note(mockWork.id, id('cocina'))!.state).toBe('conflict');
+  }
+  mockNoVersions = false;
+  press(tree, 'follow-outside');
+  expect(node(tree, 'follow-outside')).toBeUndefined();
 });

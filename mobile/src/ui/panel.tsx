@@ -2,9 +2,9 @@
 import { type ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import { touched } from '../model/copy';
-import { PANEL, shellFor } from '../model/layout';
-import { usePanelPlacement } from '../shell/side';
+import { touched } from '../copy/copy';
+import { PANEL, shellFor } from '../platform/layout';
+import { usePanelPlacement } from './side';
 import { usePalette, withAlpha } from '../theme/palette';
 import { OnGround } from './field';
 import { IconButton } from './kit';

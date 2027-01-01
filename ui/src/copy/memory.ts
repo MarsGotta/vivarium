@@ -35,7 +35,7 @@ export const memoryCopy = {
     memoriesEmpty: 'Todavía no hay recuerdos guardados.',
     memoriesLabel: 'Recuerdos guardados',
     kinds: { agreement: 'Acuerdo', preference: 'Preferencia', 'open-question': 'Pregunta abierta', rejected: 'Descartado', reference: 'Referencia' },
-    statuses: { proposed: 'Propuesto', accepted: 'Aceptado', invalid: 'Ya no vale' },
+    statuses: { invalid: 'Ya no vale' },
     layers: { space: 'Tu espacio', work: 'Esta obra' },
     openMemory: 'Abrir',
     closeMemory: 'Cerrar',

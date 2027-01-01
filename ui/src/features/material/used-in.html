@@ -1,0 +1,32 @@
+<aside class="used" [attr.aria-label]="title()">
+  <header class="named">
+    <ki-icon [name]="icon()" />
+    <h2>{{ title() }}</h2>
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+  </header>
+  @if (uses.hasValue() && uses.value().length) {
+    <h3>{{ copy.usedIn }}</h3>
+    <ul class="uses">
+      @for (use of uses.value(); track use.id) {
+        <li><button type="button" class="vv-row use" [attr.data-use]="use.id" (click)="openUse.emit(use)"><ki-icon [name]="use.root ? 'lightbulb' : 'pen-line'" /><span class="name">{{ use.title }}</span> <span class="vv-row-meta">{{ used(use) }}</span></button></li>
+      }
+    </ul>
+  }
+  @if (speakers().length && spoken()) {
+    <h3 class="section">{{ copy.speakers }}</h3>
+    <ul>
+      @for (name of speakers(); track name) {
+        <li><button #chip type="button" class="vv-chip" (click)="join.emit({ name, element: chip })">{{ name }}</button></li>
+      }
+    </ul>
+    <p class="vv-meta">{{ copy.join }}</p>
+  }
+  @if (failed()) { <p class="vv-meta" role="status">{{ copy.removeFailed }}</p> }
+  <ki-button class="remove" variant="quaternary" size="sm" (click)="remove()">{{ copy.remove }}</ki-button>
+</aside>
+@if (asking(); as uses) {
+  <vv-question-dialog alert tone="danger" [heading]="removeHeading()" [cancel]="copy.cancel" [confirm]="copy.remove"
+    (kept)="asking.set(null)" (confirmed)="confirm(false)">
+    <p>{{ stays(uses) }}</p>
+  </vv-question-dialog>
+}

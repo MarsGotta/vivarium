@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { KiButton, KiIcon } from '@kimen/angular';
+import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { VoiceStore, type Words } from '../../state/voice.store';
+import { VoiceStore, type Words } from '../../state/voice/voice.store';
 
 /** The size the card takes, to keep it inside the window. */
-const CARD = { width: 344, height: 160 };
+const CARD = { width: 332, height: 160 };
 
 /** Under the words, or over them when there is no room below. */
 function under(words: Words): { left: number; top: number } {
@@ -16,25 +16,24 @@ function under(words: Words): { left: number; top: number } {
 @Component({
   selector: 'vv-voice-marked',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon],
+  imports: [KiButton],
   template: `
     @if (voice.marked(); as marked) {
-      <div class="vv-pop" role="group" [attr.aria-label]="copy.savedIdeal" [style.left.px]="spot()?.left" [style.top.px]="spot()?.top">
-        <p role="status"><ki-icon name="bookmark-check" />{{ copy.savedIdeal }}</p>
+      <div class="vv-pop" role="group" [attr.data-stands-for]="marked.kind + '/' + marked.text" [attr.aria-label]="copy.savedIdeal" [style.left.px]="spot()?.left" [style.top.px]="spot()?.top">
+        <p role="status">{{ copy.savedIdeal }}</p>
         <input #note type="text" [placeholder]="copy.noteInput" [attr.aria-label]="copy.noteLabel" (keydown.enter)="done(note.value)" (keydown.escape)="done(note.value)" />
         <div>
-          <ki-button variant="secondary" size="sm" (click)="done(note.value)">{{ copy.done }}</ki-button>
-          <ki-button variant="quaternary" size="sm" (click)="undo()">{{ copy.undo }}</ki-button>
+          <ki-button variant="secondary" size="xs" (click)="done(note.value)">{{ copy.done }}</ki-button>
+          <ki-button variant="quaternary" size="xs" (click)="undo()">{{ copy.undo }}</ki-button>
         </div>
       </div>
     }
   `,
   styles: `
-    .vv-pop { position: fixed; z-index: 30; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
-    p { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
-    ki-icon { width: 14px; height: 14px; color: var(--vv-moss); }
-    input { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-paper); color: var(--vv-ink); font: inherit; }
-    div div { display: flex; gap: 6px; }
+    .vv-pop { position: fixed; z-index: 30; width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 12px; line-height: 20px; }
+    p { margin: 0; font-weight: 600; }
+    input { box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); color: var(--vv-ink); font: inherit; }
+    div div { display: flex; gap: 6px; margin-top: 2px; }
   `,
 })
 export class VoiceMarked {

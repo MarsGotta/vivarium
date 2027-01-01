@@ -3,7 +3,7 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { CommentCard, CommentPlacement, CommentRange } from '../engine/bindings';
-import { BLOCK_ID, FIXED } from '../rules/blocks';
+import { BLOCK_ID, FIXED } from '../rules/writing/blocks';
 import { hasWords, offsetOfPosition, positionOfOffset, wordsOf } from './block-text';
 import { onceWhole } from './half-written';
 

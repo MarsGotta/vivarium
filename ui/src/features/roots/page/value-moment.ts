@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { KiButton, KiDivider, KiMenuGroup, KiIcon, KiInput, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { branchChoices, referenceTo, resolvePath } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
-import { wordsOfPart } from '../../../rules/root-page';
+import { branchChoices, referenceTo, resolvePath } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { EditorSessionStore } from '../../../state/writing/editor-session.store';
+import { wordsOfPart } from '../../../rules/roots/root-page';
 
 import { injectUnderstood } from './understood';
 let menus = 0;
@@ -47,7 +47,7 @@ export class ValueMoment {
   readonly words = input.required<readonly string[]>();
   readonly changed = output<string[]>();
   protected readonly page = inject(RootPageStore);
-  private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
   protected readonly copy = es.rootPage.properties;
   protected readonly anchor = `vv-moment-${(menus += 1)}`;
   protected readonly writing = signal<'day' | 'year' | null>(null);
@@ -60,7 +60,7 @@ export class ValueMoment {
     return [branch.code, this.page.days().get(branch.id)].filter(Boolean).join(' · ');
   });
   protected readonly free = computed(() => (this.branch() ? '' : this.first()));
-  protected readonly parts = computed(() => branchChoices(this.page.nodes(), this.work.loaded()?.view.id ?? null).slice(0, 12));
+  protected readonly parts = computed(() => branchChoices(this.page.nodes(), this.session.loaded()?.view.id ?? null).slice(0, 12));
 
   protected readonly understood = injectUnderstood(() => this.name(), () => (this.branch() ? undefined : this.first()));
 

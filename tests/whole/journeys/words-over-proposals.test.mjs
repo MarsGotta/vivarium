@@ -92,6 +92,19 @@ test('the reason to turn down a card of the chat is there after another panel an
     await waitForWords(browser, reason, WORDS);
   }));
 
+test('a card of changes of the chat she is editing keeps her words after another panel', () =>
+  withTeam({ review: 'chat-changes' }, async (browser) => {
+    const field = 'vv-chat-changes textarea';
+    await sendChat(browser, 'Apunta lo de Nora.');
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-chat-changes ki-button'))), Boolean, { message: 'the card' });
+    await clickIn(browser, 'vv-chat-changes ki-button', 'Editar');
+    await eventually(() => wordsIn(browser, field), (value) => value !== null, { message: 'the field' });
+    await writeIn(browser, field, WORDS);
+    await page(browser, 'click', 'Comentarios', 'panel');
+    await page(browser, 'click', 'Chat', 'panel');
+    await waitForWords(browser, field, WORDS);
+  }));
+
 test('a proposal of the close she is editing is there when she opens the close again, and closing the app takes her back to it', () =>
   withClose({}, async ({ app, browser }) => {
     const box = 'vv-cycle-close ki-textarea';
@@ -243,7 +256,8 @@ test('a document of the team half written in a work is not shown in another one,
   await closeWork(browser);
   await openWork(browser);
   await openBranch(browser, 'Parte (II)');
-  await browser.execute(() => document.querySelector('#chat-memory')?.click());
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('#chat-memory'))), Boolean, { message: 'the chat of its work' });
+  await browser.execute(() => document.querySelector('#chat-memory').click());
   await waitForWords(browser, box, WORDS);
   await clickIn(browser, 'vv-memory-document ki-button', 'Guardar');
   await eventually(() => existsSync(path.join(space, 'tidewater/.vivarium/agent/work.md')), Boolean, { message: 'the document of its work' });

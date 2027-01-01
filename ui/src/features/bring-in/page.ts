@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiAlert, KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { ApplyingStep } from './applying-step';
 import { InventoryStep } from './inventory-step';
 import { PlanStep } from './plan-step';

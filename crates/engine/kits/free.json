@@ -2,6 +2,8 @@
   "whole": "La obra",
   "bringIn": { "retired": { "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"] } },
  "id": "free",
+ "ownLevels": true,
+ "openToAny": true,
  "name": "Libre",
  "description": "Cualquier texto, a tu manera",
  "insert": {

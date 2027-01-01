@@ -22,7 +22,7 @@ fn mac(folder: &std::path::Path) -> Result<Hub, Box<dyn std::error::Error>> {
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: None,
+        host: None,
     })?)
 }
 
@@ -45,7 +45,8 @@ async fn pair_confirmed(
 ) -> Result<LinkedMac, LinkError> {
     let digits = confirmation_digits(certificate.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits, "the same code on both sides");
                 hub.confirm_pairing();

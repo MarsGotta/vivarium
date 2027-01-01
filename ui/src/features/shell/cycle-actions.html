@@ -1,0 +1,40 @@
+<div class="cycle" role="toolbar" [attr.aria-label]="groupLabel()" [hidden]="!barShown()">
+  @if (norm.open()) {
+    <button type="button" class="vv-chip reviewing" aria-pressed="true" [title]="reviewCopy.action" (click)="norm.close()">
+      <ki-icon name="list-checks" /><span class="word">{{ reviewCopy.action }}</span>
+    </button>
+  } @else {
+    <ki-button class="review" variant="quaternary" size="sm" [title]="reviewCopy.action" (pointerdown)="$event.preventDefault()" (click)="review()">
+      <ki-icon slot="start" name="list-checks" /><span class="word">{{ reviewCopy.action }}</span>
+    </ki-button>
+  }
+  @if (!published()) {
+    <ki-button variant="quaternary" size="sm" [attr.title]="noAi() ?? draftsCopy.action" [disabled]="!drafts.canRequest()" (pointerdown)="$event.preventDefault()" (click)="requestDraft()">
+      <ki-icon slot="start" name="pen-line" /><span class="word">{{ draftsCopy.action }}</span>
+    </ki-button>
+  }
+  @if (published()) {
+    <vv-action-button icon="clipboard-copy" variant="quaternary" [label]="copy.copyShort" [run]="copyPart" [told]="true" />
+  } @else if (approveName(); as name) {
+    <ki-button variant="primary" size="sm" class="cycle-mark" (click)="approve()">{{ name }}</ki-button>
+  } @else if (showMarkPublished()) {
+    <ki-button variant="primary" size="sm" class="cycle-mark" (click)="markPublished()">{{ markName() }}</ki-button>
+  }
+</div>
+@if (branch() && shown()) {
+  <div class="cycle-options">
+    <ki-icon-button id="cycle-more" variant="quaternary" size="sm" [label]="copy.more">
+      <ki-icon name="ellipsis" />
+    </ki-icon-button>
+    <ki-menu #menu anchor="cycle-more" placement="bottom-end" [label]="copy.more" (ki-select)="selected($event)">
+      <!-- On a published part the bar has «Copiar para publicar» already; the «⋯» holds actions only, no destinations. -->
+      @for (item of moreItems(); track item.value) {
+        @if (item.value === 'divider') {
+          <ki-divider />
+        } @else {
+          <ki-menu-item [value]="item.value" [shortcut]="item.shortcut">{{ item.label }}</ki-menu-item>
+        }
+      }
+    </ki-menu>
+  </div>
+}

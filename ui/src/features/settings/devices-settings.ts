@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiButton, KiDialog, KiIcon, KiQr } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { HubStore } from '../../state/hub.store';
+import { HubStore } from '../../state/phone/hub.store';
 
 /**
  * «Conectar un iPhone o iPad» in Conexiones: the paired devices with «Quitar», and the pairing window with its QR code. The rows

@@ -44,10 +44,23 @@ const fixedPieces = async ({ browser }) => {
 
 const NAV = 'nav[aria-label="Navegador del árbol"]';
 
+/** What stands at the two ends of the status bar (PropEstado:22, 39). */
+const barEnds = ({ one, box, words }) => {
+  const mic = getComputedStyle(one('ki-icon[name="mic"]'));
+  return {
+    microphone: `${mic.width} ${mic.color}`, 'to its keys': box('.vv-kbd').left - box('ki-icon[name="mic"]').right,
+    'saved, to its word': words('Guardado').left - box('ki-icon[name="check"]').right,
+  };
+};
+
 boards('shell-1 · the bar, the sidebar, the status bar and the panel with no AI', withPart, [
-  { board: 'SinIA', within: 'header', drawnWithin: 'header', least: 5 },
+  {
+    // PropBarra:36-42: one line, after the views, and what publishes the part right after «Borrador».
+    board: 'SinIA', within: 'header', drawnWithin: 'header', least: 5,
+    measure: ({ all, words }) => ({ lines: all('.pb-sep, .sep').length, 'after «Borrador»': words('Marcar como publicada').left - words('Borrador').right }),
+  },
   { board: 'SinIA', within: NAV, drawnWithin: 'nav[aria-label="Lateral del árbol"]', least: 14 },
-  { board: 'SinIA', within: 'footer', drawnWithin: 'footer', least: 3 },
+  { board: 'SinIA', within: 'footer', drawnWithin: 'footer', least: 3, measure: barEnds },
   { board: 'SinIA', within: 'aside[aria-label="Panel"]', drawnWithin: 'aside[aria-label="Panel"]', least: 2 },
   { go: fixedPieces },
 ]);
@@ -70,5 +83,5 @@ const withClaude = async (appearance, work) => {
 };
 
 boards('shell-4 · the status bar with Claude connected', withClaude, [
-  { board: 'Main', within: 'footer', drawnWithin: 'footer', least: 3 },
+  { board: 'Main', within: 'footer', drawnWithin: 'footer', least: 3, measure: barEnds },
 ]);

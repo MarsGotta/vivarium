@@ -18,8 +18,8 @@ use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 use ureq::{Agent, Error};
 
-use crate::error::EngineError;
-use crate::hub::ring_provider;
+use crate::base::error::EngineError;
+use crate::base::tls::ring_provider;
 
 const LIMIT: u64 = 5 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(20);

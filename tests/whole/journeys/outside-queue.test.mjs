@@ -3,7 +3,7 @@
 // The queue is plain TypeScript with no framework, so it is run as it is.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { OutsideQueue } from '../../../ui/src/rules/outside-queue.ts';
+import { OutsideQueue } from '../../../ui/src/rules/writing/outside-queue.ts';
 
 test('resume-minors · a change to a branch that is not the open one is kept while the editor is busy, and given back once', () => {
   const queue = new OutsideQueue();

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es } from '../../../copy/es';
-import { RootPageStore } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
-import { linksOf } from '../../../rules/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { WorkStore } from '../../../state/writing/work.store';
+import { linksOf } from '../../../rules/roots/root-page';
 
 /** The roots a property links, each one openable, and the one that is gone said as such. */
 @Component({

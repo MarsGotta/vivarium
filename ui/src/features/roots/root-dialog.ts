@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
 import { KiButton, KiInput, KiOption, KiSelect } from '@kimen/angular';
+import { discoveries } from '../../copy/discoveries';
 import { es, fill } from '../../copy/es';
 import type { RootSummary } from '../../engine/bindings';
-import { BranchDialogs } from '../../state/branch-dialogs';
-import { type RootDialog } from '../../state/root.store';
-import { WorkStore } from '../../state/work.store';
+import { Notices } from '../../state/base/notices.store';
+import { type RootDialog } from '../../state/roots/root.store';
+import { RootStore } from '../../state/roots/root.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { VersionsStore } from '../../state/writing/versions.store';
+import { EngineWritesStore } from '../../state/writing/engine-writes.store';
 import { Waits } from '../../shared/waits';
 
 /** The two small dialogs of the roots: «Nueva relación» and «Marcar como obsoleta…». */
@@ -13,13 +18,17 @@ import { Waits } from '../../shared/waits';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiInput, KiOption, KiSelect, Waits],
   templateUrl: './root-dialog.html',
-  styleUrl: './root-dialog.css',
+  styleUrls: ['../../shared/native-dialog.css', './root-dialog.css'],
 })
 export class RootDialogs {
   readonly dialog = input.required<RootDialog>();
   private readonly work = inject(WorkStore);
-  private readonly notices = inject(BranchDialogs);
-  private readonly roots = this.work.roots;
+  private readonly history = inject(VersionsStore);
+  private readonly writes = inject(EngineWritesStore);
+  private readonly rootStore = inject(RootStore);
+  private readonly rootList = inject(RootCatalogueStore);
+  private readonly notices = inject(Notices);
+  private readonly roots = this.rootStore;
   private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   protected readonly relation = es.roots.relation;
   protected readonly obsolete = es.roots.obsoleteDialog;
@@ -35,7 +44,7 @@ export class RootDialogs {
 
   /** The roots a relation can join, the ones the kit says can be joined and that are still live. */
   protected readonly members = computed<RootSummary[]>(() => {
-    const catalogue = this.roots.catalogue.hasValue() ? this.roots.catalogue.value() : null;
+    const catalogue = this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value() : null;
     if (!catalogue) return [];
     const kinds = new Set(catalogue.types.filter((kind) => kind.relationMember).map((kind) => kind.id));
     return catalogue.roots.filter((root) => !root.malformed && !root.deprecated && kinds.has(root.typeId));
@@ -55,7 +64,7 @@ export class RootDialogs {
   protected readonly substitutes = computed<RootSummary[]>(() => {
     const dialog = this.dialog();
     if (dialog.kind !== 'obsolete') return [];
-    const catalogue = this.roots.catalogue.hasValue() ? this.roots.catalogue.value() : null;
+    const catalogue = this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value() : null;
     return (catalogue?.roots ?? []).filter((root) => root.id !== dialog.root.id && root.typeId === dialog.root.typeId && !root.malformed && !root.deprecated);
   });
 
@@ -74,7 +83,7 @@ export class RootDialogs {
 
   protected close(event?: Event): void {
     event?.preventDefault();
-    if (!this.busy()) this.roots.dialog.set(null);
+    if (!this.busy()) this.roots.closeDialog();
   }
 
   protected async createRelation(): Promise<void> {
@@ -90,7 +99,7 @@ export class RootDialogs {
     this.failed.set(null);
     try {
       const made = await this.roots.createRelation(first, second, this.label());
-      this.roots.dialog.set(null);
+      this.roots.closeDialog();
       if (dialog.open || made.existing) await this.work.openMentionRoot(made.view.summary.id);
     } catch {
       this.failed.set('failed');
@@ -104,21 +113,24 @@ export class RootDialogs {
     if (dialog.kind !== 'delete' || this.busy()) return;
     this.busy.set(true);
     this.failed.set(null);
-    try {
-      await this.work.enterRoots(() => this.roots.remove(dialog.root));
-      this.roots.dialog.set(null);
-      this.notices.say(fill(this.removal.done, { name: dialog.root.name }), this.removal.recover, () => void this.recover(dialog.root.id));
-    } catch {
-      this.failed.set('failed');
-    } finally {
-      this.busy.set(false);
-    }
+    const removed = await this.writes.removeRoot(dialog.root).catch(() => false);
+    this.busy.set(false);
+    if (!removed) return this.failed.set('failed');
+    this.roots.closeDialog();
+    const recover = { label: this.removal.recover, run: () => void this.recover(dialog.root.id) };
+    this.notices.say({ text: fill(this.removal.done, { name: dialog.root.name }), icon: 'check', action: recover });
   }
 
   /** «Recuperar» in the notice after a deletion: a refusal is said, with the same words «Borrados» uses. */
   private async recover(id: string): Promise<void> {
-    const outcome = await this.work.recoverDeleted(id);
-    if (outcome !== 'done') this.notices.say(outcome === 'taken' ? es.branchDeleted.taken : es.branchDeleted.failed);
+    const outcome = await this.history.recoverDeleted(id);
+    if (outcome !== 'done') this.notices.say({ text: outcome === 'taken' ? es.branchDeleted.taken : es.branchDeleted.failed });
+  }
+
+  /** «Deshacer» in the notice of a root marked obsolete: it comes back. It is pressed from wherever she is, so a refusal is said there. */
+  private async reactivate(root: RootSummary): Promise<void> {
+    const back = await this.work.enterRoots(() => this.roots.reactivate(root)).catch(() => false);
+    if (!back) this.notices.say({ text: discoveries.undoFailed });
   }
 
   protected async retire(): Promise<void> {
@@ -126,13 +138,10 @@ export class RootDialogs {
     if (dialog.kind !== 'obsolete' || this.busy()) return;
     this.busy.set(true);
     this.failed.set(null);
-    try {
-      await this.work.enterRoots(() => this.roots.deprecate(dialog.root, this.replacement() || null));
-      this.roots.dialog.set(null);
-    } catch {
-      this.failed.set('failed');
-    } finally {
-      this.busy.set(false);
-    }
+    const takeBack = (): void => void this.reactivate(dialog.root);
+    const retired = await this.work.enterRoots(() => this.roots.deprecate(dialog.root, this.replacement() || null, takeBack)).catch(() => false);
+    this.busy.set(false);
+    if (retired) this.roots.closeDialog();
+    else this.failed.set('failed');
   }
 }

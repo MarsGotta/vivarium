@@ -6,11 +6,11 @@ import { Modal } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
 import { sameHeld, type Held } from '../src/e2e/rotation';
-import { BAR, BESIDE_FROM, FULL_ROW_FROM, PANEL, SIDEBAR, fullRow, panelPlacement, shellFor } from '../src/model/layout';
+import { BAR, BESIDE_FROM, FULL_ROW_FROM, PANEL, SIDEBAR, fullRow, panelPlacement, shellFor } from '../src/platform/layout';
 import { Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { SidePanel } from '../src/review/frame';
+import { SidePanel } from '../src/ui/frame';
 import { AppModal, ORIENTATIONS } from '../src/ui/modal';
 import { STATUS_BAR, boardInsets } from '../src/ui/insets';
 

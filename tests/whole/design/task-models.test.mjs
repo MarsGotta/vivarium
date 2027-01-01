@@ -8,9 +8,9 @@ import { launchApp } from '../support/app.mjs';
 import { fakeClaude } from '../support/claude-review.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { boards } from '../support/same-words.mjs';
-import { installCodex, loadedModels, openSection } from '../support/settings.mjs';
+import { healthRowsSeen, installCodex, loadedModels, openSection } from '../support/settings.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 const settings = async (appearance, work) => {
   const space = makeSpace();
@@ -44,7 +44,7 @@ boards('models-1 · the models of every task', settings, [
     assert.ok(rows.every((row) => row.values.length === 2 && row.values.every((value) => value === 'nowrap')), 'every value on one line');
     // A row of the health fades in once it is looked at, so the window is measured once its rows have been in view.
     await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
-    await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the health rows' });
+    await healthRowsSeen(browser);
     await browser.execute(() => document.querySelector('vv-models-settings').scrollIntoView({ block: 'start' }));
     await eventually(() => browser.execute(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect.getTiming().iterations === Infinity)),
       Boolean, { message: 'the rows faded in' });

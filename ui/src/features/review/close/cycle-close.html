@@ -1,0 +1,57 @@
+<main>
+  <div class="content">
+    <div class="intro">
+      <p class="vv-eyebrow">{{ publication() }}</p>
+      <h1 #heading tabindex="-1">{{ copy.title }}</h1>
+      <p class="description">{{ copy.intro }}</p>
+    </div>
+
+    @if (loading()) {
+      <vv-thinking class="message" [says]="copy.running" [agent]="reader()" stoppable (stopped)="stop()" />
+    } @else if (stage() === 'signedOut' || stage() === 'missing' || stage() === 'outdated') {
+      <p class="message" role="status">{{ unavailable() }}</p>
+    } @else {
+      @if (stage() === 'integrityError') {
+        <p class="message" role="status">{{ copy.integrity }}</p>
+      } @else if (stage() !== 'done') {
+        <p class="message" role="status">{{ copy.failed }}</p>
+      } @else if (!view()?.proposals?.length) {
+        <p class="message" role="status">{{ copy.empty }}</p>
+      }
+      <div class="columns">
+        <div class="groups">
+          @for (group of groups(); track group.title) {
+            @if (group.items.length) {
+              <section>
+                <div class="group-heading">
+                  <h2>{{ group.title }}@if (group.counted) {&ngsp;<span class="vv-meta">{{ group.items.length }}</span>}</h2>
+                  @if (group.acceptable) {
+                    <ki-button variant="ghost" size="xs" [waits]="saving()" (click)="acceptGroup(group.items)">{{ copy.acceptGroup }}</ki-button>
+                  }
+                </div>
+                @for (proposal of group.items; track proposal.id) {
+                  <vv-close-proposal [proposal]="proposal" [busy]="saving()" [issue]="issues().get(proposal.id) ?? null" [undoable]="accepted().has(proposal.id)"
+                    (decision)="choose(proposal.id, $event)" (undone)="undo(proposal.id)" />
+                }
+              </section>
+            }
+          }
+        </div>
+        <vv-close-side [proposals]="sideProposals()" [planLabel]="view()?.planLabel ?? null" [busy]="saving()" [issues]="issues()" [accepted]="accepted()" (decision)="choose($event.id, $event.choice)" (undone)="undo($event)" />
+      </div>
+    }
+  </div>
+</main>
+<div class="finish">
+  <div class="finish-row">
+    <p class="message notice" role="status" [hidden]="!notice()">{{ notice() }}</p>
+    @if (!loading() && view()?.proposals?.length) {
+      <span class="vv-meta">{{ count() }}</span>
+    }
+    <div class="grow"></div>
+    <ki-button variant="quaternary" size="sm" [waits]="leaving()" (click)="leave()">{{ copy.later }}</ki-button>
+    @if (canFinish()) {
+      <ki-button variant="primary" size="sm" [waits]="saving()" (click)="finish()">{{ finishText(view()?.version ?? '') }}</ki-button>
+    }
+  </div>
+</div>

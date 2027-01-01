@@ -1,1 +1,14 @@
-[{"kind":"missingFile","path":"zeed.md"},{"kind":"missingFile","path":"tone.md"},{"kind":"missingFile","path":"where-we-are.md"},{"kind":"repeatedAlias","alias":"el muelle","roots":["El embarcadero","La lonja"],"rootIds":["roots/places/el-embarcadero.md","roots/places/la-lonja.md"]}]
+[
+  {
+    "alias": "el muelle",
+    "kind": "repeatedAlias",
+    "rootIds": [
+      "roots/places/el-embarcadero.md",
+      "roots/places/la-lonja.md"
+    ],
+    "roots": [
+      "El embarcadero",
+      "La lonja"
+    ]
+  }
+]

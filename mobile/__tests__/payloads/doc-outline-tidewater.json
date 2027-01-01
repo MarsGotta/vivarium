@@ -1,1 +1,1171 @@
-{"revision":"e85540597e5fe071cc5c1d7d07d36760d008cd71395cb35237faa5b28f80374b","updatedAt":1798137229,"view":{"kind":"outline","view":{"cards":[],"notes":[{"kind":"rich","id":"b13","node":{"type":"heading","level":2,"runs":[{"text":"Episodio 3 · La fiesta","bold":false,"italic":false,"strike":false,"code":false,"link":null}]}},{"kind":"paragraph","id":"b16","runs":[{"text":"5 (II).","bold":true,"italic":false,"strike":false,"code":false,"link":null},{"text":" Nora e Iris caminan por el muelle.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"kind":"paragraph","id":"b17","runs":[{"text":"5 (III).","bold":true,"italic":false,"strike":false,"code":false,"link":null},{"text":" Iris guarda la última carta.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"kind":"rich","id":"b19","node":{"type":"heading","level":2,"runs":[{"text":"Episodio 4 · El temporal","bold":false,"italic":false,"strike":false,"code":false,"link":null}]}},{"kind":"paragraph","id":"b23","runs":[{"text":"Una nota que la vista no reconoce: el faro no se enciende en todo el episodio.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]}]},"outline":{"people":[{"root":"roots/characters/iris.md","name":"Iris"},{"root":"roots/characters/marta.md","name":"Marta"},{"root":"roots/characters/nora.md","name":"Nora"},{"root":"roots/characters/simon.md","name":"Simón"},{"root":"roots/characters/tomas.md","name":"Tomás"}],"threadType":{"id":"Thread","label":"Hilo"},"markWords":["asoma","pesa","momento clave"],"name":"Escaleta","help":"Escaleta (Outline) · El recorrido de toda la obra de un vistazo. En otras especies se llama Temario o Índice.","title":"Tidewater","premise":[{"text":"Tidewater","italic":true,"bold":false,"root":null},{"text":" cuenta cómo ","italic":false,"bold":false,"root":null},{"text":"Nora","italic":false,"bold":false,"root":"roots/characters/nora.md"},{"text":" recupera ","italic":false,"bold":false,"root":null},{"text":"Las cartas","italic":false,"bold":false,"root":"roots/threads/las-cartas.md"},{"text":" mientras el pueblo prepara ","italic":false,"bold":false,"root":null},{"text":"La subasta","italic":false,"bold":false,"root":"roots/threads/la-subasta.md"},{"text":".","italic":false,"bold":false,"root":null}],"premiseBlock":"b1","stationType":{"id":"episode","label":"Episodio","noun":"episodio","plural":"episodios","gender":"masculine","numbering":"work","numerals":"arabic","publishable":false,"holdsPlan":true,"spansDays":true,"groups":false,"hasScenes":false,"verse":false,"children":["eve","chapter","part"]},"groupType":{"id":"chapter","label":"Capítulo","noun":"capítulo","plural":"capítulos","gender":"masculine","numbering":"work","numerals":"arabic","publishable":false,"holdsPlan":false,"spansDays":false,"groups":true,"hasScenes":false,"verse":false,"children":["part"]},"eveType":{"id":"eve","label":"Víspera","noun":"víspera","plural":"vísperas","gender":"feminine","numbering":"none","numerals":"arabic","publishable":true,"holdsPlan":false,"spansDays":false,"groups":false,"hasScenes":true,"verse":false,"children":[]},"unitType":{"id":"part","label":"Parte","noun":"parte","plural":"partes","gender":"feminine","numbering":"siblings","numerals":"romanParenthesized","publishable":true,"holdsPlan":false,"spansDays":false,"groups":false,"hasScenes":true,"verse":false,"children":[]},"eveHint":"la cuenta un secundario","axisHint":"por fecha de la historia","linesLabel":"Tramas y personajes","states":["publicado","borrador","por escribir"],"keptLabel":"Se guarda para el final","narrators":[{"root":"roots/characters/nora.md","name":"Nora","tone":1},{"root":"roots/characters/iris.md","name":"Iris","tone":2}],"stations":[{"id":"branches/ep1-first-tide/branch.md","number":"1","name":"Primera marea","heading":"Episodio 1 · Primera marea","state":"published","from":"1986-10-03","to":null,"groups":[{"id":"branches/ep1-first-tide/ch-01-nora/branch.md","number":"1","label":"Capítulo 1","narrator":"Nora","tone":1},{"id":"branches/ep1-first-tide/ch-02-iris/branch.md","number":"2","label":"Capítulo 2","narrator":"Iris","tone":2}],"hasEve":true,"eveNarrator":"Marta","units":[{"id":"branches/ep1-first-tide/eve-marta.md","eve":true,"group":null,"code":"Víspera","title":"Víspera · Marta","card":"Víspera · Marta","state":"published","publishedOn":"2026-11-20","planned":null,"narrator":"Marta","tone":3,"line":[{"text":"Marta barre el muelle y ve llegar a Nora.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b5","roots":[{"id":"roots/characters/marta.md","name":"Marta"},{"id":"roots/places/el-embarcadero.md","name":"El embarcadero"},{"id":"roots/places/la-lonja.md","name":"La lonja"},{"id":"roots/characters/nora.md","name":"Nora"}],"lines":[0,4],"current":false,"movable":false},{"id":"branches/ep1-first-tide/ch-01-nora/part-1.md","eve":false,"group":0,"code":"1 (I)","title":"1 (I)","card":"Parte (I)","state":"published","publishedOn":"2026-11-21","planned":null,"narrator":"Nora","tone":1,"line":[{"text":"Nora vuelve al puerto sin Las cartas.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b6","roots":[{"id":"roots/characters/nora.md","name":"Nora"},{"id":"roots/threads/las-cartas.md","name":"Las cartas"}],"lines":[0,1],"current":false,"movable":false},{"id":"branches/ep1-first-tide/ch-01-nora/part-2.md","eve":false,"group":0,"code":"1 (II)","title":"1 (II)","card":"Parte (II)","state":"published","publishedOn":"2026-11-22","planned":null,"narrator":"Nora","tone":1,"line":[{"text":"Nadie sale a recibirla.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b7","roots":[],"lines":[],"current":false,"movable":false},{"id":"branches/ep1-first-tide/ch-02-iris/part-1.md","eve":false,"group":1,"code":"2 (I)","title":"2 (I)","card":"Parte (I)","state":"published","publishedOn":"2026-11-23","planned":null,"narrator":"Iris","tone":2,"line":[{"text":"Iris la ve llegar desde el faro.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b8","roots":[{"id":"roots/characters/iris.md","name":"Iris"},{"id":"roots/places/el-faro.md","name":"El faro"}],"lines":[3],"current":false,"movable":false}],"summary":"","marks":[{"line":0,"strength":2,"key":null,"turning":false},{"line":1,"strength":2,"key":null,"turning":false},{"line":3,"strength":2,"key":null,"turning":false},{"line":4,"strength":2,"key":null,"turning":false}]},{"id":"branches/ep2-the-crier/branch.md","number":"2","name":"El pregón","heading":"Episodio 2 · El pregón","state":"published","from":"1986-10-06","to":"1986-10-08","groups":[{"id":"branches/ep2-the-crier/ch-03-nora/branch.md","number":"3","label":"Capítulo 3","narrator":"Nora","tone":1},{"id":"branches/ep2-the-crier/ch-04-iris/branch.md","number":"4","label":"Capítulo 4","narrator":"Iris","tone":2}],"hasEve":true,"eveNarrator":"Tomás","units":[{"id":"branches/ep2-the-crier/eve-tomas.md","eve":true,"group":null,"code":"Víspera","title":"Víspera · Tomás","card":"Víspera · Tomás","state":"published","publishedOn":"2026-11-27","planned":null,"narrator":"Tomás","tone":3,"line":[{"text":"Tomás lee el pregón de La subasta en la plaza.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b10","roots":[{"id":"roots/characters/tomas.md","name":"Tomás"},{"id":"roots/threads/la-subasta.md","name":"La subasta"}],"lines":[2,5],"current":false,"movable":false},{"id":"branches/ep2-the-crier/ch-03-nora/part-1.md","eve":false,"group":0,"code":"3 (I)","title":"3 (I)","card":"Parte (I)","state":"published","publishedOn":"2026-11-28","planned":null,"narrator":"Nora","tone":1,"line":[{"text":"Nora oye hablar de La subasta.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b11","roots":[{"id":"roots/characters/nora.md","name":"Nora"},{"id":"roots/threads/la-subasta.md","name":"La subasta"}],"lines":[0,2],"current":false,"movable":false},{"id":"branches/ep2-the-crier/ch-04-iris/part-1.md","eve":false,"group":1,"code":"4 (I)","title":"4 (I)","card":"Parte (I)","state":"published","publishedOn":"2026-11-29","planned":null,"narrator":"Iris","tone":2,"line":[{"text":"Iris esconde Las cartas en el faro.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b12","roots":[{"id":"roots/characters/iris.md","name":"Iris"},{"id":"roots/threads/las-cartas.md","name":"Las cartas"},{"id":"roots/places/el-faro.md","name":"El faro"}],"lines":[1,3],"current":false,"movable":false}],"summary":"","marks":[{"line":0,"strength":2,"key":null,"turning":false},{"line":1,"strength":2,"key":null,"turning":false},{"line":2,"strength":2,"key":null,"turning":false},{"line":3,"strength":2,"key":null,"turning":false},{"line":4,"strength":1,"key":null,"turning":false},{"line":5,"strength":2,"key":null,"turning":false},{"line":6,"strength":1,"key":null,"turning":false}]},{"id":"branches/ep3-harvest-festival/branch.md","number":"3","name":"La fiesta","heading":"Episodio 3 · La fiesta","state":"draft","from":"1986-10-11","to":null,"groups":[{"id":"branches/ep3-harvest-festival/ch-05-iris/branch.md","number":"5","label":"Capítulo 5","narrator":"Iris","tone":2},{"id":"branches/ep3-harvest-festival/ch-06-nora/branch.md","number":"6","label":"Capítulo 6","narrator":"Nora","tone":1}],"hasEve":true,"eveNarrator":null,"units":[{"id":"branches/ep3-harvest-festival/eve-feast.md","eve":true,"group":null,"code":"Víspera","title":"Víspera","card":"Víspera","state":"toWrite","publishedOn":null,"planned":"2026-12-17","narrator":null,"tone":null,"line":[{"text":"Marta cuenta la fiesta del puerto desde la cocina.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b14","roots":[{"id":"roots/characters/marta.md","name":"Marta"}],"lines":[4],"current":false,"movable":true},{"id":"branches/ep3-harvest-festival/ch-05-iris/part-3.md","eve":false,"group":0,"code":"5 (I)","title":"5 (I)","card":"Parte (I)","state":"draft","publishedOn":null,"planned":"2026-12-15","narrator":"Iris","tone":2,"line":[{"text":"Iris deja el farol encendido junto a la verja.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b15","roots":[{"id":"roots/characters/iris.md","name":"Iris"}],"lines":[3],"current":false,"movable":true},{"id":"branches/ep3-harvest-festival/ch-06-nora/part-1.md","eve":false,"group":1,"code":"6 (I)","title":"6 (I)","card":"Parte (I)","state":"toWrite","publishedOn":null,"planned":"2026-12-18","narrator":"Nora","tone":1,"line":[{"text":"Nora va sola a La subasta.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b18","roots":[{"id":"roots/characters/nora.md","name":"Nora"},{"id":"roots/threads/la-subasta.md","name":"La subasta"}],"lines":[0,2],"current":false,"movable":true}],"summary":"","marks":[{"line":0,"strength":2,"key":null,"turning":false},{"line":2,"strength":2,"key":null,"turning":false},{"line":3,"strength":2,"key":null,"turning":false},{"line":4,"strength":2,"key":null,"turning":false}]},{"id":"branches/ep4-the-storm/branch.md","number":"4","name":"El temporal","heading":"Episodio 4 · El temporal","state":"draft","from":"1986-10-20","to":"1986-10-22","groups":[{"id":"branches/ep4-the-storm/ch-07-iris/branch.md","number":"7","label":"Capítulo 7","narrator":"Iris","tone":2},{"id":"branches/ep4-the-storm/ch-08-nora/branch.md","number":"8","label":"Capítulo 8","narrator":"Nora","tone":1}],"hasEve":false,"eveNarrator":null,"units":[{"id":"branches/ep4-the-storm/ch-07-iris/part-1.md","eve":false,"group":0,"code":"7 (I)","title":"7 (I)","card":"Parte (I)","state":"toWrite","publishedOn":null,"planned":"2026-12-19","narrator":"Iris","tone":2,"line":[{"text":"Iris lee Las cartas.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b20","roots":[{"id":"roots/characters/iris.md","name":"Iris"},{"id":"roots/threads/las-cartas.md","name":"Las cartas"}],"lines":[1,3],"current":false,"movable":true},{"id":"branches/ep4-the-storm/ch-07-iris/part-2.md","eve":false,"group":0,"code":"7 (II)","title":"7 (II)","card":"Parte (II)","state":"draft","publishedOn":null,"planned":"2026-12-16","narrator":"Iris","tone":2,"line":[{"text":"Se queda dormida hablando con Nora por teléfono.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b21","roots":[{"id":"roots/characters/nora.md","name":"Nora"}],"lines":[0],"current":true,"movable":true},{"id":"branches/ep4-the-storm/ch-08-nora/part-1.md","eve":false,"group":1,"code":"8 (I)","title":"8 (I)","card":"Parte (I)","state":"draft","publishedOn":null,"planned":"2026-12-20","narrator":"Nora","tone":1,"line":[{"text":"Nora oye por primera vez lo que el puerto cuenta de Marta.","bold":false,"italic":false,"strike":false,"code":false,"link":null}],"lineBlock":"b22","roots":[{"id":"roots/characters/nora.md","name":"Nora"},{"id":"roots/places/el-puerto.md","name":"El puerto"},{"id":"roots/characters/marta.md","name":"Marta"}],"lines":[0,4],"current":false,"movable":true},{"id":"branches/ep4-the-storm/ch-08-nora/part-2.md","eve":false,"group":1,"code":"8 (II)","title":"8 (II)","card":"Parte (II)","state":"draft","publishedOn":null,"planned":null,"narrator":"Nora","tone":1,"line":[],"lineBlock":null,"roots":[],"lines":[],"current":false,"movable":true}],"summary":"","marks":[{"line":0,"strength":2,"key":null,"turning":false},{"line":1,"strength":2,"key":"Que Iris lea Las cartas.","turning":false},{"line":2,"strength":1,"key":null,"turning":false},{"line":3,"strength":2,"key":"Que Iris lea Las cartas.","turning":false},{"line":4,"strength":2,"key":null,"turning":false},{"line":5,"strength":1,"key":null,"turning":false}]}],"lines":[{"root":"roots/characters/nora.md","name":"Nora","kind":"personaje","tone":1,"shown":true},{"root":"roots/threads/las-cartas.md","name":"Las cartas","kind":"hilo","tone":2,"shown":true},{"root":"roots/threads/la-subasta.md","name":"La subasta","kind":"hilo","tone":3,"shown":true},{"root":"roots/characters/iris.md","name":"Iris","kind":"personaje","tone":4,"shown":true},{"root":"roots/characters/marta.md","name":"Marta","kind":"personaje","tone":1,"shown":false},{"root":"roots/characters/tomas.md","name":"Tomás","kind":"personaje","tone":2,"shown":false},{"root":"roots/characters/simon.md","name":"Simón","kind":"personaje","tone":3,"shown":false}],"here":3,"groups":8,"units":14,"published":7,"from":"1986-10-03","to":"1986-10-22","rules":{"title":"Cómo leerla","rules":[{"blockId":"b3","title":"El centro son Nora e Iris","body":[{"text":"Cada capítulo tiene una escena de las dos. Se guarda para el final que Iris lea Las cartas.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"blockId":"b3","title":"Todo se cuenta desde el muelle","body":[{"text":"Lo demás llega por la víspera.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"blockId":"b3","title":"La subasta marca el reloj","body":[{"text":"Cada episodio la acerca un día.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]}]}}}}
+{
+  "revision": "e85540597e5fe071cc5c1d7d07d36760d008cd71395cb35237faa5b28f80374b",
+  "updatedAt": 1797324060,
+  "view": {
+    "kind": "outline",
+    "outline": {
+      "axisHint": "por fecha de la historia",
+      "eveHint": "la cuenta un secundario",
+      "eveType": {
+        "children": [],
+        "gender": "feminine",
+        "groups": false,
+        "hasScenes": true,
+        "holdsPlan": false,
+        "id": "eve",
+        "label": "Víspera",
+        "noun": "víspera",
+        "numbering": "none",
+        "numerals": "arabic",
+        "plural": "vísperas",
+        "publishable": true,
+        "spansDays": false,
+        "verse": false
+      },
+      "from": "1986-10-03",
+      "groupType": {
+        "children": [
+          "part"
+        ],
+        "gender": "masculine",
+        "groups": true,
+        "hasScenes": false,
+        "holdsPlan": false,
+        "id": "chapter",
+        "label": "Capítulo",
+        "noun": "capítulo",
+        "numbering": "work",
+        "numerals": "arabic",
+        "plural": "capítulos",
+        "publishable": false,
+        "spansDays": false,
+        "verse": false
+      },
+      "groups": 8,
+      "help": "Escaleta (Outline) · El recorrido de toda la obra de un vistazo. En otras especies se llama Temario o Índice.",
+      "here": 2,
+      "keptLabel": "Se guarda para el final",
+      "lines": [
+        {
+          "kind": "personaje",
+          "name": "Nora",
+          "root": "roots/characters/nora.md",
+          "shown": true,
+          "tone": 1
+        },
+        {
+          "kind": "hilo",
+          "name": "Las cartas",
+          "root": "roots/threads/las-cartas.md",
+          "shown": true,
+          "tone": 2
+        },
+        {
+          "kind": "hilo",
+          "name": "La subasta",
+          "root": "roots/threads/la-subasta.md",
+          "shown": true,
+          "tone": 3
+        },
+        {
+          "kind": "personaje",
+          "name": "Iris",
+          "root": "roots/characters/iris.md",
+          "shown": true,
+          "tone": 4
+        },
+        {
+          "kind": "personaje",
+          "name": "Marta",
+          "root": "roots/characters/marta.md",
+          "shown": false,
+          "tone": 1
+        },
+        {
+          "kind": "personaje",
+          "name": "Tomás",
+          "root": "roots/characters/tomas.md",
+          "shown": false,
+          "tone": 2
+        },
+        {
+          "kind": "personaje",
+          "name": "Simón",
+          "root": "roots/characters/simon.md",
+          "shown": false,
+          "tone": 3
+        }
+      ],
+      "linesLabel": "Tramas y personajes",
+      "markWords": [
+        "asoma",
+        "pesa",
+        "momento clave"
+      ],
+      "name": "Escaleta",
+      "narrators": [
+        {
+          "name": "Nora",
+          "root": "roots/characters/nora.md",
+          "tone": 1
+        },
+        {
+          "name": "Iris",
+          "root": "roots/characters/iris.md",
+          "tone": 2
+        }
+      ],
+      "people": [
+        {
+          "name": "Iris",
+          "root": "roots/characters/iris.md"
+        },
+        {
+          "name": "Marta",
+          "root": "roots/characters/marta.md"
+        },
+        {
+          "name": "Nora",
+          "root": "roots/characters/nora.md"
+        },
+        {
+          "name": "Simón",
+          "root": "roots/characters/simon.md"
+        },
+        {
+          "name": "Tomás",
+          "root": "roots/characters/tomas.md"
+        }
+      ],
+      "premise": [
+        {
+          "bold": false,
+          "italic": true,
+          "root": null,
+          "text": "Tidewater"
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": null,
+          "text": " cuenta cómo "
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": "roots/characters/nora.md",
+          "text": "Nora"
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": null,
+          "text": " recupera "
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": "roots/threads/las-cartas.md",
+          "text": "Las cartas"
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": null,
+          "text": " mientras el pueblo prepara "
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": "roots/threads/la-subasta.md",
+          "text": "La subasta"
+        },
+        {
+          "bold": false,
+          "italic": false,
+          "root": null,
+          "text": "."
+        }
+      ],
+      "premiseBlock": "b1",
+      "published": 7,
+      "rules": {
+        "rules": [
+          {
+            "blockId": "b3",
+            "body": [
+              {
+                "bold": false,
+                "code": false,
+                "italic": false,
+                "link": null,
+                "strike": false,
+                "text": "Cada capítulo tiene una escena de las dos. Se guarda para el final que Iris lea Las cartas."
+              }
+            ],
+            "title": "El centro son Nora e Iris"
+          },
+          {
+            "blockId": "b3",
+            "body": [
+              {
+                "bold": false,
+                "code": false,
+                "italic": false,
+                "link": null,
+                "strike": false,
+                "text": "Lo demás llega por la víspera."
+              }
+            ],
+            "title": "Todo se cuenta desde el muelle"
+          },
+          {
+            "blockId": "b3",
+            "body": [
+              {
+                "bold": false,
+                "code": false,
+                "italic": false,
+                "link": null,
+                "strike": false,
+                "text": "Cada episodio la acerca un día."
+              }
+            ],
+            "title": "La subasta marca el reloj"
+          }
+        ],
+        "title": "Cómo leerla"
+      },
+      "states": [
+        "publicado",
+        "borrador",
+        "por escribir"
+      ],
+      "stationType": {
+        "children": [
+          "eve",
+          "chapter",
+          "part"
+        ],
+        "gender": "masculine",
+        "groups": false,
+        "hasScenes": false,
+        "holdsPlan": true,
+        "id": "episode",
+        "label": "Episodio",
+        "noun": "episodio",
+        "numbering": "work",
+        "numerals": "arabic",
+        "plural": "episodios",
+        "publishable": false,
+        "spansDays": true,
+        "verse": false
+      },
+      "stations": [
+        {
+          "eveNarrator": "Marta",
+          "from": "1986-10-03",
+          "groups": [
+            {
+              "id": "branches/ep1-first-tide/ch-01-nora/branch.md",
+              "label": "Capítulo 1",
+              "narrator": "Nora",
+              "number": "1",
+              "tone": 1
+            },
+            {
+              "id": "branches/ep1-first-tide/ch-02-iris/branch.md",
+              "label": "Capítulo 2",
+              "narrator": "Iris",
+              "number": "2",
+              "tone": 2
+            }
+          ],
+          "hasEve": true,
+          "heading": "Episodio 1 · Primera marea",
+          "id": "branches/ep1-first-tide/branch.md",
+          "marks": [
+            {
+              "key": null,
+              "line": 0,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 1,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 3,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 4,
+              "strength": 2,
+              "turning": false
+            }
+          ],
+          "name": "Primera marea",
+          "number": "1",
+          "state": "published",
+          "summary": "",
+          "to": null,
+          "units": [
+            {
+              "card": "Víspera · Marta",
+              "code": "Víspera",
+              "current": false,
+              "eve": true,
+              "group": null,
+              "id": "branches/ep1-first-tide/eve-marta.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Marta barre el muelle y ve llegar a Nora."
+                }
+              ],
+              "lineBlock": "b5",
+              "lines": [
+                0,
+                4
+              ],
+              "movable": false,
+              "narrator": "Marta",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/marta.md",
+                  "name": "Marta"
+                },
+                {
+                  "id": "roots/places/el-embarcadero.md",
+                  "name": "El embarcadero"
+                },
+                {
+                  "id": "roots/places/la-lonja.md",
+                  "name": "La lonja"
+                },
+                {
+                  "id": "roots/characters/nora.md",
+                  "name": "Nora"
+                }
+              ],
+              "state": "published",
+              "title": "Víspera · Marta",
+              "tone": 3
+            },
+            {
+              "card": "Parte (I)",
+              "code": "1 (I)",
+              "current": false,
+              "eve": false,
+              "group": 0,
+              "id": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Nora vuelve al puerto sin Las cartas."
+                }
+              ],
+              "lineBlock": "b6",
+              "lines": [
+                0,
+                1
+              ],
+              "movable": false,
+              "narrator": "Nora",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/nora.md",
+                  "name": "Nora"
+                },
+                {
+                  "id": "roots/threads/las-cartas.md",
+                  "name": "Las cartas"
+                }
+              ],
+              "state": "published",
+              "title": "1 (I)",
+              "tone": 1
+            },
+            {
+              "card": "Parte (II)",
+              "code": "1 (II)",
+              "current": false,
+              "eve": false,
+              "group": 0,
+              "id": "branches/ep1-first-tide/ch-01-nora/part-2.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Nadie sale a recibirla."
+                }
+              ],
+              "lineBlock": "b7",
+              "lines": [],
+              "movable": false,
+              "narrator": "Nora",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [],
+              "state": "published",
+              "title": "1 (II)",
+              "tone": 1
+            },
+            {
+              "card": "Parte (I)",
+              "code": "2 (I)",
+              "current": false,
+              "eve": false,
+              "group": 1,
+              "id": "branches/ep1-first-tide/ch-02-iris/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Iris la ve llegar desde el faro."
+                }
+              ],
+              "lineBlock": "b8",
+              "lines": [
+                3
+              ],
+              "movable": false,
+              "narrator": "Iris",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/iris.md",
+                  "name": "Iris"
+                },
+                {
+                  "id": "roots/places/el-faro.md",
+                  "name": "El faro"
+                }
+              ],
+              "state": "published",
+              "title": "2 (I)",
+              "tone": 2
+            }
+          ]
+        },
+        {
+          "eveNarrator": "Tomás",
+          "from": "1986-10-06",
+          "groups": [
+            {
+              "id": "branches/ep2-the-crier/ch-03-nora/branch.md",
+              "label": "Capítulo 3",
+              "narrator": "Nora",
+              "number": "3",
+              "tone": 1
+            },
+            {
+              "id": "branches/ep2-the-crier/ch-04-iris/branch.md",
+              "label": "Capítulo 4",
+              "narrator": "Iris",
+              "number": "4",
+              "tone": 2
+            }
+          ],
+          "hasEve": true,
+          "heading": "Episodio 2 · El pregón",
+          "id": "branches/ep2-the-crier/branch.md",
+          "marks": [
+            {
+              "key": null,
+              "line": 0,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 1,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 2,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 3,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 4,
+              "strength": 1,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 5,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 6,
+              "strength": 1,
+              "turning": false
+            }
+          ],
+          "name": "El pregón",
+          "number": "2",
+          "state": "published",
+          "summary": "",
+          "to": "1986-10-08",
+          "units": [
+            {
+              "card": "Víspera · Tomás",
+              "code": "Víspera",
+              "current": false,
+              "eve": true,
+              "group": null,
+              "id": "branches/ep2-the-crier/eve-tomas.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Tomás lee el pregón de La subasta en la plaza."
+                }
+              ],
+              "lineBlock": "b10",
+              "lines": [
+                2,
+                5
+              ],
+              "movable": false,
+              "narrator": "Tomás",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/tomas.md",
+                  "name": "Tomás"
+                },
+                {
+                  "id": "roots/threads/la-subasta.md",
+                  "name": "La subasta"
+                }
+              ],
+              "state": "published",
+              "title": "Víspera · Tomás",
+              "tone": 3
+            },
+            {
+              "card": "Parte (I)",
+              "code": "3 (I)",
+              "current": false,
+              "eve": false,
+              "group": 0,
+              "id": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Nora oye hablar de La subasta."
+                }
+              ],
+              "lineBlock": "b11",
+              "lines": [
+                0,
+                2
+              ],
+              "movable": false,
+              "narrator": "Nora",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/nora.md",
+                  "name": "Nora"
+                },
+                {
+                  "id": "roots/threads/la-subasta.md",
+                  "name": "La subasta"
+                }
+              ],
+              "state": "published",
+              "title": "3 (I)",
+              "tone": 1
+            },
+            {
+              "card": "Parte (I)",
+              "code": "4 (I)",
+              "current": false,
+              "eve": false,
+              "group": 1,
+              "id": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Iris esconde Las cartas en el faro."
+                }
+              ],
+              "lineBlock": "b12",
+              "lines": [
+                1,
+                3
+              ],
+              "movable": false,
+              "narrator": "Iris",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/iris.md",
+                  "name": "Iris"
+                },
+                {
+                  "id": "roots/threads/las-cartas.md",
+                  "name": "Las cartas"
+                },
+                {
+                  "id": "roots/places/el-faro.md",
+                  "name": "El faro"
+                }
+              ],
+              "state": "published",
+              "title": "4 (I)",
+              "tone": 2
+            }
+          ]
+        },
+        {
+          "eveNarrator": null,
+          "from": "1986-10-11",
+          "groups": [
+            {
+              "id": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+              "label": "Capítulo 5",
+              "narrator": "Iris",
+              "number": "5",
+              "tone": 2
+            },
+            {
+              "id": "branches/ep3-harvest-festival/ch-06-nora/branch.md",
+              "label": "Capítulo 6",
+              "narrator": "Nora",
+              "number": "6",
+              "tone": 1
+            }
+          ],
+          "hasEve": true,
+          "heading": "Episodio 3 · La fiesta",
+          "id": "branches/ep3-harvest-festival/branch.md",
+          "marks": [
+            {
+              "key": null,
+              "line": 0,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 2,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 3,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 4,
+              "strength": 2,
+              "turning": false
+            }
+          ],
+          "name": "La fiesta",
+          "number": "3",
+          "state": "draft",
+          "summary": "",
+          "to": null,
+          "units": [
+            {
+              "card": "Víspera",
+              "code": "Víspera",
+              "current": false,
+              "eve": true,
+              "group": null,
+              "id": "branches/ep3-harvest-festival/eve-feast.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Marta cuenta la fiesta del puerto desde la cocina."
+                }
+              ],
+              "lineBlock": "b14",
+              "lines": [
+                4
+              ],
+              "movable": true,
+              "narrator": null,
+              "planned": "2026-12-17",
+              "readingMinutes": null,
+              "roots": [
+                {
+                  "id": "roots/characters/marta.md",
+                  "name": "Marta"
+                }
+              ],
+              "state": "toWrite",
+              "title": "Víspera",
+              "tone": null
+            },
+            {
+              "card": "Parte (I)",
+              "code": "5 (I)",
+              "current": true,
+              "eve": false,
+              "group": 0,
+              "id": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Iris deja el farol encendido junto a la verja."
+                }
+              ],
+              "lineBlock": "b15",
+              "lines": [
+                3
+              ],
+              "movable": true,
+              "narrator": "Iris",
+              "planned": "2026-12-15",
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/iris.md",
+                  "name": "Iris"
+                }
+              ],
+              "state": "draft",
+              "title": "5 (I)",
+              "tone": 2
+            },
+            {
+              "card": "Parte (I)",
+              "code": "6 (I)",
+              "current": false,
+              "eve": false,
+              "group": 1,
+              "id": "branches/ep3-harvest-festival/ch-06-nora/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Nora va sola a La subasta."
+                }
+              ],
+              "lineBlock": "b18",
+              "lines": [
+                0,
+                2
+              ],
+              "movable": true,
+              "narrator": "Nora",
+              "planned": "2026-12-18",
+              "readingMinutes": null,
+              "roots": [
+                {
+                  "id": "roots/characters/nora.md",
+                  "name": "Nora"
+                },
+                {
+                  "id": "roots/threads/la-subasta.md",
+                  "name": "La subasta"
+                }
+              ],
+              "state": "toWrite",
+              "title": "6 (I)",
+              "tone": 1
+            }
+          ]
+        },
+        {
+          "eveNarrator": null,
+          "from": "1986-10-20",
+          "groups": [
+            {
+              "id": "branches/ep4-the-storm/ch-07-iris/branch.md",
+              "label": "Capítulo 7",
+              "narrator": "Iris",
+              "number": "7",
+              "tone": 2
+            },
+            {
+              "id": "branches/ep4-the-storm/ch-08-nora/branch.md",
+              "label": "Capítulo 8",
+              "narrator": "Nora",
+              "number": "8",
+              "tone": 1
+            }
+          ],
+          "hasEve": false,
+          "heading": "Episodio 4 · El temporal",
+          "id": "branches/ep4-the-storm/branch.md",
+          "marks": [
+            {
+              "key": null,
+              "line": 0,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": "Que Iris lea Las cartas.",
+              "line": 1,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 2,
+              "strength": 1,
+              "turning": false
+            },
+            {
+              "key": "Que Iris lea Las cartas.",
+              "line": 3,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 4,
+              "strength": 2,
+              "turning": false
+            },
+            {
+              "key": null,
+              "line": 5,
+              "strength": 1,
+              "turning": false
+            }
+          ],
+          "name": "El temporal",
+          "number": "4",
+          "state": "draft",
+          "summary": "",
+          "to": "1986-10-22",
+          "units": [
+            {
+              "card": "Parte (I)",
+              "code": "7 (I)",
+              "current": false,
+              "eve": false,
+              "group": 0,
+              "id": "branches/ep4-the-storm/ch-07-iris/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Iris lee Las cartas."
+                }
+              ],
+              "lineBlock": "b20",
+              "lines": [
+                1,
+                3
+              ],
+              "movable": true,
+              "narrator": "Iris",
+              "planned": "2026-12-19",
+              "readingMinutes": null,
+              "roots": [
+                {
+                  "id": "roots/characters/iris.md",
+                  "name": "Iris"
+                },
+                {
+                  "id": "roots/threads/las-cartas.md",
+                  "name": "Las cartas"
+                }
+              ],
+              "state": "toWrite",
+              "title": "7 (I)",
+              "tone": 2
+            },
+            {
+              "card": "Parte (II)",
+              "code": "7 (II)",
+              "current": false,
+              "eve": false,
+              "group": 0,
+              "id": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Se queda dormida hablando con Nora por teléfono."
+                }
+              ],
+              "lineBlock": "b21",
+              "lines": [
+                0
+              ],
+              "movable": true,
+              "narrator": "Iris",
+              "planned": "2026-12-16",
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/nora.md",
+                  "name": "Nora"
+                }
+              ],
+              "state": "draft",
+              "title": "7 (II)",
+              "tone": 2
+            },
+            {
+              "card": "Parte (I)",
+              "code": "8 (I)",
+              "current": false,
+              "eve": false,
+              "group": 1,
+              "id": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+              "line": [
+                {
+                  "bold": false,
+                  "code": false,
+                  "italic": false,
+                  "link": null,
+                  "strike": false,
+                  "text": "Nora oye por primera vez lo que el puerto cuenta de Marta."
+                }
+              ],
+              "lineBlock": "b22",
+              "lines": [
+                0,
+                4
+              ],
+              "movable": true,
+              "narrator": "Nora",
+              "planned": "2026-12-20",
+              "readingMinutes": 1,
+              "roots": [
+                {
+                  "id": "roots/characters/nora.md",
+                  "name": "Nora"
+                },
+                {
+                  "id": "roots/places/el-puerto.md",
+                  "name": "El puerto"
+                },
+                {
+                  "id": "roots/characters/marta.md",
+                  "name": "Marta"
+                }
+              ],
+              "state": "draft",
+              "title": "8 (I)",
+              "tone": 1
+            },
+            {
+              "card": "Parte (II)",
+              "code": "8 (II)",
+              "current": false,
+              "eve": false,
+              "group": 1,
+              "id": "branches/ep4-the-storm/ch-08-nora/part-2.md",
+              "line": [],
+              "lineBlock": null,
+              "lines": [],
+              "movable": true,
+              "narrator": "Nora",
+              "planned": null,
+              "readingMinutes": 1,
+              "roots": [],
+              "state": "draft",
+              "title": "8 (II)",
+              "tone": 1
+            }
+          ]
+        }
+      ],
+      "threadType": {
+        "id": "Thread",
+        "label": "Hilo"
+      },
+      "title": "Tidewater",
+      "to": "1986-10-22",
+      "unitType": {
+        "children": [],
+        "gender": "feminine",
+        "groups": false,
+        "hasScenes": true,
+        "holdsPlan": false,
+        "id": "part",
+        "label": "Parte",
+        "noun": "parte",
+        "numbering": "siblings",
+        "numerals": "romanParenthesized",
+        "plural": "partes",
+        "publishable": true,
+        "spansDays": false,
+        "verse": false
+      },
+      "units": 14
+    },
+    "view": {
+      "cards": [],
+      "notes": [
+        {
+          "id": "b13",
+          "kind": "rich",
+          "node": {
+            "level": 2,
+            "runs": [
+              {
+                "bold": false,
+                "code": false,
+                "italic": false,
+                "link": null,
+                "strike": false,
+                "text": "Episodio 3 · La fiesta"
+              }
+            ],
+            "type": "heading"
+          }
+        },
+        {
+          "id": "b16",
+          "kind": "paragraph",
+          "runs": [
+            {
+              "bold": true,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "5 (II)."
+            },
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": " Nora e Iris caminan por el muelle."
+            }
+          ]
+        },
+        {
+          "id": "b17",
+          "kind": "paragraph",
+          "runs": [
+            {
+              "bold": true,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "5 (III)."
+            },
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": " Iris guarda la última carta."
+            }
+          ]
+        },
+        {
+          "id": "b19",
+          "kind": "rich",
+          "node": {
+            "level": 2,
+            "runs": [
+              {
+                "bold": false,
+                "code": false,
+                "italic": false,
+                "link": null,
+                "strike": false,
+                "text": "Episodio 4 · El temporal"
+              }
+            ],
+            "type": "heading"
+          }
+        },
+        {
+          "id": "b23",
+          "kind": "paragraph",
+          "runs": [
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "Una nota que la vista no reconoce: el faro no se enciende en todo el episodio."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

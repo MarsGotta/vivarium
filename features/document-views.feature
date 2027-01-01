@@ -35,15 +35,23 @@ Feature: The work's documents as views (P19)
       And «Texto» shows the guide's text in the editor
 
   @assumed
-  Rule: Every change a view makes is a text edit of the author's own paragraph, through the engine's store with the revision check the editor uses, that changes only the paragraph it names: a double click on a card opens its paragraph in place, and Escape or a click outside saves it; «Decidir» rewrites the proposal's marker as decided today; «Descartar» takes the paragraph out of the file only after the author confirms a question that shows its exact text
+  Rule: Every change a view makes is a text edit of the author's own paragraph, through the engine's store with the revision check the editor uses, that changes only the paragraph it names: a press on a card opens its paragraph in place, ↵ or a press outside saves it, and Escape leaves it as it was (v1-spec.md, «Six gestures»); «Decidir» rewrites the proposal's marker as decided today; «Descartar» takes the paragraph out of the file only after the author confirms a question that shows its exact text
 
     @brief:document-views @id:docview-3
     Scenario: A decision is edited in place
       Given the Semilla is open in its Vista
-      When the author double-clicks the card «Solo lo que dicen las cartas», types « Y nada más.» at the end of its paragraph and presses Escape
+      When the author presses the card «Solo lo que dicen las cartas», types « Y nada más.» at the end of its paragraph and presses ↵
       Then "zeed.md" holds that paragraph with the new words and every other byte as it was
       And the card shows the new text
-      And when the author edits the card «La duda de Iris» the same way and clicks outside it, the file holds that paragraph's new words too
+      And when the author edits the card «La duda de Iris» the same way and presses outside it, the file holds that paragraph's new words too
+      And when she presses Escape instead, the paragraph is as it was in the file and on the card, whatever a pause had saved
+
+    @brief:document-views @id:docview-10
+    Scenario: What is written in its place looks like the text it is
+      Given the Semilla is open in its Vista
+      When the author points at a paragraph
+      Then a pencil shows over it
+      And pressing the paragraph opens a field round its words, which stay where they were, with «↵ termina · Esc lo deja como estaba» under it, as ComoSeUsa draws «Escribir en su sitio»
 
     @brief:document-views @id:docview-4
     Scenario: «Decidir» and «Descartar» change only the proposal's paragraph

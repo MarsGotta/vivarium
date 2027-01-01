@@ -47,11 +47,13 @@ function measurePage() {
   const poster = find('vv-root-gallery .tile[data-kind="video"] .thumb', '[data-part="poster"]');
   const caption = find('vv-root-gallery input.caption', '[data-part="caption"]');
   const ratio = (element) => (box(element) ? (box(element).width / box(element).height).toFixed(2) : '');
+  // A picture fills the column of its tile.
+  const filled = (element) => (box(element) ? (box(element).width / box(element.closest('li')).width).toFixed(2) : '');
   return {
     picture: [box(picture)?.width, box(picture)?.height, own(picture)?.borderRadius].join('|'),
     cover: [box(cover)?.height, own(cover)?.borderRadius].join('|'),
     galleryTitle: [own(title)?.fontSize, own(title)?.fontWeight, own(title)?.letterSpacing, own(title)?.textTransform, own(title)?.color].join('|'),
-    thumb: [ratio(thumb), own(thumb)?.borderRadius].join('|'),
+    thumb: [ratio(thumb), filled(thumb), own(thumb)?.borderRadius].join('|'),
     poster: [ratio(poster), own(poster)?.borderRadius].join('|'),
     audio: [box(audio)?.height, own(audio)?.borderRadius, own(audio)?.backgroundColor, own(audio)?.paddingLeft].join('|'),
     audioPlay: [box(play)?.width, box(play)?.height, own(play)?.borderRadius, own(play)?.color].join('|'),
@@ -67,7 +69,9 @@ function measureStates() {
   const own = (element) => (element ? getComputedStyle(element) : null);
   const box = (element) => element?.getBoundingClientRect();
   const thumb = (element) => (element ? [box(element).width, box(element).height, own(element).borderRadius, own(element).boxShadow].join('|') : '');
+  const set = (element) => (element ? [own(element).fontSize, own(element).lineHeight, own(element).fontWeight].join(' ') : '');
   return {
+    title: set(find('.mention-title', '.im-card-title')),
     row: thumb(find('nav .root-row .row-picture.pictured', '[data-part="row-picture"]')),
     node: thumb(find('.vv-node button.centre .node-picture.pictured', '[data-part="node-picture"]')),
     card: thumb(find('.mention-picture', '[data-part="card-picture"]')),
@@ -186,7 +190,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await eventually(() => marks(browser), (items) => items.includes('Nora Vance'));
       await useMark(browser, 'Nora Vance', 'mouseover');
       await eventually(() => browser.execute(() => Boolean(document.querySelector('.mention-picture img'))), Boolean, { message: 'the card with the picture' });
-      compare(await browser.execute(measureStates), drawn, 'The picture on the card of a mention', ['card']);
+      compare(await browser.execute(measureStates), drawn, 'The card of a mention', ['card', 'title']);
     } finally {
       try {
         await app?.close();

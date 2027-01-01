@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RootStore } from '../../state/root.store';
+import { RootStore } from '../../state/roots/root.store';
 import { RootKept } from './root-kept';
 
 /**

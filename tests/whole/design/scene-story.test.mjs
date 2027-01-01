@@ -22,6 +22,13 @@ function measureCard(selector) {
   };
 }
 
+/** How far each card of the check stands from what is over it: the last of its rows or its buttons, or another card. */
+function measureCards() {
+  const over = [...document.querySelectorAll('vv-review-now section > div')].at(-1);
+  const boxes = [over, ...document.querySelectorAll('vv-review-now :is(.card, .story-card)')].map((item) => item.getBoundingClientRect());
+  return boxes.slice(1).map((box, at) => Math.round(box.top - boxes[at].bottom));
+}
+
 // Cronologia.dc.html draws no scene lane: its chips are the round ones of the timeline, which the scene chips are held to.
 function measureChip() {
   const look = getComputedStyle(document.querySelector('.vv-chip'));
@@ -43,6 +50,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       return {
         surface: [look.backgroundColor, look.borderTopColor, look.borderTopWidth, look.borderRadius, look.padding, look.gap, look.display, look.flexDirection],
         text: [type.fontSize, type.lineHeight, type.color, type.fontFamily.split(',')[0]],
+        apart: Math.round(card.getBoundingClientRect().top - card.previousElementSibling.getBoundingClientRect().bottom),
       };
     });
     const space = storySpace(t);
@@ -51,7 +59,11 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await eventually(() => browser.execute('return document.fonts.status'), (status) => status === 'loaded', { message: 'fonts' });
     await checked(browser);
     await sleep(500);
-    assert.deepEqual(await browser.execute(measureCard, 'vv-story-warning-card .card'), own);
+    const { apart, ...look } = own;
+    assert.deepEqual(await browser.execute(measureCard, 'vv-story-warning-card .card'), look);
+    const between = await browser.execute(measureCards);
+    assert.ok(between.length > 1, JSON.stringify(between));
+    assert.deepEqual([...new Set(between)], [apart], 'no card touches what stands over it');
     await checkContrast(browser, 'Comprobar', ['Cronología', 'Iris esperaba desde la tarde.', 'Qué hacer.']);
   });
 

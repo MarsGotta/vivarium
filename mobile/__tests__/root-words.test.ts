@@ -1,6 +1,6 @@
 // What the page of a root calls a text of the work and its own root, by the rules the Mac and the phone share.
 import { speak } from '@ui/copy/words';
-import { shortNameOf, sinceLabel, wordsOfPart } from '@ui/rules/root-page';
+import { shortNameOf, sinceLabel, wordsOfPart } from '@ui/rules/roots/root-page';
 
 
 const level = (singular: string, gender: string) => ({ singular, plural: `${singular}s`, gender });
@@ -8,7 +8,7 @@ const level = (singular: string, gender: string) => ({ singular, plural: `${sing
 afterEach(() => speak(null, []));
 
 it('E140 · a moment that is gone is called by the species’ last level', () => {
-  speak('long-form-narrative', [level('Libro', 'masculine'), level('Víspera', 'feminine')]);
+  speak({ narrative: true, shortTexts: false }, [level('Libro', 'masculine'), level('Víspera', 'feminine')]);
   expect(sinceLabel({ kind: 'gone' } as never)).toBe('Desde una víspera que ya no está');
   expect(wordsOfPart()).toEqual({ article: 'una', other: 'otra', noun: 'víspera' });
 });

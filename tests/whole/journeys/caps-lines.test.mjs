@@ -2,7 +2,7 @@
 // It reads the UI's own TypeScript (no framework in it); a line she did not change comes back byte for byte.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { add, change, dialectOf, parseEntries, remove, textOf, withDialect } from '../../../ui/src/rules/caps-lines.ts';
+import { add, change, dialectOf, parseEntries, remove, textOf, withDialect } from '../../../ui/src/rules/voice/caps-lines.ts';
 
 const TEXT = '<!-- una nota mía -->\n- Frase media: 18\n* prohibido :  Gasóleo, brea\n-   Límite:  despacio  =  5\n\n- Rasgo: insomnio = insomnio, no podía dormir\n- Dialecto: Neutral';
 
@@ -45,4 +45,11 @@ test('style-3 · the dialect line is added, rewritten or taken away, and left al
   assert.equal(textOf(withDialect(entries, 'peninsular')).endsWith('- Dialecto: peninsular'), true);
   assert.equal(textOf(withDialect(entries, '')).includes('Dialecto'), false);
   assert.equal(textOf(withDialect(parseEntries('- Frase media: 18'), 'rioplatense')), '- Frase media: 18\n- Dialecto: rioplatense');
+});
+
+test('style-3 · a line she did not touch is written back though it cannot be read, and one inside a comment is no row', () => {
+  const text = '<!-- notas\n- Frase media: 3\n-->\n- Comparaciones: muchas\n- Prohibido: brea';
+  const entries = parseEntries(text);
+  assert.deepEqual(entries.filter((entry) => entry.kind !== 'other').map((entry) => entry.kind), ['comparisons', 'forbidden']);
+  assert.equal(textOf(change(entries, entries.at(-1).id, { a: 'gasóleo' })), text.replace('brea', 'gasóleo'));
 });

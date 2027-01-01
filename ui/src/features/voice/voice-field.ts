@@ -1,30 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, ViewEncapsulation, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { KiIcon } from '@kimen/angular';
+import { KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { ProseEditor } from '../../editor/prose-editor';
 import type { Block, BlockEdit } from '../../engine/bindings';
-import { blockKey, blockOfEdit } from '../../rules/blocks';
-import { TextMenuStore } from '../../state/text-menu.store';
-import { VoiceStore } from '../../state/voice.store';
-
-/** What a field holds in the file: its blocks to edit and its Markdown, to tell it was not changed meanwhile. */
-export interface Saved {
-  readonly blocks: readonly Block[];
-  readonly was: string;
-}
+import type { FieldSaved } from '../../rules/voice/voice';
+import { blockKey, blockOfEdit } from '../../rules/writing/blocks';
+import { TextMenuStore } from '../../state/language/text-menu.store';
+import { type Unwritten, type VoicePage, VoiceStore } from '../../state/voice/voice.store';
 
 /**
  * Writes what a field holds over `was`, and answers with what the file holds now; `changed` when the file says something else
- * than `was`, and then nothing was written.
+ * than `was`, and then nothing was written; `waits` when it goes to the file later, with the rest of what it is part of; and null
+ * when it could not be written.
  */
-export type SaveField = (edits: BlockEdit[], was: string) => Promise<Saved | { readonly changed: Saved } | null>;
-
-/** What a write came to: refused over a text that changed, when that is why it failed. */
-export function outcome(saved: boolean, now: Saved | null, was: string): Saved | { readonly changed: Saved } | null {
-  if (!now) return null;
-  if (saved) return now;
-  return now.was === was ? null : { changed: now };
-}
+export type SaveField = (edits: BlockEdit[], was: string) => Promise<FieldSaved | { readonly changed: FieldSaved } | 'waits' | null>;
 
 /** The pause without typing that saves a field of the voice. */
 const PAUSE_MS = 800;
@@ -41,8 +30,12 @@ function said(value: unknown): string {
 interface Target {
   readonly key: string;
   readonly save: SaveField;
+  /** Where the field is, for the way back to it. */
+  readonly page: VoicePage;
   /** The Markdown the text in the editor was read from. */
   was: string;
+  /** The words in no file that are in the editor. Others may come under the same key, when traits change place. */
+  holds: Unwritten | undefined;
 }
 
 /**
@@ -53,7 +46,7 @@ interface Target {
   selector: 'vv-voice-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [KiIcon],
+  imports: [KiIcon, KiIconButton],
   templateUrl: './voice-field.html',
   styleUrl: './voice-field.css',
 })
@@ -105,22 +98,18 @@ export class VoiceField {
     });
   }
 
-  focus(): void {
-    this.prose?.focus();
-  }
-
   protected mark(mark: 'bold' | 'italic'): void {
-    this.prose?.toggleMark(mark);
+    this.prose?.writing.toggleMark(mark);
   }
 
   protected list(): void {
-    this.prose?.toggleList();
+    this.prose?.writing.toggleList();
   }
 
   protected link(event: Event): void {
     event.preventDefault();
     const field = (event.target as HTMLFormElement).querySelector('input');
-    this.prose?.setLink(field?.value.trim() ?? '');
+    this.prose?.writing.setLink(field?.value.trim() ?? '');
     this.linking.set(false);
   }
 
@@ -150,24 +139,40 @@ export class VoiceField {
   private load(prose: ProseEditor, key: string, blocks: readonly Block[], same: boolean): void {
     const next = words(blocks);
     const was = untracked(this.markdown);
-    this.target = { key, save: this.save(), was };
-    const kept = this.voice.refusedWords(key);
-    if (!same || next !== this.loaded) prose.load(kept ?? blocks);
+    const holds = this.fill(prose, key, blocks, !same || next !== this.loaded);
+    this.target = { key, save: this.save(), page: this.voice.page(), was, holds };
     this.loaded = next;
-    this.changed.set(kept ? was : null);
+    const changed = holds !== undefined && holds.over !== was;
+    this.changed.set(changed ? was : null);
+    if (holds && !changed && !same) this.later();
   }
 
+  /** Puts the text in the editor when it is read, or her words that are in no file; answers with those it holds. */
+  private fill(prose: ProseEditor, key: string, blocks: readonly Block[], reads: boolean): Unwritten | undefined {
+    if (!reads) return this.target?.holds;
+    const kept = this.voice.unwritten(key);
+    prose.load(kept?.words ?? blocks);
+    return kept;
+  }
+
+  /** Writes after the pause, and not before the write on its way ends: over what the file said before that one, it would be refused. */
   private later(): void {
     if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.write(), PAUSE_MS);
+    this.timer = setTimeout(() => (this.writing > 0 ? this.later() : this.write()), PAUSE_MS);
   }
 
-  /** Takes back the write that waits for the pause, and says whether there was one. */
+  /** Takes back the write that waits for the pause, and says whether there was one, or the last one wrote nothing. */
   private unsent(): boolean {
-    if (this.timer === null) return false;
-    clearTimeout(this.timer);
+    const typed = this.timer !== null;
+    if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
-    return true;
+    return typed || this.notWritten();
+  }
+
+  /** Whether the file still has to get the words that are here, and says what it said when she wrote them. */
+  private notWritten(): boolean {
+    const { target } = this;
+    return target !== null && this.writing === 0 && target.holds?.over === target.was && this.voice.unwritten(target.key) === target.holds;
   }
 
   private write(): void {
@@ -179,16 +184,25 @@ export class VoiceField {
     this.writing += 1;
     void target.save(edits, target.was).then((done) => {
       this.writing -= 1;
-      if (done && 'changed' in done) this.refused(target, done.changed, edits);
-      else if (done) this.wrote(target, done, edits, typed);
+      if (done === 'waits' && !said(edits)) this.voice.dropUnwritten(target.key);
+      else if (done === null || done === 'waits') this.keep(target, edits, target.was);
+      else if ('changed' in done) this.refused(target, done.changed, edits);
+      else this.wrote(target, done, edits, typed);
     });
   }
 
-  private wrote(target: Target, saved: Saved, edits: BlockEdit[], typed: number): void {
+  /** Her words are in no file: they are kept, to be here when she comes back and for closing the app to ask about them. */
+  private keep(target: Target, edits: BlockEdit[], over: string | null): void {
+    const words = edits.map((edit) => blockOfEdit(edit, () => crypto.randomUUID())).filter((block) => block !== null);
+    target.holds = { words, over };
+    this.voice.keepUnwritten(target.key, target.page, target.holds);
+  }
+
+  private wrote(target: Target, saved: FieldSaved, edits: BlockEdit[], typed: number): void {
     // The file is read after it is written: one changed from outside in between is not taken as what was written here.
     if (said(saved.blocks) !== said(edits)) return this.refused(target, saved, edits);
     target.was = saved.was;
-    this.voice.dropRefused(target.key);
+    this.voice.dropUnwritten(target.key);
     if (this.target !== target) return;
     this.changed.set(null);
     this.loaded = words(saved.blocks);
@@ -201,16 +215,15 @@ export class VoiceField {
    * Her words stay where she wrote them, and are told what the file says now: writing again puts hers over it. What she typed while
    * the write was on its way was written before she was told, so it waits with the rest.
    */
-  private refused(target: Target, now: Saved, edits: BlockEdit[]): void {
+  private refused(target: Target, now: FieldSaved, edits: BlockEdit[]): void {
     target.was = now.was;
-    const kept = this.target === target && this.unsent() ? this.prose?.edits() ?? edits : edits;
-    this.voice.keepRefused(target.key, kept.map((edit) => blockOfEdit(edit, () => crypto.randomUUID())).filter((block) => block !== null));
+    this.keep(target, this.target === target && this.unsent() ? this.prose?.edits() ?? edits : edits, null);
     if (this.target === target) this.changed.set(now.was);
   }
 
   private selected(): void {
     const prose = this.prose;
-    const at = prose?.hasSelection() ? prose.selectionPoint() : null;
+    const at = prose?.selection.has() ? prose.selection.point() : null;
     this.tools.set(at);
     if (!at) this.linking.set(false);
   }

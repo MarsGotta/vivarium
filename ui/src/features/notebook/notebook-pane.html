@@ -1,4 +1,4 @@
-<main class="notebook-paper" [class.own]="own() !== null" [attr.aria-label]="title()">
+<main vvNoticeColumn class="notebook-paper" [class.own]="own() !== null" [attr.aria-label]="title()">
   <div class="notebook-card" [class.page]="page() !== null">
     @if (!own()) {
       <header class="notebook-header">
@@ -17,13 +17,13 @@
 
     @switch (own()) {
       @case ('decision') {
-        @if (page(); as section) { <vv-decisions-page [section]="section" [parts]="parts()" /> }
+        @if (page(); as section) { <vv-decisions-page [section]="section" [parts]="parts()" /> } @else { <vv-notebook-wait kind="decision" /> }
       }
       @case ('note') {
         <vv-notes-page />
       }
       @case ('revision') {
-        @if (page(); as section) { <vv-revisions-page [section]="section" [parts]="parts()" /> }
+        @if (page(); as section) { <vv-revisions-page [section]="section" [parts]="parts()" /> } @else { <vv-notebook-wait kind="revision" /> }
       }
       @default {
         @for (section of store.shown(); track section.kind) {
@@ -32,5 +32,4 @@
       }
     }
   </div>
-  <vv-toast [text]="store.notice()?.text ?? null" [icon]="store.notice()?.icon ?? null" [action]="store.notice()?.action ?? null" (acted)="store.notice()?.act?.()" />
 </main>

@@ -47,6 +47,6 @@ export function commentHighlights(browser) {
 
 /** Presses «Comentarios» in the panel, giving the panel back to the chat first when something else (the versions) holds it. */
 export async function clickComments(browser) {
-  if ((await page(browser, 'find', 'Volver al chat', 'panel')).length) await page(browser, 'click', 'Volver al chat', 'panel');
+  if ((await page(browser, 'find', 'Cerrar y volver al chat', 'panel')).length) await page(browser, 'click', 'Cerrar y volver al chat', 'panel');
   await page(browser, 'click', 'Comentarios', 'panel');
 }

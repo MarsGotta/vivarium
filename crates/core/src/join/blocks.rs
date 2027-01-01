@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use super::{Piece, all_joined, blank, both, join_lines, kept, line_changes, line_end, pick};
-use crate::diff::Change;
-use crate::similar::{shared_pairs, word_pairs};
+use crate::base::diff::Change;
+use crate::join::similar::{shared_pairs, word_pairs};
 
 /// The most pairs of paragraphs compared word by word in one stretch.
 const MOST_PAIRS: usize = 4_096;

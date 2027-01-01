@@ -37,3 +37,15 @@ test('publish-12 · the publish dialog is as wide as the board draws it: 540 of 
     });
     assert.equal(width, 540);
   }));
+
+test('publish-12 · Publicar parts every row of the dialog by 16', () =>
+  inPart('light', async ({ browser }) => {
+    await openDialogFromTitleBar(browser);
+    const spaces = await browser.execute(() => {
+      const rows = [...document.querySelector('vv-publish-dialog ki-dialog .content').children].filter((row) => row.getBoundingClientRect().height > 0);
+      // The box of the files holds its row inside: what stands under the row is measured from the row itself.
+      return rows.slice(1).map((row, at) => Math.round(row.getBoundingClientRect().top - (rows[at].querySelector('vv-outputs-save .row') ?? rows[at]).getBoundingClientRect().bottom));
+    });
+    assert.ok(spaces.length >= 4, `the rows of the dialog: ${spaces}`);
+    assert.deepEqual(spaces, spaces.map(() => 16));
+  }));

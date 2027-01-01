@@ -1,0 +1,98 @@
+<div class="wrap">
+  <nav class="vv-window nav" [attr.aria-label]="copy.label" [attr.data-mode]="mode()">
+    <div class="search-row">
+      <button type="button" class="vv-row vv-row-link" [attr.aria-label]="searchCopy.heading" aria-keyshortcuts="Meta+Shift+F"
+        [attr.aria-current]="searching() ? 'page' : null" (click)="search()">
+        <ki-icon name="search" aria-hidden="true" /><span>{{ searchCopy.name }}</span><span class="vv-row-meta">{{ searchCopy.keys }}</span>
+      </button>
+    </div>
+    <vv-navigator-tree (opened)="opened.emit()" (view)="view.emit($event)" />
+    <vv-navigator-modes [mode]="mode()" (chosen)="mode.set($event)" />
+
+    @switch (mode()) {
+      @case ('ramas') {
+        <div class="scroll" aria-label="Ramas">
+          <div class="tree" role="tree" [attr.aria-label]="copy.treeLabel">
+            <div class="vv-side-h tree-head">
+              <span>{{ heading() }}</span>
+              <ki-tooltip [label]="help()" placement="bottom">
+                <ki-icon-button variant="quaternary" size="xs" [label]="copy.help"><ki-icon name="circle-help" /></ki-icon-button>
+              </ki-tooltip>
+              <span class="grow"></span>
+              <vv-navigator-add [levels]="types()" />
+            </div>
+
+          @for (row of tree.rows(); track row.id) {
+            <div
+              class="vv-row"
+              [class.top]="row.depth === 0"
+              [class.folded]="row.container && !isOpen(row)"
+              role="treeitem"
+              tabindex="-1"
+              [attr.data-branch]="row.id"
+              [attr.data-takes-blocks]="row.headless ? null : ''"
+              [style.padding-left.px]="indent(row)"
+              [attr.aria-expanded]="row.container ? isOpen(row) : null"
+              [attr.aria-selected]="isCurrent(row)"
+              [attr.aria-current]="isCurrent(row) ? 'page' : null"
+              [attr.aria-keyshortcuts]="row.movable ? 'Alt+ArrowUp Alt+ArrowDown' : null"
+              [class.vv-drag-origin]="dragged()?.id === row.id"
+              [attr.data-menu-open]="asked(row) ? '' : null"
+              [attr.data-drop]="dropTarget()?.id === row.id ? dropTarget()?.kind : null"
+              [attr.aria-haspopup]="'menu'"
+              (keydown)="onKey($event, row)"
+              (contextmenu)="rowMenu($event, row)"
+              (dragover)="dragOver($event, row)"
+              (dragleave)="dragLeave($event, row)"
+              (drop)="drop($event, row)"
+            >
+              @if (row.movable) {
+                <span class="vv-grip" draggable="true" aria-hidden="true"
+                  (dragstart)="dragStart($event, row)" (dragend)="endDrag()">
+                  <ki-icon name="grip-vertical" />
+                </span>
+              }
+              @if (row.container) {
+                <button type="button" class="vv-row-toggle" [attr.aria-label]="toggleLabel(row)" (click)="toggle(row)">
+                  <ki-icon class="chevron" [name]="isOpen(row) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+                </button>
+              } @else if (row.folder) {
+                <!-- A folder with nothing inside keeps the place of its arrow, so its label lines up with its siblings'. -->
+                <span class="vv-row-toggle none" aria-hidden="true"><ki-icon class="chevron" name="chevron-right" /></span>
+              }
+              <button type="button" class="vv-row-open" [attr.title]="rowTitle(row)" [attr.data-type]="row.typed ? row.level.id : null" (click)="open(row)"><vv-fit-label [text]="row.label" /></button>
+              <vv-scene-toggle [row]="row" />
+              @if (word(row); as status) {
+                <span class="vv-row-meta">{{ status }}</span>
+              }
+              <button type="button" class="vv-row-add" [attr.aria-label]="rowAddLabel(row)" [disabled]="session.editorBusy()" (click)="addInside(row)">
+                <ki-icon name="plus" aria-hidden="true" />
+              </button>
+              @if (dropTarget()?.id === row.id) {
+                <span class="vv-drop-line" [style.left.px]="indent(row) + (row.container || row.folder ? 22 : 0)" aria-hidden="true"></span>
+              }
+            </div>
+            <vv-scene-list [row]="row" [indent]="indent(row)" (opened)="opened.emit()" />
+          }
+            @if (moveFailed()) {
+              <p class="vv-meta" role="status">{{ copy.moveError }}</p>
+            }
+            <vv-archived-branches />
+          </div>
+          <vv-deleted-files />
+        </div>
+      }
+      @case ('raices') {
+        <vv-navigator-roots (opened)="opened.emit()" />
+      }
+      @case ('cuaderno') {
+        <vv-navigator-notebook (opened)="opened.emit()" />
+      }
+    }
+    <vv-navigator-footer />
+  </nav>
+</div>
+@if (menu(); as open) {
+  <vv-branch-menu [label]="menuLabel(open.node)" [left]="open.left" [top]="open.top" [items]="menuItems()" [row]="open.trigger"
+    (chosen)="choose($event)" (dismissed)="closeMenu()" />
+}

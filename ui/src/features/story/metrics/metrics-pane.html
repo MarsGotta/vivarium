@@ -1,0 +1,22 @@
+@if (report(); as data) {
+  @if (!data.board.columns.length) {
+    <div class="nothing" role="status">
+      <ki-icon name="chart-column" aria-hidden="true" />
+      <h1>{{ copy.emptyTitle }}</h1>
+      <p>{{ emptyDetail() }}</p>
+      <vv-named-early />
+      @if (data.board.unwritten.length) {
+        <ki-button variant="secondary" size="sm" (click)="write()">{{ writeFirst() }}</ki-button>
+      }
+    </div>
+  } @else if (store.view() === 'craft') {
+    <vv-metrics-writing [board]="data.board" [crutch]="data.crutchWords" [words]="words()" (openPart)="openPart.emit($event)" />
+  } @else {
+    <vv-metrics-story [board]="data.board" [types]="data.types" [words]="words()"
+      (openRoot)="openRoot.emit($event)" (openPart)="openPart.emit($event)" (openOutline)="openOutline.emit()" />
+  }
+} @else if (store.metrics.error()) {
+  <vv-wait class="waiting" [shape]="store.view() === 'craft' ? 'writing' : 'story'" [label]="copy.loading" [failed]="unavailable" (retry)="store.metrics.reload()" />
+} @else {
+  <vv-wait class="waiting" [shape]="store.view() === 'craft' ? 'writing' : 'story'" [label]="copy.loading" (retry)="store.metrics.reload()" />
+}

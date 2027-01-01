@@ -6,8 +6,8 @@ import type { Mark } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { longDay } from '../rules/long-day';
-import { focusSoon } from '../shared/focus-soon';
+import { longDay } from '../rules/writing/long-day';
+import { focusSoon } from '../rules/focus-soon';
 
 interface Ask {
   readonly kind: 'date' | 'link';

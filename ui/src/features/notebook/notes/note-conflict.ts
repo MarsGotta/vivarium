@@ -4,8 +4,8 @@ import { notes as copy } from '../../../copy/notes';
 import { es, fill } from '../../../copy/es';
 import { Engine } from '../../../engine/engine.service';
 import { outsideBody, outsideTitle } from '../../../rules/phrases';
-import { type OpenNote, wordsOf } from '../../../state/note-writing';
-import { NotesStore } from '../../../state/notes.store';
+import { type OpenNote, wordsOf } from '../../../rules/notebook/note-writing';
+import { NotesStore } from '../../../state/notebook/notes.store';
 
 /** The question of the documents, for a note another program changed while she had words of hers not written yet. */
 @Component({
@@ -16,6 +16,7 @@ import { NotesStore } from '../../../state/notes.store';
     <!-- The question cannot be put off: Escape asks it again. -->
     <ki-dialog #dialog open [heading]="title()" (ki-close)="note().state === 'conflict' && dialog.show()">
       <p>{{ body }}</p>
+      @if (failed()) { <p role="status">{{ copy.choiceFailed }}</p> }
       @if (versions(); as shown) {
         <div class="versions">
           <section>
@@ -48,14 +49,22 @@ export class NoteConflict {
   protected readonly words = es.outside;
   protected readonly body = outsideBody({ gender: 'feminine' }, Math.floor(Date.now() / 1000));
   protected readonly title = computed(() => outsideTitle(fill(copy.noteName, { title: this.note().title || copy.untitled })));
+  /** Whether what she last chose could not be done. */
+  protected readonly failed = signal(false);
+  protected readonly copy = copy;
   protected readonly versions = signal<{ mine: string[]; theirs: string[] } | null>(null);
 
   protected follow(): void {
-    void this.notes.follow(this.note().key);
+    void this.choose(() => this.notes.follow(this.note().key));
   }
 
   protected keep(): void {
-    void this.notes.keep(this.note().key);
+    void this.choose(() => this.notes.keep(this.note().key));
+  }
+
+  private async choose(choice: () => Promise<boolean>): Promise<void> {
+    this.failed.set(false);
+    this.failed.set(!await choice());
   }
 
   protected async compare(): Promise<void> {

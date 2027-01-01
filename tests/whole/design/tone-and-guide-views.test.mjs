@@ -7,7 +7,8 @@
 // through VIVARIUM_DEBUG_APPEARANCE with a 1440×900 web view, and compares each part, from the corner of the view's first
 // grid, with the drawing's: its place, its box, its type and its colours. The fixture's words are not the drawing's, so
 // nothing is compared that the length of a sentence decides (the width of a word, the height of a paragraph and what follows
-// it).
+// it). Then a line is written where it is («Escribir en su sitio», ComoSeUsa), with its name or its mark still beside it, and every
+// word has its room in the narrowest window, at its usual size and at the largest.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +20,7 @@ import { Differences, sizeViewport } from '../support/design-page.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { chooseFromSpaceMenu, eventually, openWork, page } from '../support/ui.mjs';
 import { launchAt } from '../support/resume.mjs';
+import { closeInPlace, fitsInTheNarrowest, openInPlace, standing } from '../support/in-place.mjs';
 import { inToneGuide, toneGuideSpace } from '../support/tone-guide.mjs';
 import { measureGuideInApp, measureGuideOnArtboard, measureToneInApp, measureToneOnArtboard } from '../support/tone-guide-design.mjs';
 
@@ -122,6 +124,21 @@ async function shot(browser, name) {
   writeFileSync(path.join(OUT, name), Buffer.from(await browser.takeScreenshot(), 'base64'));
 }
 
+const heightOver = (browser, upper, lower) => browser.execute((above, below) =>
+  document.querySelector(below).getBoundingClientRect().top - document.querySelector(above).getBoundingClientRect().bottom, upper, lower);
+
+/** A line written in its place: its words do not move, nor does what the view draws beside them. */
+async function writtenBeside(browser, line, words, beside) {
+  const place = async (written) => [await standing(browser, `${line} ${written}`), await browser.execute((selector) => {
+    const { left, top, width, height } = document.querySelector(selector).getBoundingClientRect();
+    return { left, top: top + document.querySelector(selector).closest('main').scrollTop, width, height };
+  }, `${line} ${beside}`)];
+  const before = await place(words);
+  await openInPlace(browser, line);
+  assert.deepEqual(await place('.vv-prose'), before, `${line} moved, or lost its ${beside}, when it opened`);
+  await closeInPlace(browser);
+}
+
 for (const [appearance, artboard] of [['light', 'DocTono'], ['dark', 'OscuroDocTono']]) {
   test(`tone-view-design · in the ${appearance} appearance at 1440×900, the Tono's Vista matches ${artboard}.dc.html in place, sizes, type and colours`, async (t) => {
     mkdirSync(OUT, { recursive: true });
@@ -143,6 +160,12 @@ for (const [appearance, artboard] of [['light', 'DocTono'], ['dark', 'OscuroDocT
       await shot(browser, `tone-view-design-${appearance}-app.png`);
       t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
       compareTone(await measureToneInApp(browser), drawn, `the Tono's Vista in the ${appearance} appearance does not match ${artboard}.dc.html`);
+      await writtenBeside(browser, '.dn-list', 'ul', 'h3');
+      await inToneGuide(browser, 'pressOnDial', 'Humor', 'Añadir');
+      await eventually(() => browser.execute(() => Boolean(document.querySelector('.dn-dial .vv-in-place-editor .vv-prose'))), Boolean, { message: 'the new sentence open in place' });
+      assert.ok(await heightOver(browser, '.dn-dial:has(.vv-in-place-editor) .dn-ends', '.dn-dial .vv-in-place-editor .vv-prose') >= 0, 'the field of a new sentence covers the ends of its dial');
+      await closeInPlace(browser);
+      await fitsInTheNarrowest(browser, 'vv-doc-tone-view');
     } finally {
       await app.close();
       await renderer.close();
@@ -170,6 +193,9 @@ for (const [appearance, artboard] of [['light', 'DocGuia'], ['dark', 'OscuroDocG
       await shot(browser, `guide-view-design-${appearance}-app.png`);
       t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
       compareGuide(await measureGuideInApp(browser), drawn, `the guide's Vista in the ${appearance} appearance does not match ${artboard}.dc.html`);
+      await writtenBeside(browser, '.dg-hist li', 'div', 'i');
+      await fitsInTheNarrowest(browser, 'vv-doc-guide-view');
+      assert.match((await standing(browser, 'vv-doc-notes .note')).type, / 44px 60px$/, 'a heading of the text keeps its size when the words are twice as large');
     } finally {
       await app.close();
       await renderer.close();

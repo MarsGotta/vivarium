@@ -72,11 +72,11 @@ test('selection-bar-2 · the bar goes with its words, waits while they are out o
   const before = await seen(browser, (found) => Math.abs(found.bottom - found.words.top) < 12, 'the bar over its words');
   const scroll = (by) => browser.execute((by) => { document.querySelector('vv-editor-pane .pane').scrollTop += by; }, by);
   await scroll(60);
-  const after = await seen(browser, (found) => found.top < before.top - 30, 'the bar with its words');
-  assert.ok(Math.abs((before.top - before.words.top) - (after.top - after.words.top)) < 2, 'at the same distance of them');
+  // The bar follows its words after they move, on a busy Mac well after: what is waited for is where it has to end.
+  const apart = before.top - before.words.top;
+  const after = await seen(browser, (found) => found.top < before.top - 30 && Math.abs(found.top - found.words.top - apart) < 2, 'the bar with its words, at the same distance of them');
   await scroll(after.words.top - after.text.top - 4);
-  const under = await seen(browser, (found) => found.top > found.words.bottom, 'the bar under the words at the top of the text');
-  assert.ok(under.top - under.words.bottom < 16);
+  await seen(browser, (found) => found.top > found.words.bottom && found.top - found.words.bottom < 16, 'the bar just under the words at the top of the text');
   await scroll(900);
   await eventually(() => bar(browser), (found) => found === null, { message: 'no bar while the words are out of sight' });
   await scroll(-900);

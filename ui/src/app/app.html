@@ -1,9 +1,9 @@
 @if (connections.screen()) { <vv-connections /> }
-@if (migration.open()) { <vv-bring-in /> }
+<vv-bring-in-view />
 <vv-unsaved-dialog />
-<vv-toast [text]="standIn.notice()" />
+<vv-notices />
 <vv-book-host />
-<vv-text-menu [work]="openWork()" (createRoot)="createRoot($event)" />
+<vv-text-menu [work]="textMenuWork()" (createRoot)="createRoot($event)" />
 <div class="app-screen" [attr.inert]="connections.screen() || migration.open() ? '' : null">
   @switch (screen()) {
     @case ('workspace') {
@@ -28,5 +28,7 @@
       <div class="vv-window boot" aria-busy="true"></div>
     }
   }
+  <!-- Without a work it stands here: words dictated in the new tree and not placed are copied from it, and a microphone left open is closed. -->
+  @if (screen() !== 'workspace') { <vv-dictation-pill /> }
   <vv-opening-work />
 </div>

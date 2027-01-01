@@ -1,15 +1,17 @@
-// gdd:E149, E150, E151, E152, E153, E165 (P28, «Cualquier obra»): a tree of the Libre species, its levels in her own words, and
+// gdd:E15, E149, E150, E151, E152, E153, E165 (P28, «Cualquier obra»): a tree of the Libre species, its levels in her own words, and
 // what changes in «Ajustes del árbol». The guide written here is invented for these tests.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { authorSession, click, treeDetails, typeIn, welcome } from '../support/new-tree.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude, goToReview } from '../support/claude-review.mjs';
 import { act } from '../support/library-page.mjs';
-import { chooseFromSpaceMenu, eventually, openBranch, openView, page, waitForLibrary } from '../support/ui.mjs';
+import { chooseFromSpaceMenu, eventually, openBranch, openView, page, typeAtEnd, waitForLibrary } from '../support/ui.mjs';
+import { answersHeld, seen as told, slow, watch } from '../support/waits.mjs';
 
 const WORK = 'pan-de-casa';
 const FICTION = /\b(episodios?|cap[íi]tulos?|escenas?|personajes?)\b/i;
@@ -35,7 +37,7 @@ const seen = (browser, selector) => browser.execute((target) => document.querySe
 const waitText = (browser, selector, wanted) => eventually(() => seen(browser, selector), (now) => now.includes(wanted), { message: wanted });
 const rows = (browser) => browser.execute(() => [...document.querySelectorAll('vv-level-rows .level-row:not(.level-heads)')].map((row) => [
   row.querySelector('.level-name').value, row.querySelector('.level-plural').value,
-  row.querySelector('[aria-pressed="true"]').textContent.trim()]));
+  row.querySelector('ki-segment.chosen').textContent.trim()]));
 const invoke = (browser, command, args) => browser.execute((name, given) => window.__TAURI_INTERNALS__.invoke(name, given), command, args);
 
 async function create(browser) {
@@ -164,6 +166,36 @@ test('E152 · another species says what it gains and keeps, and a version is sav
   assert.match(text(space, `${WORK}/species.md`), /singular: Bloque/);
 }));
 
+/** «Ajustes del árbol» of a tree of two levels, and the way out of them to the text. */
+async function settingsToLeave(browser) {
+  await click(browser, 'Bloques y temas');
+  await create(browser);
+  await settings(browser);
+  await click(browser, 'Añadir un nivel encima');
+}
+
+const leaveSettings = (browser) => page(browser, 'click', 'Índice', 'navigator');
+const toasted = (browser) => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent ?? '');
+
+test('E153 · the notice of a level put on goes when she leaves «Ajustes del árbol»: its «Deshacer» is theirs', () => inNewSpace(async ({ browser }) => {
+  await settingsToLeave(browser);
+  await eventually(() => toasted(browser), (said) => said.includes('Nivel añadido'), { message: 'the notice' });
+  await leaveSettings(browser);
+  // Well before the notice would go by itself.
+  await sleep(1000);
+  assert.doesNotMatch(await toasted(browser), /Nivel añadido/, 'the notice is still offered');
+}));
+
+test('E153 · a level put on while she is already elsewhere offers no «Deshacer» there', () => inNewSpace(async ({ browser }) => {
+  await slow(browser, 'add_level', 3000);
+  await settingsToLeave(browser);
+  await eventually(() => answersHeld(browser), Boolean, { message: 'the level on its way' });
+  await leaveSettings(browser);
+  await eventually(() => answersHeld(browser), (held) => held === 0, { message: 'the answer' });
+  await sleep(1000);
+  assert.doesNotMatch(await toasted(browser), /Nivel añadido/);
+}));
+
 test('E153 · taking a level away leaves one list and a note with the names, after asking', () => inNewSpace(async ({ browser, space }) => {
   await click(browser, 'Bloques y temas');
   await create(browser);
@@ -188,6 +220,35 @@ test('E153 · taking a level away leaves one list and a note with the names, aft
   await eventually(async () => (await rows(browser)).length, (count) => count === 2, { message: 'the level is back' });
   assert.equal(existsSync(notes), false, 'and the note is gone');
   assert.match(await seen(browser, 'vv-tree-settings'), /Ajustes del árbol/, 'still on the page it was asked from');
+}));
+
+test('E153, E15 · a level put on top takes the text in the editor with it: the settings stay, and what she writes on is saved at its new place', () => inNewSpace(async ({ browser, space }) => {
+  await click(browser, 'Bloques y temas');
+  await create(browser);
+  await divided(browser);
+  await waitForLibrary(browser, 'Pan de casa');
+  await enter(browser);
+  // The text of a block, which is not what is published by itself.
+  const block = await eventually(() => browser.execute(() => {
+    const row = document.querySelector('[data-branch$="/branch.md"]');
+    row?.querySelector('.vv-row-open').click();
+    return row?.getAttribute('data-branch');
+  }), Boolean, { message: 'the row of the first block' });
+  const inEditor = () => browser.execute(() => document.querySelector('[data-branch][aria-current="page"]')?.getAttribute('data-branch') ?? null);
+  await eventually(inEditor, (id) => id === block, { message: 'the block in the editor' });
+  await typeAtEnd(browser, -1, 'El pan empieza la víspera.');
+  // «Ajustes del árbol…» of the macOS menu puts the page over the text.
+  await invoke(browser, 'plugin:event|emit', { event: 'app-menu', payload: 'treeSettings' });
+  await waitText(browser, 'vv-tree-settings', 'Ajustes del árbol');
+  await click(browser, 'Añadir un nivel encima');
+  await click(browser, 'Añadir el nivel');
+  await eventually(async () => (await rows(browser)).length, (count) => count === 3, { message: 'three levels' });
+  assert.match(await seen(browser, 'vv-tree-settings'), /Ajustes del árbol/, 'still on the page it was asked from');
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  const there = await eventually(inEditor, (id) => id !== null && id !== block, { message: 'the block in the editor, at its new place' });
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the text back in place of the settings' });
+  await typeAtEnd(browser, -1, ' Y sigue de noche.');
+  await eventually(() => text(space, `${WORK}/${there}`), (source) => source.includes('El pan empieza la víspera. Y sigue de noche.'), { message: 'what she writes on saved at the new place' });
 }));
 
 test('E165 · Revisar on a text that is no fiction reads Contenido, Escritura and Corrección, and speaks of no dialogue', async () => {
@@ -246,9 +307,17 @@ test('E161 · a Libre tree offers Cronología once a root has a date, and one no
     await looked(browser);
     await eventually(() => dated(browser), (count) => count === '1', { message: 'Cronología in Vistas' });
     await eventually(() => toasts(browser), (shown) => shown.some((text) => text.startsWith('Ya tienes Cronología: «Ajo» tiene fecha')), { message: 'the notice' });
+    await browser.execute(() => document.addEventListener('click', () => { window.gddPressed = true; }, { capture: true, once: true }));
+    await watch(browser, () => {
+      if (!window.gddPressed) return 'not pressed';
+      return [...document.querySelectorAll('ki-toast')].some((item) => item.textContent.includes('Ya tienes')) ? 'still said' : 'gone';
+    });
     await page(browser, 'click', 'Verla');
     await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-timeline')?.getClientRects().length)), Boolean, { message: 'Cronología in the centre' });
-    await eventually(() => toasts(browser), (shown) => !shown.some((text) => text.startsWith('Ya tienes')), { message: 'the notice goes', timeout: 15000 });
+    // Its own time would take it too: the press does at once, by the page's clock.
+    const [, pressed, ...after] = await eventually(() => told(browser), (steps) => steps.at(-1).saw === 'gone', { message: 'the notice goes' });
+    const took = (after.at(-1) ?? pressed).at - pressed.at;
+    assert.ok(took < 2000, `the notice goes with the press: it stayed ${took} ms`);
     await looked(browser);
     assert.ok(!(await toasts(browser)).some((text) => text.startsWith('Ya tienes')), 'said once');
   }));

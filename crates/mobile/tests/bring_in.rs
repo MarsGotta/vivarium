@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
@@ -19,6 +19,8 @@ use vivarium_mobile::{
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
 const NAME: &str = "iPhone de prueba";
+/// Only a guard against a hang: what is waited for comes long before, also with the machine busy.
+const HUNG: Duration = Duration::from_secs(120);
 const FOLDER: &str = "tidewater";
 /// What the fake agent quotes of the bible for the relationship it proposes.
 const QUOTE: &str = "Comparten un barco desde los quince y nunca han hablado de quién lo paga.";
@@ -67,10 +69,10 @@ fn fake_claude() -> Result<&'static Path, Box<dyn std::error::Error>> {
     if let Some(folder) = FAKE.get() {
         return Ok(folder);
     }
-    let folder = tempfile::Builder::new()
-        .prefix("vivarium-fake-claude-")
-        .tempdir()?
-        .keep();
+    // It outlives every test of this binary, so it is in Cargo's folder for them and each run makes it anew.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fake-claude-bring-in");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder)?;
     let shell = write_fake(&folder)?;
     // SAFETY: set once, before any thread of this test binary reads them for a run; every test that needs them takes a turn.
     unsafe {
@@ -165,7 +167,8 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Result<String, Box<dyn std::err
     let code = payload.encode()?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits);
                 hub.confirm_pairing();
@@ -198,7 +201,7 @@ fn open_mac(mac_space: &Path, hub_folder: &Path) -> Result<Hub, Box<dyn std::err
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine)),
+        host: Some(Arc::new(engine)),
     })?)
 }
 
@@ -304,7 +307,8 @@ impl World {
         &self,
         enough: impl Fn(&Value) -> bool,
     ) -> Result<Value, Box<dyn std::error::Error>> {
-        for _ in 0..300 {
+        let hung = Instant::now() + HUNG;
+        while Instant::now() < hung {
             let reply = self.view().await?;
             if enough(&reply) {
                 return Ok(reply);

@@ -100,7 +100,7 @@ fn a_part_is_copied_to_publish_without_touching_its_text() -> Tested {
     let id = movable(&space)?;
     let file = dir.path().join(WORK).join(&id);
     let before = fs::read(&file)?;
-    let copied = done(space.copy_part(WORK.to_owned(), id, "2026-12-15".to_owned()))?;
+    let copied = done(space.copy_part(WORK.to_owned(), id))?;
     assert!(
         copied["plain"]
             .as_str()

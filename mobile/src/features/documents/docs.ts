@@ -1,0 +1,458 @@
+// The work's documents as views (P19) on the phone and tablet: what the Semilla, the Tono, the Escaleta, Dónde estamos and the Guía
+// de práctica show, from the payloads the Mac's own commands return. The rules and the words are the desktop's (`ui/src/rules/`,
+// `ui/src/copy/`), shared as they are; this file only arranges them for the touch screens. A view reads and never writes: every
+// change it makes is one paragraph of the author's own document, through the engine.
+import { agree, es, fill } from '@ui/copy/es';
+import { docsPhone } from '../../copy/copy';
+import type {
+  Block,
+  DocumentViewData,
+  GuideItemView,
+  GuideView,
+  PendingDecisions,
+  ToneHeadView,
+  ToneView,
+  WhereWeAreView,
+  ZeedDecisionView,
+  ZeedPersonView,
+  ZeedView,
+} from '@engine/bindings';
+import { initials } from '@ui/rules/names';
+import { decisionCount, plainOf, savedDay, viewDay } from '@ui/rules/documents/document-views';
+import type { Shape } from '@ui/rules/documents/outline-views';
+import { markdownLine } from '@ui/rules/markdown';
+import { capitalize, lowerFirst } from '@ui/rules/phrases';
+import { richText } from '@ui/rules/writing/rich';
+import { calendarOf } from '@ui/rules/time';
+import { bareExample, dialPercent, firstName, foundLine, practisedSince, settledLine, settledRange, workedLine } from '@ui/rules/documents/tone-guide';
+import { feedLines, headingDay, lastCloseLine, partLine, planHeading, bufferLine, seasonMeta, publishedLine, forecastLine, weekLine, progressLabel, sinceHeading, stripState, stripTitle, todayHeading, wordsLine, prepareLabel, noteWhen, decisionLine, threadLine, practiceWords, unitOf as whereUnit, type FeedLine, type Unit } from '@ui/rules/documents/where-we-are';
+
+export type { Shape };
+
+/** Which document of the work a view is for: the id the engine resolves is the file at the root of the work. */
+export type DocKind = 'zeed' | 'tone' | 'outline' | 'whereWeAre' | 'guide';
+
+/** The file of each document at the root of a work, as the engine names them. */
+export const DOCUMENT_FILES = { zeed: 'zeed.md', tone: 'tone.md', outline: 'outline.md', whereWeAre: 'where-we-are.md' } as const;
+
+/** The id the writing screen gives the practice guide, which lives in the space and not in a work. */
+export const GUIDE_ID = 'practice-guide';
+
+/** The back link's label and the title of each document's page. */
+export const docTitle: Readonly<Record<DocKind, string>> = {
+  zeed: es.documents.zeed,
+  tone: es.documents.tone,
+  outline: es.documents.outline,
+  whereWeAre: es.documents.whereWeAre,
+  guide: es.guideView.title,
+};
+
+export const docCopy = {
+  view: es.docViews.view,
+  text: es.docViews.text,
+  failed: es.docViews.failed,
+  retry: es.docViews.retry,
+  notes: es.docViews.notes,
+  notesHint: es.docViews.notesHint,
+  empty: es.docViews.empty,
+  conflict: docsPhone.conflict,
+  failedAction: es.docViews.failedAction,
+  waitsForMac: docsPhone.waitsForMac,
+  missingGuide: docsPhone.missingGuide,
+  leads: docsPhone.leads,
+  recorrido: es.outlineViews.recorrido,
+  tablero: es.outlineViews.tablero,
+};
+
+// ── What a payload is ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Reads what the bridge returned for a document's view. */
+export function parseView(json: string): DocumentViewData {
+  return JSON.parse(json) as DocumentViewData;
+}
+
+/** The text of a block the view leaves under «Sin clasificar»: as she wrote it, without its Markdown. */
+export function noteText(block: Block): { text: string; heading: boolean } {
+  switch (block.kind) {
+    case 'paragraph':
+      return { text: plainOf(block.runs), heading: false };
+    case 'rich':
+      return { text: richText(block.node), heading: block.node.type === 'heading' };
+    case 'media':
+      return { text: block.text || block.path, heading: false };
+    default:
+      return { text: block.text, heading: false };
+  }
+}
+
+/** The last day of her text a view says: «Actualizada el 3 oct». `now` is the author's clock. */
+export function updated(template: string, seconds: number, now: number): string {
+  return fill(template, { day: savedDay(seconds, now), date: savedDay(seconds, now) });
+}
+
+
+/** The tone a thread takes, 1 to 4, as an index into the palette's four; a thread without one takes the first. */
+export const toneIndex = (tone: number | null | undefined): number => Math.min(Math.max((tone ?? 1) - 1, 0), 3);
+
+// ── Semilla ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface PersonCard {
+  readonly blockId: string;
+  readonly initials: string;
+  readonly name: string;
+  readonly role: string | null;
+  readonly tone: number;
+  /** «Quiere que nadie lea las cartas. Le cuesta mentir a Iris sin que se le note.» */
+  readonly line: string;
+  readonly wants: { label: string; text: string } | null;
+  readonly fears: { label: string; text: string } | null;
+}
+
+export interface DecisionCard {
+  readonly key: string;
+  readonly blockId: string;
+  readonly title: string;
+  readonly text: string;
+  readonly kind: 'decided' | 'proposed' | 'keptForEnd';
+  /** «3 oct», or «la IA no lo adelanta» for what is kept for the end. */
+  readonly foot: string | null;
+}
+
+export interface ZeedModel {
+  /** Not a narrative: its headings and people are a reader's. */
+  readonly free: boolean;
+  readonly eyebrow: string | null;
+  readonly title: string | null;
+  readonly premise: readonly { text: string; root: string | null }[];
+  readonly question: string | null;
+  readonly answered: string | null;
+  readonly peopleHeading: string;
+  readonly people: readonly PersonCard[];
+  readonly swap: string | null;
+  readonly decisionsCount: string;
+  readonly decisions: readonly DecisionCard[];
+  readonly links: { outline: string | null; tone: string | null; people: string | null; watches: boolean };
+  readonly updated: string;
+  readonly notes: readonly Block[];
+}
+
+function personCard(person: ZeedPersonView, reader: boolean): PersonCard {
+  // Of a reader, what they already know comes first.
+  const parts = (reader ? [person.fears, person.wants] : [person.wants, person.fears]).filter((saying): saying is NonNullable<typeof person.wants> => saying !== null);
+  return {
+    blockId: person.blockId,
+    initials: initials(person.name),
+    name: person.name,
+    role: person.role ? lowerFirst(person.role) : null,
+    tone: toneIndex(person.thread),
+    line: parts.map((saying) => `${saying.label} ${lowerFirst(saying.text)}`).join(' '),
+    wants: person.wants,
+    fears: person.fears,
+  };
+}
+
+function decisionCard(decision: ZeedDecisionView, index: number, year: number): DecisionCard {
+  const state = decision.state;
+  const foot = state.kind === 'keptForEnd' ? es.docViews.keptNote.replace(/^·\s*/, '') : state.kind === 'decided' && state.on ? viewDay(state.on, year) : null;
+  return {
+    key: `${decision.blockId}-${index}`,
+    blockId: decision.blockId,
+    title: decision.title || es.docViews.keptForEnd,
+    text: plainOf(decision.body),
+    kind: state.kind,
+    foot,
+  };
+}
+
+/** A question to answer and protagonists are a narrative's (the Mac's rule): another species says what it is about, what a reader
+ * takes away and who it is for. `free` carries the work's title then. */
+export function zeedModel(zeed: ZeedView, savedAt: number, now: number, free?: { readonly title: string }): ZeedModel {
+  const year = calendarOf(now).year;
+  const links = zeed.links;
+  return {
+    free: Boolean(free),
+    eyebrow: zeed.label ?? (free ? es.freeZeed.premise : null),
+    title: zeed.title ?? (free?.title || null),
+    premise: zeed.premise,
+    question: zeed.question?.text ?? null,
+    answered: zeed.question?.answered ?? null,
+    peopleHeading: free ? es.freeZeed.audience : (zeed.peopleHeading ?? es.zeedView.people),
+    people: zeed.people.map((person) => personCard(person, Boolean(free))),
+    swap: zeed.swap?.text ?? null,
+    decisionsCount: decisionCount(zeed.decisions),
+    decisions: zeed.decisions.map((decision, index) => decisionCard(decision, index, year)),
+    links: {
+      outline: links.outline,
+      tone: links.tone,
+      people: links.people > 0 ? fill(es.zeedView.people_count, { n: String(links.people), label: links.peopleLabel ?? '' }).trim() : null,
+      watches: links.watchesDecisions,
+    },
+    updated: updated(es.zeedView.updated, savedAt, now),
+    notes: zeed.notes,
+  };
+}
+
+// ── Tono ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface DialModel {
+  readonly name: string;
+  readonly low: string;
+  readonly high: string;
+  readonly blockId: string | null;
+  readonly value: number | null;
+  readonly percent: number;
+  readonly text: string;
+}
+
+export interface HeadModel {
+  readonly blockId: string;
+  readonly name: string;
+  readonly initials: string;
+  readonly tone: number;
+  readonly lines: readonly string[];
+  readonly example: string | null;
+}
+
+export interface RuleModel {
+  readonly text: string;
+  readonly found: string | null;
+}
+
+export interface ToneModel {
+  readonly title: string;
+  readonly layers: readonly { key: 'work' | 'voice' | 'craft'; title: string; line: string }[];
+  readonly dials: readonly DialModel[];
+  readonly scale: number;
+  readonly heads: readonly HeadModel[];
+  readonly yes: readonly RuleModel[] | null;
+  readonly never: readonly RuleModel[] | null;
+  readonly updated: string;
+  readonly notes: readonly Block[];
+}
+
+export function toneModel(tone: ToneView, work: string, author: string, savedAt: number, now: number): ToneModel {
+  const copy = es.toneView;
+  return {
+    title: work ? `${copy.title} ${work}` : copy.title,
+    layers: [
+      { key: 'work', title: copy.thisWork, line: copy.thisWorkLine },
+      { key: 'voice', title: copy.voice, line: fill(copy.voiceLine, { name: firstName(author) }) },
+      { key: 'craft', title: copy.craft, line: copy.craftLine },
+    ],
+    dials: tone.dials.map((dial) => ({
+      name: dial.name,
+      low: dial.low,
+      high: dial.high,
+      blockId: dial.blockId,
+      value: dial.value,
+      percent: dial.value === null ? 0 : dialPercent(dial.value, tone.scale),
+      text: plainOf(dial.text),
+    })),
+    scale: tone.scale,
+    heads: tone.heads.map(headModel),
+    yes: tone.yes ? tone.yes.items.map((item) => ({ text: item.text, found: null })) : null,
+    never: tone.never ? tone.never.items.map((item) => ({ text: item.text, found: item.count === null ? null : foundLine(item.count) })) : null,
+    updated: updated(copy.updated, savedAt, now),
+    notes: tone.notes,
+  };
+}
+
+function headModel(head: ToneHeadView): HeadModel {
+  return {
+    blockId: head.blockId,
+    name: head.name,
+    initials: initials(head.fullName),
+    tone: toneIndex(head.thread),
+    lines: head.lines,
+    example: head.example ? bareExample(head.example) : null,
+  };
+}
+
+/** The value a touch at `x` over a track `width` points wide gives a dial: the nearest whole step of its scale. */
+export function dialValueAt(x: number, width: number, scale: number): number {
+  if (width <= 0) return 0;
+  return Math.round(Math.min(Math.max(x / width, 0), 1) * scale);
+}
+
+// ── Guía de práctica ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface PracticeModel {
+  readonly blockId: string;
+  readonly eyebrow: string;
+  /** «desde 5 oct». */
+  readonly since: string;
+  readonly title: string;
+  readonly text: string;
+  readonly not: string | null;
+  readonly so: string | null;
+  readonly trace: readonly boolean[] | null;
+  readonly worked: string | null;
+  readonly workedShort: string | null;
+}
+
+export interface GuideModel {
+  readonly space: string;
+  readonly main: PracticeModel | null;
+  readonly also: readonly PracticeModel[];
+  readonly quote: { text: string; who: string } | null;
+  readonly checklist: { blockId: string; items: readonly { text: string; note: string | null; checked: boolean | null }[] } | null;
+  readonly settled: readonly { blockId: string; title: string; line: string; range: string }[];
+  readonly current: PracticeModel | null;
+  readonly updated: string;
+  readonly notes: readonly Block[];
+}
+
+function practiceModel(item: GuideItemView, first: boolean, year: number): PracticeModel {
+  return {
+    blockId: item.blockId,
+    eyebrow: practisedSince(item, first, year),
+    since: item.since ? fill(es.guideView.since, { day: viewDay(item.since, year) }) : '',
+    title: item.title,
+    text: item.text,
+    not: item.not?.text ?? null,
+    so: item.so?.text ?? null,
+    trace: item.trace?.map((mark) => mark.worked) ?? null,
+    worked: workedLine(item.trace),
+    workedShort: workedLine(item.trace, true),
+  };
+}
+
+/** `names` are what the roots of the tree are called, whose capital stays inside a line. */
+export function guideModel(guide: GuideView, author: string, savedAt: number, now: number, names: readonly string[] = []): GuideModel {
+  const year = calendarOf(now).year;
+  const [first, ...rest] = guide.now;
+  const quote = guide.quote;
+  return {
+    space: fill(es.guideView.space, { space: author }),
+    main: first ? practiceModel(first, true, year) : null,
+    also: rest.map((item) => practiceModel(item, false, year)),
+    quote: quote ? { text: quote.quote, who: [quote.who, quote.day ? viewDay(quote.day, year) : null].filter(Boolean).join(' · ') } : null,
+    checklist: guide.checklist,
+    settled: guide.settled.map((item) => ({ blockId: item.blockId, title: item.title, line: settledLine(item, names), range: settledRange(item) })),
+    current: first ? practiceModel(first, true, year) : null,
+    updated: updated(es.zeedView.updated, savedAt, now),
+    notes: guide.notes,
+  };
+}
+
+// ── Dónde estamos ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface WhereModel {
+  /** The work comes out together: «La obra» is one bar, counted month by month (LibreDonde). */
+  readonly together: boolean;
+  readonly lastClose: string;
+  /** «Martes 15 de diciembre» on a tablet, «Martes 15» on a phone. */
+  readonly heading: string;
+  readonly headingShort: string;
+  readonly today: {
+    readonly branchId: string;
+    readonly title: string;
+    readonly line: string;
+    readonly prepare: string;
+    readonly words: string | null;
+  } | null;
+  readonly season: {
+    readonly heading: string;
+    readonly meta: string | null;
+    readonly stops: readonly { id: string; number: string; shape: Shape; reached: boolean }[];
+    readonly published: string;
+    readonly outlineId: string | null;
+    readonly value: number;
+    readonly total: number;
+    readonly progressLabel: string;
+    /** «7 de 14 temas aprobados · 3 este mes». */
+    readonly tally: string;
+    readonly week: string | null;
+    readonly pace: string | null;
+  } | null;
+  readonly plan: {
+    readonly heading: string;
+    readonly buffer: string;
+    readonly bufferShort: string;
+    readonly legend: { published: string; planned: string };
+    readonly days: readonly { key: string; letter: string; day: number; state: string; title: string }[];
+  } | null;
+  readonly since: { heading: string; lines: readonly FeedLine[] } | null;
+  readonly pending: {
+    readonly decisions: { title: string; line: string; count: number } | null;
+    readonly threads: { title: string; line: string; count: number; rootId: string } | null;
+    readonly practice: { title: string; line: string; short: string } | null;
+  };
+  readonly note: { text: string; when: string } | null;
+  readonly notes: readonly Block[];
+}
+
+const STOP_SHAPE = { published: 'pub', current: 'bor', ahead: 'no' } as const;
+
+export function whereModel(view: WhereWeAreView, unitKind: Parameters<typeof whereUnit>[0], workTitle: string, placeOf: (place: PendingDecisions['place']) => string): WhereModel {
+  const unit: Unit = whereUnit(unitKind);
+  const copy = es.whereView;
+  const season = view.season;
+  const plan = view.plan;
+  const decisions = view.pending.decisions;
+  const threads = view.pending.threads;
+  const practice = view.pending.practice;
+  const part = view.todayPart;
+  const weekday = es.when.weekdays[view.today.weekday] ?? '';
+    const month = view.week && view.week.parts > 0 ? `${view.week.parts} ${copy.month.toLocaleLowerCase('es')}` : null;
+  return {
+    together: view.together,
+    lastClose: lastCloseLine(view.lastClose),
+    heading: headingDay(view.today),
+    headingShort: `${capitalize(weekday)} ${view.today.day}`,
+    today: part ? { branchId: part.branchId, title: todayHeading(part), line: partLine(part), prepare: prepareLabel(part.level), words: wordsLine(part) } : null,
+    season: season
+      ? {
+          heading: season.whole ?? workTitle,
+          meta: seasonMeta(season),
+          stops: season.stops.map((stop, at) => ({ id: stop.branchId, number: stop.number, shape: STOP_SHAPE[stop.state], reached: at > 0 && stop.state !== 'ahead' })),
+          published: publishedLine(season, unit, view.together),
+          tally: [publishedLine(season, unit, view.together), month].filter(Boolean).join(' · '),
+          outlineId: season.outlineId,
+          value: season.published,
+          total: season.total,
+          progressLabel: progressLabel(unit, view.together),
+          week: view.week ? weekLine(view.week, unit) : null,
+          pace: view.forecast ? forecastLine(view.forecast) : null,
+        }
+      : null,
+    plan: plan
+      ? {
+          heading: planHeading(plan, unit, view.today),
+          buffer: bufferLine(plan, unit),
+          bufferShort: shortBuffer(plan.buffer, bufferLine(plan, unit)),
+          legend: { published: es.badge.published[unit.gender].toLocaleLowerCase('es'), planned: es.calendar.planned[unit.gender].toLocaleLowerCase('es') },
+          days: plan.days.map((day) => ({
+            key: day.day.date,
+            letter: copy.letters[day.day.weekday] ?? '',
+            day: day.day.day,
+            state: stripState(day),
+            title: stripTitle(day),
+          })),
+        }
+      : null,
+    since: view.since.items.length ? { heading: sinceHeading(view.since.from, view.today), lines: feedLines(view.since.items) } : null,
+    pending: {
+      decisions: decisions ? { title: copy.decisions, line: decisionLine(decisions, placeOf(decisions.place), view.today), count: decisions.count } : null,
+      threads: threads ? { title: copy.threads, line: threadLine(threads), count: threads.count, rootId: threads.rootId } : null,
+      practice: practice ? { title: copy.practice, line: practiceWords(practice, part), short: practiceName(practice) } : null,
+    },
+    note: view.note ? { text: markdownLine(view.note.text), when: noteWhen(view.note) } : null,
+    notes: view.notes,
+  };
+}
+
+/** What she practises now in one word, as the iPhone's row says it: «Subtexto». */
+export function practiceName(practice: string): string {
+  const line = markdownLine(practice);
+  const name = (line.split(/[.(]/)[0] ?? line).trim();
+  return name.split(/\s+/)[0] ?? name;
+}
+
+/** The buffer as the phone's heading says it, in lower case: «sin colchón». */
+function shortBuffer(buffer: 'ahead' | 'behind' | 'onTime' | string, line: string): string {
+  if (buffer === 'onTime') return line.split(':')[0]?.toLocaleLowerCase('es') ?? line;
+  return line.toLocaleLowerCase('es');
+}
+
+export { agree };

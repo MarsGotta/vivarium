@@ -3,10 +3,7 @@
   <vv-tree-card class="current" [work]="current" [path]="path()" [featured]="true" (opened)="opened.emit(current.id)" />
 }
 <div class="bar">
-  <div class="vv-seg" role="group" [attr.aria-label]="copy.which">
-    <button type="button" [attr.aria-pressed]="!trees.archived()" (click)="trees.archived.set(false)">{{ copy.trees }}</button>
-    <button type="button" [attr.aria-pressed]="trees.archived()" (click)="trees.archived.set(true)">{{ archivedTab() }}</button>
-  </div>
+  <vv-segments [segments]="shelves()" [value]="trees.archived() ? 'archived' : 'trees'" [label]="copy.which" (chosen)="trees.archived.set($event === 'archived')" />
   <span class="grow"></span>
   @if (!trees.archived()) {
     <button type="button" id="library-order" class="order" aria-haspopup="menu"><ki-icon name="arrow-up-down" aria-hidden="true" />{{ orderedBy() }}</button>

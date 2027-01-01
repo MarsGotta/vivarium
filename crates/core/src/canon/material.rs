@@ -11,11 +11,15 @@ pub use read::{from_html, from_paragraphs, from_text};
 pub use subtitles::from_subtitles;
 
 use super::{Canon, CanonError, Line, anchored, read_document};
-use crate::frontmatter::{field, split};
-use crate::root_header::{RootHeader, quote};
+use crate::front::frontmatter::{eol_of, field, quote, split};
+use crate::roots::root_header::RootHeader;
 
 /// The folder of the work that holds its material.
 pub const FOLDER: &str = "material";
+
+/// The most a file may weigh to be added: it is held whole in memory to be read. Over 100 MB it is kept in the work all
+/// the same, and only stays out of the copy in the cloud.
+pub const MAX_BYTES: usize = 500 * 1024 * 1024;
 
 /// The front matter keys of a thing.
 const KIND: &str = "x-vivarium-kind";
@@ -440,19 +444,15 @@ pub fn underline(source: &str, id: &str, on: bool) -> String {
     }
     held.sort();
     let parts = split(source);
-    let kept: String = parts
+    let mut front: String = parts
         .front
         .split_inclusive('\n')
         .filter(|line| !line.starts_with(&format!("{UNDERLINED}:")))
         .collect();
-    let added = if held.is_empty() {
-        String::new()
-    } else {
-        format!("{UNDERLINED}: {}\n", quote(&held.join(" ")))
-    };
-    let front = match kept.rfind("---") {
-        Some(end) => format!("{}{added}{}", &kept[..end], &kept[end..]),
-        None => kept,
-    };
+    if !held.is_empty() && !front.is_empty() {
+        let added = format!("{UNDERLINED}: {}{}", quote(&held.join(" ")), eol_of(&front));
+        let closing = front.trim_end().rfind('\n').map_or(0, |at| at + 1);
+        front.insert_str(closing, &added);
+    }
     format!("{}{front}{}", parts.bom, parts.body)
 }

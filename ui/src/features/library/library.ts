@@ -1,24 +1,30 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
 import { KiAlert, KiButton, KiCard, KiIcon } from '@kimen/angular';
 import { StoppedList } from '../bring-in';
+import { CloudArriving } from '../cloud';
 import { es, fill } from '../../copy/es';
 import type { TreeDraft } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
+import { spaceComing } from '../../rules/cloud/cloud';
+import { draftSaid } from '../../rules/library/library';
+import { listenTo } from '../../rules/listen-to';
 import { LibraryEmpty } from './empty';
 import { LibraryTrees } from './trees';
 import { VersionsCard } from './versions-card';
-import { ConnectionsStore } from '../../state/connections.store';
-import { MigrationStore } from '../../state/migration.store';
-import { PracticeStore } from '../../state/practice.store';
+import { ConnectionsStore } from '../../state/team/connections.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
+import { PracticeStore } from '../../state/voice/practice.store';
 import { GuideButton } from './guide-button';
-import { SpaceStore } from '../../state/space.store';
-import { AuthorPages } from '../../state/author-pages';
-import { VoiceStore } from '../../state/voice.store';
-import { WorkStore } from '../../state/work.store';
-import { AddTreeStore } from '../../state/add-tree.store';
-import { TreesStore } from '../../state/trees.store';
+import { HeldForms } from '../../state/library/held-forms';
+import { SpaceStore } from '../../state/library/space.store';
+import { AuthorPages } from '../../state/shell/author-pages';
+import { VoiceStore } from '../../state/voice/voice.store';
+import { VisitStore } from '../../state/writing/visit.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
+import { AddTreeStore } from '../../state/bring-in/add-tree.store';
+import { TreesStore } from '../../state/library/trees.store';
 import { Copa } from '../../shared/copa';
-import { Toast } from '../../shared/toast';
 import { AddTree } from './add-tree';
 import { TreeRemoval } from './tree-removal';
 
@@ -26,14 +32,15 @@ import { TreeRemoval } from './tree-removal';
 @Component({
   selector: 'vv-library',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AddTree, Copa, KiAlert, KiButton, KiCard, KiIcon, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, Toast, TreeRemoval, VersionsCard],
+  imports: [AddTree, CloudArriving, Copa, KiAlert, KiButton, KiCard, KiIcon, StoppedList, GuideButton, LibraryEmpty, LibraryTrees, TreeRemoval, VersionsCard],
   templateUrl: './library.html',
   styleUrl: './library.css',
   host: { '(window:focus)': 'refresh(); practice.refreshGuide()' },
 })
 export class Library {
   protected readonly space = inject(SpaceStore);
-  private readonly work = inject(WorkStore);
+  private readonly visit = inject(VisitStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly engine = inject(Engine);
   private readonly destroy = inject(DestroyRef);
   protected readonly voice = inject(VoiceStore);
@@ -43,6 +50,7 @@ export class Library {
   protected readonly connections = inject(ConnectionsStore);
   protected readonly migration = inject(MigrationStore);
   protected readonly trees = inject(TreesStore);
+  private readonly forms = inject(HeldForms);
   protected readonly adding = inject(AddTreeStore);
   readonly newTree = output<string>();
   protected readonly locationError = signal<string | null>(null);
@@ -52,6 +60,13 @@ export class Library {
     return status?.kind === 'space' ? status : null;
   });
   protected readonly works = computed(() => this.library()?.works ?? []);
+  private readonly cloud = inject(CloudStore);
+  protected readonly bringing = es.cloud.bring.bringing;
+  /** What is still to come of a space she went into while it was being brought. */
+  protected readonly arriving = computed(() => {
+    const progress = spaceComing(this.cloud.status());
+    return progress?.trees?.some((tree) => tree.state !== 'here') ? progress : null;
+  });
   protected readonly practice = inject(PracticeStore);
 
 
@@ -64,8 +79,7 @@ export class Library {
     void this.loadDraft();
     void this.practice.refreshGuide();
     // Ajustes › Conexiones asks for the Connections screen from its own window.
-    const stop = this.engine.onOpenConnections(() => this.connections.open());
-    this.destroy.onDestroy(() => void stop.then((off) => off()));
+    void listenTo(this.destroy, this.engine.onOpenConnections, () => this.connections.open());
     const timer = setInterval(() => this.refresh(), 1500);
     this.destroy.onDestroy(() => clearInterval(timer));
   }
@@ -98,7 +112,8 @@ export class Library {
 
   protected async discardDraft(id: string): Promise<void> {
     try {
-      await this.engine.discardTreeDraft(id);
+      await this.trees.discardDraft(id);
+      this.forms.drop(`tree/${id}`);
       this.drafts.update((drafts) => drafts.filter((draft) => draft.id !== id));
     } catch {
       // Keep the draft visible when its removal could not be saved.
@@ -108,9 +123,9 @@ export class Library {
   protected async locate(id: string): Promise<void> {
     this.locationError.set(null);
     try {
-      const folder = await this.engine.pickAuthorFolder();
+      const folder = await this.space.pickFolder();
       if (!folder) return;
-      await this.engine.locateMissingWork(id, folder);
+      await this.trees.locate(id, folder);
       this.refresh();
     } catch {
       this.locationError.set(id);
@@ -118,24 +133,26 @@ export class Library {
   }
 
   protected async forget(id: string): Promise<void> {
-    await this.engine.forgetMissingWork(id);
+    await this.trees.forget(id);
     this.refresh();
   }
 
   protected open(id: string): void {
     // The library says that it did not open.
-    this.work.openWork(id).catch(() => undefined);
+    this.visit.openWork(id).catch(() => undefined);
   }
 
   /** «No se ha podido abrir «Mareas».»: the tree she asked for is still closed. */
   protected readonly openFailed = computed(() => {
-    const work = this.works().find((one) => one.id === this.work.openFailed());
+    const work = this.works().find((one) => one.id === this.openWork.openFailed());
     return work ? fill(this.copy.openFailed, { title: work.title }) : null;
   });
 
   protected openSettings(): void {
     void this.engine.openSettings();
   }
+
+  protected readonly leftHalf = (draft: TreeDraft): string => draftSaid(draft, Date.now() / 1000);
 
   protected draftSummary(draft: TreeDraft): string {
     const seed = draft.zeed.premise.trim() ? this.copy.draftSeed.withPremise : this.copy.draftSeed.blank;

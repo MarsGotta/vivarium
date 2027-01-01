@@ -47,6 +47,8 @@ export function fakeClaude({ state = 'connected', review = 'success', useZsh = f
     write: (name, text) => writeFileSync(path.join(folder, name), text),
     resume: () => writeFileSync(path.join(folder, 'resume'), ''),
     finish: () => writeFileSync(path.join(folder, 'finish'), ''),
+    /** What was let finish holds again: the next reply waits as the first did. */
+    hold: () => rmSync(path.join(folder, 'finish'), { force: true }),
     close() {
       const pidFile = path.join(folder, 'pid');
       if (existsSync(pidFile)) {

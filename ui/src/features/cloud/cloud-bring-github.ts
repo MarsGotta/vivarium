@@ -3,7 +3,7 @@ import { KiButton, KiSpinner } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloudRefusal, GithubCopy } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { CloudGithubStore } from '../../state/cloud-github.store';
+import { CloudGithubStore } from '../../state/cloud/cloud-github.store';
 import { CloudSignIn } from './cloud-sign-in';
 
 /** «Entra en GitHub» to bring a space: once she is in, it asks which copies there are. */
@@ -16,10 +16,10 @@ import { CloudSignIn } from './cloud-sign-in';
       @if (none(); as login) {
         <b>{{ copy.none }}</b>
         <p>{{ why(login) }}</p>
-        <p class="acts">
+        <div class="acts">
           <ki-button variant="secondary" size="sm" (click)="otherAccount()">{{ account }}</ki-button>
-          <ki-button variant="primary" size="sm" (click)="startNew.emit()">{{ copy.startNew }}</ki-button>
-        </p>
+          <ki-button variant="quaternary" size="sm" (click)="startNew.emit()">{{ copy.startNew }}</ki-button>
+        </div>
       } @else if (failed(); as words) {
         <p role="alert">{{ words }}</p>
       } @else {
@@ -29,7 +29,12 @@ import { CloudSignIn } from './cloud-sign-in';
       <vv-cloud-sign-in [bringing]="true" />
     }
   `,
-  styles: '.acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }',
+  styles: `
+    :host { display: block; font-size: 13px; line-height: 20px; }
+    b { font-size: 15px; font-weight: 600; }
+    p { margin: 4px 0 12px; color: var(--vv-ink-2); }
+    .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  `,
 })
 export class CloudBringGithub {
   readonly found = output<readonly GithubCopy[]>();

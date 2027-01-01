@@ -6,7 +6,6 @@ export const viewMarksCopy = {
     prepare: 'Preparar para la vista',
     about: 'La IA propone las negritas y marcas que le faltan al documento. Ves cada cambio y decides si lo aceptas.',
     reading: 'La IA está leyendo el documento…',
-    stop: 'Detener',
     found: 'La IA ha terminado. Decide qué propuestas aceptas.',
     foundNone: 'La IA no ha propuesto ninguna marca.',
     refusedOne: 'Vivarium ha descartado 1 propuesta que cambiaba algo más que las marcas.',
@@ -25,5 +24,6 @@ export const viewMarksCopy = {
     dismiss: 'Descartar',
     acceptFailed: 'No se ha podido guardar. Si el documento cambió, vuelve a prepararlo.',
     dismissFailed: 'No se ha podido descartar. Puedes volver a intentarlo.',
+    unreadable: 'No se pueden leer las propuestas que esperaban. Su archivo se queda como está.',
   },
 } as const;

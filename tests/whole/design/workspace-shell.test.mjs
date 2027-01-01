@@ -1,12 +1,15 @@
 // gdd:branch-menu-6 — The workspace shell's new controls match the design canvas, light and dark, at 1440×900: the menu of a
 // branch (MenusEscribir, «Menú contextual de una rama»), the «+» of a container row (Navegador, EstadosNavegador), the foot of
 // the navigator with «Guía de práctica» (Navegador) and «Ocultar» in «Dónde estamos» (Retomar, measured by resume-6).
+// The rows and the heading of a Kimen menu are measured on the «+» of the branches (EstadosNavegador, «Ramas · menú del «+»»).
 // Each test renders the artboard in WebKit and the app with the same appearance, measures the same things in both (size,
 // padding, radius, type, colors of the menu and of each entry that is neither active nor unavailable) and compares them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { openPart2 } from '../support/design-page.mjs';
+import { matchesMeasures } from '../support/board-ruler.mjs';
+import { eventually } from '../support/ui.mjs';
 import { PART_2_ID, openBranchMenu } from '../support/workspace-shell.mjs';
 
 /** What a menu looks like, entry by entry: the page-side function both the artboard and the app run. */
@@ -88,6 +91,40 @@ for (const [appearance, board] of [['Light', 'EstadosNavegador'], ['Dark', 'Oscu
       assert.deepEqual(made, drawn, `the «+»: ${JSON.stringify({ made, drawn })}`);
     } finally {
       await opened.close();
+    }
+  });
+}
+
+/** The rows of a menu with a heading over them: how high they are, and how the heading is set over the first one. */
+const menuRows = ({ box, round, look, below }, { rows, heading }) => {
+  const [first, second] = [...document.querySelectorAll(rows)].filter((row) => row.checkVisibility());
+  const host = document.querySelector(heading);
+  const title = host.shadowRoot?.querySelector('[part~=label]') ?? host;
+  return {
+    'a row is high': round(box(first).height),
+    'from one row to the next': round(box(second).top - box(first).top),
+    'the heading is set': look(title, 'fontSize', 'fontWeight', 'color', 'paddingTop', 'paddingBottom'),
+    'the heading is high': round(box(title).height),
+    'from the heading to its first row': below(title, first),
+  };
+};
+
+for (const appearance of ['Light', 'Dark']) {
+  test(`kimen-menus · in the ${appearance.toLowerCase()} appearance the rows of a Kimen menu and its heading are as drawn`, async () => {
+    const renderer = await artboardRenderer();
+    const opened = await openPart2(appearance);
+    try {
+      const menu = 'vv-navigator-add ki-menu[open]';
+      await opened.browser.execute(() => document.querySelector('#navigator-add').click());
+      await eventually(() => opened.browser.execute((menu) => Boolean(document.querySelector(menu)), menu), Boolean, { message: 'the menu of the «+»' });
+      await matchesMeasures(opened.browser, renderer, 'the menu of the «+»', {
+        board: 'EstadosNavegador', cell: 'Ramas · menú del «+»', dark: appearance === 'Dark', height: 1340, read: menuRows,
+        app: { rows: `${menu} ki-menu-item`, heading: `${menu} ki-menu-group` },
+        drawn: { rows: '[data-chosen] .vv-menu .vv-mi', heading: '[data-chosen] .vv-menu-label' },
+      });
+    } finally {
+      await opened.close();
+      await renderer.close();
     }
   });
 }

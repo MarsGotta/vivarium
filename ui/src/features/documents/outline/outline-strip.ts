@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiButton, KiIcon } from '@kimen/angular';
 import { agree, es, fill } from '../../../copy/es';
 import type { OutlineStation, OutlineUnit, OutlineView } from '../../../engine/bindings';
-import { capitalized, composition, spanOf } from '../../../rules/outline-views';
-import { OutlineEditStore } from '../../../state/outline-edit.store';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { WorkStore } from '../../../state/work.store';
+import { capitalized, columnMeta, groupToAddIn, stopDay } from '../../../rules/documents/outline-views';
+import { OutlineEditStore } from '../../../state/documents/outline-edit.store';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { DocRuns } from '../doc-prose';
 import { InPlace } from '../in-place';
 import { selectedStation } from './outline-shared';
@@ -14,7 +14,7 @@ import { OutlineStripEnd } from './outline-strip-end';
 import { OutlineUnitCard } from './outline-unit';
 
 /**
- * The open station below the Recorrido (DocEscaleta): its heading with its days and what it holds, the outline's reading
+ * The open station below the Recorrido (DocEscaleta): its heading with its day and how much it holds, the outline's reading
  * rules folded, «Editar» and «Mover en el Tablero», and its units one by one. «+» between two of them adds another one
  * when what follows is not published, so the published keep their numbers.
  */
@@ -31,7 +31,7 @@ import { OutlineUnitCard } from './outline-unit';
           @if (outline().rules) {
             <ki-button class="de-rules-button" variant="quaternary" size="xs" [attr.aria-expanded]="views.rulesOpen()" (click)="views.rulesOpen.set(!views.rulesOpen())"><ki-icon slot="start" name="book-open" />{{ rulesLabel() }}</ki-button>
           }
-          <ki-button class="de-edit-station" variant="quaternary" size="xs" [attr.aria-expanded]="editing()" (click)="editing.set(!editing())"><ki-icon slot="start" name="pen-line" />{{ editLabel() }}</ki-button>
+          <ki-button class="de-edit-station" variant="quaternary" size="xs" [attr.aria-expanded]="editing()" (click)="editing.set(!editing())"><ki-icon slot="start" name="pencil" />{{ editLabel() }}</ki-button>
           @if (narrative()) {
             <ki-button class="de-board-button" variant="quaternary" size="xs" (click)="board.emit()"><ki-icon slot="start" name="columns-3" />{{ moveLabel() }}</ki-button>
           }
@@ -41,11 +41,13 @@ import { OutlineUnitCard } from './outline-unit';
         }
       </div>
       @if (views.rulesOpen()) {
-        <ol class="de-rules" [attr.aria-label]="copy.rulesLabel">
-          @for (rule of outline().rules?.rules ?? []; track $index) {
-            <li class="de-rule" [vvInPlace]="rule.blockId">@if (rule.title) {<b>{{ rule.title }}.</b> }<span [vvRuns]="rule.body"></span></li>
-          }
-        </ol>
+        <div class="de-rules" [vvInPlace]="rulesBlock()">
+          <ol [attr.aria-label]="copy.rulesLabel">
+            @for (rule of outline().rules?.rules ?? []; track $index) {
+              <li class="de-rule" data-line [vvInPlace]="rulesBlock() ? '' : rule.blockId">@if (rule.title) {<b>{{ rule.title }}.</b>&ngsp;}<span [vvRuns]="rule.body"></span></li>
+            }
+          </ol>
+        </div>
       }
       @if (station.units.length) {
         <div class="de-strip">
@@ -77,26 +79,26 @@ export class OutlineStrip {
   protected readonly copy = es.outlineViews;
   protected readonly views = inject(OutlineViewsStore);
   private readonly edit = inject(OutlineEditStore);
-  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly narrative = inject(OpenWorkStore).narrative;
   protected readonly newUnit = computed(() => capitalized(this.outline().unitType.noun));
   protected readonly editing = signal(false);
   protected readonly station = computed(() => selectedStation(this.outline(), this.views.station(this.workId())));
   protected readonly meta = computed(() => {
     const station = this.station();
     if (!station) return '';
-    if (!this.narrative()) {
-      const { plural, noun } = this.outline().unitType;
-      return `${station.units.length} ${station.units.length === 1 ? noun : plural}`;
-    }
-    const span = spanOf(station.from, station.to);
-    const holds = composition(station, this.outline());
-    return [span, holds].filter(Boolean).join(' · ');
+    const day = this.narrative() ? stopDay(station.from) : '';
+    return [day, station.units.length ? columnMeta(station, this.outline()) : ''].filter(Boolean).join(' · ');
   });
   protected readonly rulesLabel = computed(() => {
     const rules = this.outline().rules;
     if (!rules) return '';
     const n = rules.rules.length;
     return fill(this.copy.rules, { title: rules.title, n: String(n), rules: n === 1 ? this.copy.ruleWords.one : this.copy.ruleWords.many });
+  });
+  /** The list the reading rules are, which is written whole; none when each is a paragraph of its own. */
+  protected readonly rulesBlock = computed(() => {
+    const [first, ...others] = this.outline().rules?.rules ?? [];
+    return first && others.every((rule) => rule.blockId === first.blockId) ? first.blockId : '';
   });
   protected readonly editLabel = computed(() => fill(this.copy.editStation, { noun: this.outline().stationType.noun }));
   protected readonly moveLabel = computed(() => fill(this.copy.moveInBoard, { units: this.outline().unitType.plural }));
@@ -111,10 +113,8 @@ export class OutlineStrip {
   /** Whether a unit can be added before each one: between two, when the one that follows is not published. */
   protected readonly canAdd = computed(() => (this.station()?.units ?? []).map((unit, at) => at > 0 && unit.state !== 'published' && !unit.eve));
 
-  /** Before `before`, in its group; at the end, in the last group or the station. */
+  /** Before `before`, or at the end of the station. */
   protected add(station: OutlineStation, before: OutlineUnit | null): void {
-    const group = before ? before.group : null;
-    const parent = (group === null ? station.groups.at(-1) : station.groups[group])?.id ?? station.id;
-    void this.edit.change({ kind: 'addUnit', parent, before: before?.id ?? null });
+    void this.edit.change({ kind: 'addUnit', parent: groupToAddIn(station, before), before: before?.id ?? null });
   }
 }

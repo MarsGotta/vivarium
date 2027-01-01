@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { KiIcon, KiInput, KiOption, KiSelect, KiSwitch } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { KitOption, PlannedWork } from '../../engine/bindings';
-import { fileCount } from '../../rules/bring-in';
-import { MigrationStore } from '../../state/migration.store';
+import { fileCount } from '../../rules/bring-in/bring-in';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 
 /** One work of the plan of the space: its name, its kit, how many files it holds and whether it is brought in. */
 @Component({

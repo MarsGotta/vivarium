@@ -1,7 +1,7 @@
 import { useWindowDimensions } from 'react-native';
 
-import { shellFor } from '../../model/layout';
-import { PhoneRoots, PhoneRootsGaps, RootsPage } from '../../screens/Roots';
+import { shellFor } from '../../platform/layout';
+import { PhoneRoots, PhoneRootsGaps, RootsPage } from '../../features/roots/Roots';
 import { AfterPaint } from '../../ui/skeletons';
 
 export default function Screen() {

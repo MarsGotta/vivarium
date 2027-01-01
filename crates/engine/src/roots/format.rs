@@ -7,13 +7,14 @@ use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use vivarium_core::{
-    CONNECTIONS, Holds, Kit, OldField, OldShape, PROPERTIES, PropertyMoment, RootHeader,
-    convert_root, edit_old, field, has_old_fields, mark_new, old_view, split,
+    CONNECTIONS, Holds, OldField, OldShape, PROPERTIES, PropertyMoment, RootHeader, convert_root,
+    edit_old, field, has_old_fields, mark_new, old_view, split,
 };
 
-use crate::payload::RootType;
-use crate::store::Directory;
-use crate::tree::{self, Locations, Node};
+use crate::kit;
+use crate::kit::payload::RootType;
+use crate::store::layout;
+use crate::tree::{Locations, Node};
 
 /// The fields of one kind of root that become properties.
 pub(crate) fn old_fields(kind: &RootType) -> Vec<OldField> {
@@ -63,10 +64,7 @@ pub(crate) fn old_fields_of(type_id: &str) -> &'static [OldField] {
 fn fields_by_type() -> BTreeMap<String, Vec<OldField>> {
     let mut all: BTreeMap<String, Vec<OldField>> = BTreeMap::from([(String::new(), Vec::new())]);
     let mut shared = Vec::new();
-    for kind in crate::kit::registry()
-        .iter()
-        .flat_map(|kit| &kit.root_types)
-    {
+    for kind in kit::registry().iter().flat_map(|kit| &kit.root_types) {
         let fields = old_fields(kind);
         let knowing = fields.iter().filter(|field| field.holds == Holds::WhoKnows);
         add_new(&mut shared, knowing);
@@ -175,8 +173,8 @@ pub(crate) fn rebase_new(front: &str, rebase: impl Fn(&str) -> Option<String>) -
 /// The branches in the order of the telling, and where one of them is asked about. A branch that
 /// holds others stands for the last of them.
 pub(crate) struct Telling<'a> {
-    nodes: Vec<&'a str>,
-    locations: &'a Locations,
+    pub(crate) nodes: Vec<&'a str>,
+    pub(crate) locations: &'a Locations,
     at: usize,
 }
 
@@ -222,24 +220,6 @@ impl<'a> Telling<'a> {
     }
 }
 
-/// A root's file as it reads at `branch`: the old fields with what holds there. A file in the old
-/// format, or a branch that is not there, is itself.
-pub(crate) fn as_of(work: &Directory, kit: &Kit, id: &str, file: &str, branch: &str) -> String {
-    let parts = split(file);
-    let told = || {
-        let nodes = tree::scan_open(work, kit);
-        let at = nodes.iter().position(|node| node.id == branch)?;
-        let locations = Locations::read(work).ok()?;
-        let telling = Telling::new(&nodes, &locations, at);
-        Some(telling.seen(id, parts.front).into_owned())
-    };
-    if parts.front.is_empty() {
-        return file.to_owned();
-    }
-    let front = told().unwrap_or_else(|| parts.front.to_owned());
-    format!("{}{front}{}", parts.bom, parts.body)
-}
-
 /// The texts two sides wrote of one file, and what they started from, in the same format: when
 /// one side of a root is already in the new one, the other's old fields are turned before they are
 /// joined, so that what it said lands on the property and no old key comes back. `path` is inside
@@ -252,7 +232,7 @@ pub(crate) fn alike<'a>(
         |text: Option<&str>| text.is_some_and(|text| matches!(seen_file(text), Cow::Owned(_)));
     let root = path
         .split_once('/')
-        .is_some_and(|(_, inside)| super::is_root_file(std::path::Path::new(inside)));
+        .is_some_and(|(_, inside)| layout::is_root_file(std::path::Path::new(inside)));
     let turn = root && (new(ours) || new(theirs));
     [base, ours, theirs].map(|text| {
         text.map(|text| match turn {

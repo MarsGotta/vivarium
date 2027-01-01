@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { byFirstNamed, datedKinds, firstPlace, turnsIn, undatedByKind } = await import('../../../ui/src/rules/months-view.ts');
+const { byFirstNamed, datedKinds, firstPlace, turnsIn, undatedByKind } = await import('../../../ui/src/rules/publishing/months-view.ts');
 
 const season = (property, from, to) => ({ property, colour: 0, from, to, written: '', soft: false });
 const row = (id, kind, ...seasons) => ({ id, name: id, kind, seasons });

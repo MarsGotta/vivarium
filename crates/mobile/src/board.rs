@@ -83,16 +83,14 @@ impl Space {
         reviewed(self.engine.approved_changes(&work_id, &part_id))
     }
 
-    /// A part's saved text ready to publish, as the desktop copies it, noted in the work as copied on `date`. The phone's
+    /// A part's saved text ready to publish, as the desktop copies it, noted in the work as copied. The phone's
     /// clipboard takes the plain text.
-    pub fn copy_part(&self, work_id: String, part_id: String, date: String) -> Reviewed {
+    pub fn copy_part(&self, work_id: String, part_id: String) -> Reviewed {
         let taken = std::sync::Mutex::new(String::new());
-        let receipt = self
-            .engine
-            .copy_part(&work_id, &part_id, &date, |plain, _html| {
-                plain.clone_into(&mut taken.lock().unwrap_or_else(PoisonError::into_inner));
-                Ok::<(), EngineError>(())
-            });
+        let receipt = self.engine.copy_part(&work_id, &part_id, |plain, _html| {
+            plain.clone_into(&mut taken.lock().unwrap_or_else(PoisonError::into_inner));
+            Ok::<(), EngineError>(())
+        });
         let plain = taken.into_inner().unwrap_or_else(PoisonError::into_inner);
         reviewed(receipt.map(|receipt| Copied { plain, receipt }))
     }

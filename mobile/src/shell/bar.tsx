@@ -7,17 +7,18 @@ import { es } from '@ui/copy/es';
 import { Children, createContext, useContext, useState, type ReactNode, useEffect, useRef } from 'react';
 import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { useSpace } from '../lib/space-context';
-import { useLate } from '../lib/use-wait';
-import { places as words, sidebar } from '../model/copy';
-import { BAR } from '../model/layout';
-import { SHOW_AFTER } from '../model/waits';
+import { openMap } from '../space/routes';
+import { useSpace } from '../space/space-context';
+import { useLate } from '../platform/use-wait';
+import { places as words, sidebar } from '../copy/copy';
+import { BAR } from '../platform/layout';
+import { SHOW_AFTER } from '../platform/waits';
 import { usePalette } from '../theme/palette';
 import { Icon } from '../ui/Icon';
 import '../ui/icons';
 import { IconButton } from '../ui/kit';
 import { WaitMark } from '../ui/waits';
-import { useBarWords, useSide } from './side';
+import { useBarWords, useSide } from '../ui/side';
 
 /** Whether the bar an action stands in has room for words. */
 const InWords = createContext(true);
@@ -112,7 +113,7 @@ function Places({ centre }: { centre?: string }) {
   return (
     <>
       <SearchPlace />
-      {place('mapa', words.map, 'waypoints', () => router.navigate({ pathname: '/mapa', params: centre ? { work, centre } : { work } }))}
+      {place('mapa', words.map, 'waypoints', () => openMap(work, centre))}
       {place('metricas', words.metrics, 'chart-column', () => router.navigate('/metricas'))}
     </>
   );

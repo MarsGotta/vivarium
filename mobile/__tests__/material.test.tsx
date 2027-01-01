@@ -8,6 +8,7 @@ import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
+import { openMaterial } from '../src/space/routes';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const PART = 'branches/ep1-first-tide/ch-01-nora/part-1.md';
@@ -56,18 +57,17 @@ const mockCamera = { permission: jest.fn(async () => ({ granted: true })), launc
 const mockContext = { space: mockSpace, reading: { works: [], views: {} }, current: { id: 'tidewater', title: 'Tidewater' }, reload: jest.fn() };
 
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { push: jest.fn(), back: jest.fn(), navigate: jest.fn() }, useLocalSearchParams: () => mockParams }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockContext }));
-jest.mock('../src/lib/use-fresh', () => ({ useEngine: (read: () => unknown) => read(), useFresh: () => [null, 0] }));
-jest.mock('../src/screens/Vistas', () => ({ useWorkViews: () => ({ views: { materialName: 'Canon' } }) }));
-jest.mock('../src/screens/Canon', () => ({ CanonScreen: (props: Record<string, unknown>) => require('react').createElement('CanonShown', props) }));
-jest.mock('../src/screens/Roots', () => ({ openRoot: jest.fn() }));
-jest.mock('../src/review/addition', () => ({ Addition: () => null, AdditionLine: () => null }));
-jest.mock('../src/review/use-addition', () => ({ useAddition: () => ({ open: mockAdd }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockContext }));
+jest.mock('../src/space/use-fresh', () => ({ useEngine: (read: () => unknown) => read(), useFresh: () => [null, 0] }));
+jest.mock('../src/space/use-work-views', () => ({ useWorkViews: () => ({ views: { materialName: 'Canon' } }) }));
+jest.mock('../src/features/material/Canon', () => ({ CanonScreen: (props: Record<string, unknown>) => require('react').createElement('CanonShown', props) }));
+jest.mock('../src/features/roots/addition', () => ({ Addition: () => null, AdditionLine: () => null }));
+jest.mock('../src/features/roots/use-addition', () => ({ useAddition: () => ({ open: mockAdd }) }));
 jest.mock('react-native-webview', () => ({ WebView: (props: Record<string, unknown>) => require('react').createElement('WebViewShown', props) }));
 jest.mock('expo-secure-store', () => ({}));
 jest.mock('expo-file-system', () => ({ File: { pickFileAsync: () => mockPick() } }));
-jest.mock('../src/lib/device', () => ({ deviceModule: () => mockDevice }));
-jest.mock('../src/lib/recordings', () => ({ newRecording: () => ({ sound: '/r/new.caf', packed: '/r/new.m4a' }), keptRecordings: () => mockKept.list, dropRecording: (kept: unknown) => mockKept.drop(kept) }));
+jest.mock('../src/platform/device', () => ({ deviceModule: () => mockDevice }));
+jest.mock('../src/features/material/recordings', () => ({ newRecording: () => ({ sound: '/r/new.caf', packed: '/r/new.m4a' }), keptRecordings: () => mockKept.list, dropRecording: (kept: unknown) => mockKept.drop(kept) }));
 jest.mock('expo-image-picker', () => ({ requestCameraPermissionsAsync: () => mockCamera.permission(), launchCameraAsync: (options: unknown) => mockCamera.launch(options), launchImageLibraryAsync: () => mockPhotos(), UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -76,23 +76,22 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 const mockAdd = jest.fn(async () => undefined);
 
 const { router } = require('expo-router') as { router: { push: jest.Mock } };
-const { holdPart, takeQuote } = require('../src/lib/quote') as typeof import('../src/lib/quote');
-const { materialList, listFoot } = require('../src/model/material') as typeof import('../src/model/material');
-const { MaterialScreen, MaterialView } = require('../src/screens/Material') as typeof import('../src/screens/Material');
-const { MaterialAdd } = require('../src/screens/material-add') as typeof import('../src/screens/material-add');
+const { holdPart, takeQuote } = require('../src/space/quote') as typeof import('../src/space/quote');
+const { materialList, listFoot } = require('../src/features/material/material-model') as typeof import('../src/features/material/material-model');
+const { MaterialScreen, MaterialView } = require('../src/features/material/Material') as typeof import('../src/features/material/Material');
+const { MaterialAdd } = require('../src/features/material/material-add') as typeof import('../src/features/material/material-add');
 
 const trees: renderer.ReactTestRenderer[] = [];
+const wrap = (screen: ReactElement) => (
+  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: mockWidth, height: 852 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } }}>
+    <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
+      {screen}
+    </KimenThemeProvider>
+  </SafeAreaProvider>
+);
 function draw(screen: ReactElement): renderer.ReactTestRenderer {
   let tree!: renderer.ReactTestRenderer;
-  act(() => {
-    tree = renderer.create(
-      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: mockWidth, height: 852 }, insets: { top: 59, left: 0, right: 0, bottom: 34 } }}>
-        <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
-          {screen}
-        </KimenThemeProvider>
-      </SafeAreaProvider>,
-    );
-  });
+  act(() => void (tree = renderer.create(wrap(screen))));
   trees.push(tree);
   return tree;
 }
@@ -115,6 +114,21 @@ beforeEach(() => {
 afterEach(() => act(() => trees.splice(0).forEach((tree) => tree.unmount())));
 
 describe('the view of the material', () => {
+  it('opens the thing a result of the search is in each time, also the one she has just left for the list', async () => {
+    const tree = draw(<MaterialScreen />);
+    const ask = (line: string) => {
+      openMaterial('tidewater', INTERVIEW, line);
+      mockParams = (router.push.mock.lastCall as [{ params: Record<string, string> }])[0].params;
+      act(() => tree.update(wrap(<MaterialScreen />)));
+    };
+    for (const line of ['l1', 'l2', 'l2']) {
+      ask(line);
+      expect(byId(tree, 'material-list')).toHaveLength(0);
+      await press(tree, 'nav-back');
+      expect(byId(tree, 'material-list').length).toBeGreaterThan(0);
+    }
+  });
+
   it('E166 · is named as the tree names it, under its kinds, with the transcripts apart', () => {
     const tree = draw(<MaterialScreen />);
     expect(said(tree)).toContain('Canon');
@@ -230,7 +244,7 @@ describe('«Añadir material»', () => {
     await act(async () => byId(tree, 'material-link').find((node) => node.props.onChangeText)?.props.onChangeText('https://example.test/mareas'));
     await press(tree, 'material-confirm');
     expect(mockSpace.addMaterialLink).toHaveBeenCalledWith('tidewater', 'https://example.test/mareas');
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/canon', params: { work: 'tidewater', doc: PAGE } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/canon', params: expect.objectContaining({ work: 'tidewater', doc: PAGE }) });
   });
 
   it('E166 · several photos the device already has go in as one thing', async () => {
@@ -253,6 +267,32 @@ describe('«Añadir material»', () => {
     await press(tree, 'material-confirm');
     expect(byId(tree, 'material-unreadable').length).toBeGreaterThan(0);
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('a file over the limit of the Mac', () => {
+  const huge = 500 * 1024 * 1024 + 1;
+
+  it('is said as the Mac says it, and is not read nor added', async () => {
+    mockSpace.addMaterialFile.mockClear();
+    mockPick.mockResolvedValue({ canceled: false, result: { uri: 'file:///tmp/marea.mov', name: 'marea.mov', size: huge } });
+    const tree = draw(<MaterialAdd onClose={() => undefined} />);
+    await press(tree, 'material-file');
+    expect(said(tree)).toContain('«marea.mov» pesa demasiado');
+    expect(said(tree)).toContain('El máximo es 500 MB. Añade una versión que pese menos.');
+    expect(byId(tree, 'material-chosen')).toHaveLength(0);
+    expect(byId(tree, 'material-confirm')).toHaveLength(0);
+  });
+
+  it('leaves out of the photos she chose the one that is over it, and adds the others', async () => {
+    mockSpace.addMaterialFile.mockClear();
+    mockPhotos.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///tmp/a.jpg', fileName: 'a.jpg', fileSize: 20 }, { uri: 'file:///tmp/b.jpg', fileName: 'b.jpg', fileSize: huge }] });
+    const tree = draw(<MaterialAdd onClose={() => undefined} />);
+    await press(tree, 'material-photo-way');
+    await press(tree, 'material-photos');
+    expect(said(tree)).toContain('«b.jpg» pesa demasiado');
+    await press(tree, 'material-confirm');
+    expect(mockSpace.addMaterialFile).toHaveBeenCalledWith('tidewater', 'a.jpg', '/tmp/a.jpg', undefined);
   });
 });
 
@@ -381,7 +421,7 @@ describe('recording an interview', () => {
     await press(tree, 'record-keep');
     expect(mockSpace.addMaterialRecording).toHaveBeenCalledWith('tidewater', 'Lena', JSON.stringify([{ time: '0:02', text: 'La marea subía.' }]), '/r/new.m4a');
     expect(mockKept.drop).toHaveBeenCalledWith({ sound: '/r/new.caf', packed: '/r/new.m4a' });
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/canon', params: { work: 'tidewater', doc: INTERVIEW } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/canon', params: expect.objectContaining({ work: 'tidewater', doc: INTERVIEW }) });
   });
 
   it('E166 · a device that cannot write it says so, keeps the sound and takes what she types', async () => {
@@ -450,7 +490,7 @@ describe('recording an interview', () => {
     await press(tree, 'record-finish');
     await press(tree, 'record-keep');
     expect(mockSpace.addMaterialRecording).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/canon', params: { work: 'tidewater', doc: INTERVIEW } });
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/canon', params: expect.objectContaining({ work: 'tidewater', doc: INTERVIEW }) });
   });
 
   it('E166 · what interrupts it leaves what there is, and closing keeps it', async () => {

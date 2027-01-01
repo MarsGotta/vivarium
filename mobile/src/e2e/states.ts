@@ -3,9 +3,9 @@
 import { File, Paths } from 'expo-file-system';
 import { useEffect, useMemo } from 'react';
 
-import { type DeviceModule, deviceModule } from '../lib/device';
-import { newRecording } from '../lib/recordings';
-import { useSpace } from '../lib/space-context';
+import { type DeviceModule, deviceModule } from '../platform/device';
+import { newRecording } from '../features/material/recordings';
+import { useSpace } from '../space/space-context';
 import { note } from './note';
 import { type LaunchPlan, parsePlan } from './plan';
 

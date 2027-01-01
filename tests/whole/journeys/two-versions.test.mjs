@@ -6,9 +6,11 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { PART, says, send, twoDevices, words } from '../support/cloud.mjs';
 import { click } from '../support/new-tree.mjs';
+import { waitForCard } from '../support/outside-files.mjs';
 import { git, text } from '../support/space.mjs';
 import { eventually, openWork, page, typeAtEnd } from '../support/ui.mjs';
 import { chooseRow, chooseVersionsTab, panelRows, versionsPage } from '../support/versions.mjs';
+import { answerNow, answersHeld, late, slow, tellNow, untold } from '../support/waits.mjs';
 
 const FIRST = 'El muelle olía a sal y a gasóleo frío de la noche.';
 /** The rest of the fixture's first paragraph, which stands after the sentence each device changes. */
@@ -223,6 +225,31 @@ test('E125 · a part eliminated in the question says so, waits in «Borrados» w
     return restore !== null;
   }), Boolean, { message: 'the row of the part' });
   await eventually(() => existsSync(path.join(mac.space, PART)) && text(mac.space, PART), (now) => String(now).includes(MINE), { message: 'recovered from «Borrados»' });
+});
+
+test('E125 · a part eliminated in the question gives its place to the one beside it, also when a notice of the change is heard before the answer', async (t) => {
+  const { copy, mac, phone } = await twoDevices(t);
+  const { browser } = mac;
+  await click(browser, path.basename(mac.space));
+  await openWork(browser);
+  unlinkSync(path.join(phone.space, PART));
+  await send(phone, copy);
+  // The notice of what she changed and the answer to hers wait in the page: it hears the one once the file is gone, and before the other.
+  await late(browser, 'outside-files', 60_000);
+  change(mac.space, FIRST, MINE);
+  await browser.execute(() => window.__TAURI_INTERNALS__.invoke('catch_up_cloud'));
+  await says(browser, '¿Te quedas con');
+  await eventually(() => untold(browser), Boolean, { message: 'the notice of her change, on its way' });
+  await slow(browser, 'answer_cloud_question', 60_000);
+  await click(browser, 'Eliminarla también aquí');
+  await eventually(() => answersHeld(browser), (held) => held === 1, { message: 'answered, and not yet heard' });
+  assert.ok(!existsSync(path.join(mac.space, PART)));
+  await tellNow(browser);
+  await waitForCard(browser);
+  await answerNow(browser);
+  await says(browser, 'Parte (II) eliminada');
+  await eventually(async () => (await page(browser, 'rows')).some((row) => row.label.startsWith('Parte (II)')), (there) => !there, { message: 'out of the tree' });
+  await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (I)' && editor.text.includes('Iris dejó el farol'), { message: 'the part beside it in front' });
 });
 
 test('E125 · an answer given the moment the question is back waits for the part to open, and is not dropped', async (t) => {

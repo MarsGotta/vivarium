@@ -1,8 +1,8 @@
 // The practice guide belongs to no work, so its spelling is checked with none.
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({}) }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({}) }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { enginePort } = require('../src/review/use-spelling') as typeof import('../src/review/use-spelling');
+const { enginePort } = require('../src/features/writing/use-spelling') as typeof import('../src/features/writing/use-spelling');
 
 it('checks the spelling of the practice guide with no work', () => {
   const asked: unknown[] = [];

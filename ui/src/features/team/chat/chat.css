@@ -1,0 +1,60 @@
+:host {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  font: var(--vv-text-ui)/var(--vv-s5) var(--vv-font-ui);
+}
+nav {
+  flex: 0 0 var(--vv-chat-list);
+  min-width: 0;
+  overflow: auto;
+  border-right: 1px solid var(--vv-line);
+  padding: var(--vv-chat-inset) var(--vv-s2);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--vv-r-sm); }
+.conversation { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.thread {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--vv-s1) var(--vv-s4) var(--vv-s3);
+}
+.history {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  gap: var(--vv-chat-gap);
+}
+.empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--vv-s3);
+  text-align: center;
+  color: var(--vv-ink-2);
+}
+.empty[hidden], .suggestions [hidden] { display: none; }
+.suggestions { display: block; }
+/* EstadosChat draws them as small secondary buttons: 24 high, 6 of radius, 12 of type. */
+.suggestions ki-suggestion::part(button) {
+  min-block-size: 0;
+  block-size: 24px;
+  padding-block: 0;
+  padding-inline: 5px;
+  border-radius: var(--vv-r-sm);
+  font-size: var(--vv-text-sm);
+}
+.empty strong { font-size: var(--vv-text-md); font-weight: 600; color: var(--vv-ink); }
+/* A narrow panel (Main draws it 340 wide), a list she folded and one with nothing in it leave the conversation menu alone. */
+:host(.narrow) nav { display: none; }
+/* Main: the words start 16 below the line of the title row, and the field stands 16 from the edges as they do. */
+:host(.narrow) .thread { padding-block: var(--vv-s4); }
+:host(.narrow) vv-chat-composer { margin: 0 var(--vv-s1) var(--vv-s1); }
+@media (max-width: 1080px) {
+  nav { flex-basis: min(var(--vv-chat-list), 31%); }
+}

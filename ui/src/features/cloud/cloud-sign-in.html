@@ -1,23 +1,26 @@
 @if (ended(); as end) {
-  <div class="ended" role="alert">
-    <b>{{ end.title }}</b>
-    @if (end.why) { <p>{{ end.why }}</p> }
-    <ki-button variant="secondary" size="sm" (click)="again()">{{ end.action }}</ki-button>
+  @if (end.code) { <div class="code gone"><strong>{{ end.code }}</strong></div> }
+  <div role="alert">
+    @if (end.title) { <b>{{ end.title }}</b> }
+    @if (end.why) { <p class="why">{{ end.why }}</p> }
   </div>
+  <ki-button variant="primary" size="sm" (click)="again()">{{ end.action }}</ki-button>
 } @else {
   <p>{{ copy.opened }}</p>
   @if (waiting(); as state) {
     <div class="code">
       <strong>{{ state.code }}</strong>
-      <ki-button variant="quaternary" size="sm" (click)="copyCode(state.code)">{{ copied() ? copy.copied : copy.copy }}</ki-button>
+      <ki-button variant="secondary" size="sm" (click)="copyCode(state.code)"><ki-icon slot="start" name="copy" />{{ copied() ? copy.copied : copy.copy }}</ki-button>
     </div>
     <ol>
       @for (line of lines(); track line) { <li>{{ line }}</li> }
     </ol>
-    <p class="vv-meta">{{ copy.unseen }}</p>
-    <div class="waiting">
-      <ki-spinner size="xs" [label]="copy.waiting" /><span role="status">{{ copy.waiting }}</span>
-      <ki-button variant="quaternary" size="sm" (click)="github.open('code')">{{ copy.openAgain }}</ki-button>
-    </div>
+    <p class="unseen">{{ copy.unseen }}</p>
+    @if (bringing()) {
+      <div class="waiting">
+        <ki-spinner size="xs" [label]="copy.waiting" /><span role="status">{{ copy.waiting }}</span>
+        <ki-button variant="quaternary" size="sm" (click)="github.open('code')">{{ copy.openAgain }}</ki-button>
+      </div>
+    }
   }
 }

@@ -5,6 +5,7 @@ export const monthsCopy = {
   sub: 'Cuándo pasa cada cosa. Sale de las fechas de tus raíces y de tus {=units}.',
   byDate: 'Por fecha',
   byReading: 'Por orden de lectura',
+  order: 'Orden',
   months: 'Meses',
   monthsOf: 'Meses de {year}',
   undated: '{count} {noun} sin fecha:',

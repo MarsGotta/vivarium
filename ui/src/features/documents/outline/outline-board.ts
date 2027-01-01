@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiIcon } from '@kimen/angular';
 import { agree, es, fill } from '../../../copy/es';
 import type { OutlineView } from '../../../engine/bindings';
-import { agreeing } from '../../../rules/outline-views';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
+import { agreeing } from '../../../rules/documents/outline-views';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
+import { NoticeColumn } from '../../base';
 import { BoardDrag } from './board-drag';
 import { OutlineColumn } from './outline-column';
 
@@ -16,10 +17,10 @@ import { OutlineColumn } from './outline-column';
   selector: 'vv-outline-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [KiIcon, OutlineColumn],
+  imports: [KiIcon, NoticeColumn, OutlineColumn],
   providers: [BoardDrag],
   template: `
-    <div class="dt-main">
+    <div class="dt-main" vvNoticeColumn>
       <div class="dt-top">
         <h1 class="dt-title">{{ copy.tablero }}</h1>
         <span class="vv-meta dt-hint">{{ hint() }}</span>
@@ -30,7 +31,9 @@ import { OutlineColumn } from './outline-column';
       <div class="dt-scroll">
         <div class="dt-board" [attr.aria-label]="copy.board" (dragend)="drag.end()">
           @for (station of outline().stations; track station.id) {
-            <vv-outline-column [workId]="workId()" [outline]="outline()" [station]="station" [at]="$index" />
+            @if (!views.hidePublished() || station.state !== 'published') {
+              <vv-outline-column [outline]="outline()" [station]="station" [at]="$index" />
+            }
           }
         </div>
       </div>
@@ -39,7 +42,6 @@ import { OutlineColumn } from './outline-column';
   styleUrl: './outline-board.css',
 })
 export class OutlineBoard {
-  readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
   protected readonly copy = es.outlineViews;
   protected readonly views = inject(OutlineViewsStore);

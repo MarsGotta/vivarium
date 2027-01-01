@@ -2,21 +2,16 @@
 //! saved. Nothing here writes: git is only asked questions that leave the repository as it was.
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use vivarium_core::split;
 
-use super::git::Git;
-
-/// The first words of the message of the version a finished cycle close makes.
-const CLOSE_VERSION: &str = "Ciclo cerrado: ";
-/// The last words of the message of the version a bring-in makes.
-pub(crate) const BROUGHT_IN: &str = " traído a Vivarium";
-/// The first words of the message of the version that keeps a folder as it was before a bring-in.
-pub(crate) const BEFORE_BRING_IN: &str = "Antes de traer ";
-/// The last words of the message of the version that goes back from a bring-in.
-pub(crate) const GONE_BACK: &str = " vuelve a como estaba";
+use super::git::{Git, head_at};
+use super::stamps::{FileStamp, file_stamp};
+use super::version_names::{BEFORE_BRING_IN, BROUGHT_IN, CYCLE_CLOSED, GONE_BACK};
+use crate::base::locks::lock;
 
 /// Whether a version message says Vivarium made the version itself, not the author's work. A cycle close is
 /// not one of them: it keeps what the author wrote until then, and Vivarium changes nothing in a text by it.
@@ -48,16 +43,54 @@ pub(crate) struct Text {
 
 /// What the versions of a folder say about who wrote its files.
 pub(crate) struct Authorship {
-    git: Git,
-    /// What the versions that are the author's work, not the ones a bring-in made, changed under the folder,
-    /// latest first.
-    changes: Vec<Change>,
+    root: PathBuf,
+    history: Arc<History>,
     /// When the folder's last bring-in was versioned: every file it wrote was written before then.
     pub(crate) brought_in: Option<u32>,
 }
 
+/// What was read of the versions of one folder. It is kept: git is asked again only when HEAD points elsewhere, and what
+/// she wrote last only when one of the texts asked about is another file too.
+struct History {
+    /// The version HEAD pointed at; none when it could not be told, and then nothing is kept.
+    head: Option<String>,
+    /// What the versions that are the author's work, not the ones a bring-in made, changed under the folder,
+    /// latest first.
+    changes: Vec<Change>,
+    brought_in: Option<u32>,
+    /// The texts last asked about and what was answered of them.
+    written: Mutex<Option<(Vec<Seen>, Written)>>,
+}
+
+/// Which of the texts was written last, by its place among them, and when.
+type Written = Option<(usize, u32)>;
+
+/// A text as it was when it was asked about.
+#[derive(PartialEq, Eq)]
+struct Seen {
+    path: String,
+    changed: u32,
+    stamp: Option<FileStamp>,
+}
+
+/// The histories read, by the space and the folder.
+static KEPT: Mutex<BTreeMap<(PathBuf, String), Arc<History>>> = Mutex::new(BTreeMap::new());
+
 /// How many changes are looked into at a time: the latest ones nearly always say it.
 const LOOKED_INTO: usize = 32;
+
+fn seen(texts: &[Text]) -> Vec<Seen> {
+    texts
+        .iter()
+        .map(|text| Seen {
+            path: text.path.clone(),
+            changed: text.changed,
+            stamp: std::fs::metadata(&text.file)
+                .ok()
+                .map(|meta| file_stamp(&meta)),
+        })
+        .collect()
+}
 
 impl Authorship {
     /// Which of `texts` the author last wrote in, and when: in one of their versions, or since the bring-in
@@ -65,43 +98,59 @@ impl Authorship {
     /// not writing; and a text that is as its version left it was written when that version was made,
     /// whatever time the disk gives its file, which in a copy brought from elsewhere is when it arrived.
     pub(crate) fn last_written(&self, texts: &[Text]) -> Option<(usize, u32)> {
-        self.in_a_version(texts)
+        let asked = seen(texts);
+        if let Some((was, answer)) = &*lock(&self.history.written)
+            && *was == asked
+        {
+            return *answer;
+        }
+        let git = Git::new(&self.root);
+        let answer = self
+            .in_a_version(&git, texts)?
             .into_iter()
-            .chain(self.in_none_yet(texts))
-            .max_by_key(|&(at, time)| (time, at))
+            .chain(self.in_none_yet(&git, texts)?)
+            .max_by_key(|&(at, time)| (time, at));
+        *lock(&self.history.written) = Some((asked, answer));
+        answer
     }
 
-    fn in_a_version(&self, texts: &[Text]) -> Option<(usize, u32)> {
+    /// The outer none is that git did not answer, which is kept as nothing.
+    fn in_a_version(&self, git: &Git, texts: &[Text]) -> Option<Written> {
         let place: HashMap<&str, usize> = texts
             .iter()
             .enumerate()
             .map(|(at, text)| (text.path.as_str(), at))
             .collect();
         let changes: Vec<(usize, &Change)> = self
+            .history
             .changes
             .iter()
             .filter_map(|change| Some((*place.get(change.file.as_str())?, change)))
             .collect();
-        changes.chunks(LOOKED_INTO).find_map(|changes| {
+        for changes in changes.chunks(LOOKED_INTO) {
             let ids = changes
                 .iter()
                 .flat_map(|(_, change)| [change.before.clone(), change.after.clone()])
                 .collect();
-            let held: HashMap<String, Vec<u8>> = self.git.blobs(ids).into_iter().collect();
-            changes
+            let held: HashMap<String, Vec<u8>> = git.answered_blobs(ids)?.into_iter().collect();
+            let found = changes
                 .iter()
                 .filter(|(_, change)| {
                     let after = held.get(&change.after);
                     after.is_some_and(|after| wrote(held.get(&change.before), after))
                 })
                 .map(|(at, change)| (*at, change.at))
-                .max_by_key(|&(at, time)| (time, at))
-        })
+                .max_by_key(|&(at, time)| (time, at));
+            if found.is_some() {
+                return Some(found);
+            }
+        }
+        Some(None)
     }
 
-    fn in_none_yet(&self, texts: &[Text]) -> Option<(usize, u32)> {
+    fn in_none_yet(&self, git: &Git, texts: &[Text]) -> Option<Written> {
         let brought_in = self.brought_in.unwrap_or(0);
-        let versioned: HashMap<PathBuf, String> = self.git.versioned_markdown().collect();
+        let versioned: HashMap<PathBuf, String> = git.versioned_markdown()?.into_iter().collect();
         let id = |text: &Text| versioned.get(Path::new(&text.path));
         let recent: Vec<(usize, &Text)> = texts
             .iter()
@@ -112,15 +161,17 @@ impl Authorship {
             .iter()
             .filter_map(|(_, text)| id(text).cloned())
             .collect();
-        let held: HashMap<String, Vec<u8>> = self.git.blobs(ids).into_iter().collect();
-        recent
-            .into_iter()
-            .filter(|(_, text)| {
-                let before = id(text).and_then(|id| held.get(id));
-                std::fs::read(&text.file).is_ok_and(|now| wrote(before, &now))
-            })
-            .map(|(at, text)| (at, text.changed))
-            .max_by_key(|&(at, time)| (time, at))
+        let held: HashMap<String, Vec<u8>> = git.answered_blobs(ids)?.into_iter().collect();
+        Some(
+            recent
+                .into_iter()
+                .filter(|(_, text)| {
+                    let before = id(text).and_then(|id| held.get(id));
+                    std::fs::read(&text.file).is_ok_and(|now| wrote(before, &now))
+                })
+                .map(|(at, text)| (at, text.changed))
+                .max_by_key(|&(at, time)| (time, at)),
+        )
     }
 }
 
@@ -136,8 +187,27 @@ fn wrote(before: Option<&Vec<u8>>, after: &[u8]) -> bool {
 /// The authorship of the files under `folder`, read from the space's versions. None when the space
 /// is no git repository.
 pub(crate) fn authorship(root: &Path, folder: &str) -> Option<Authorship> {
-    let git = Git::new(root);
-    let listing = git.read(
+    let head = head_at(root);
+    let at = (root.to_path_buf(), folder.to_owned());
+    let kept = lock(&KEPT).get(&at).cloned();
+    let history = match kept.filter(|kept| head.is_some() && kept.head == head) {
+        Some(kept) => kept,
+        None => {
+            let read = Arc::new(history(root, folder, head)?);
+            lock(&KEPT).insert(at, Arc::clone(&read));
+            read
+        }
+    };
+    Some(Authorship {
+        root: root.to_path_buf(),
+        brought_in: history.brought_in,
+        history,
+    })
+}
+
+/// What the versions up to `head` changed under `folder`, asked of git.
+fn history(root: &Path, folder: &str, head: Option<String>) -> Option<History> {
+    let listing = Git::new(root).read(
         &[
             "log",
             "--no-show-signature",
@@ -146,14 +216,16 @@ pub(crate) fn authorship(root: &Path, folder: &str) -> Option<Authorship> {
             "--no-renames",
             "-z",
             "--format=%x01%ct%x00%s",
+            head.as_deref().unwrap_or("HEAD"),
         ],
         &[folder],
     )?;
     let listing = String::from_utf8_lossy(&listing);
-    let mut found = Authorship {
-        git,
+    let mut found = History {
+        head,
         changes: Vec::new(),
         brought_in: None,
+        written: Mutex::default(),
     };
     for record in listing.split('\u{1}').skip(1) {
         let mut fields = record.splitn(3, '\0');
@@ -209,7 +281,7 @@ pub(crate) struct Saved {
 impl Saved {
     /// Whether the version is a finished cycle close.
     pub(crate) fn is_close(&self) -> bool {
-        self.subject.starts_with(CLOSE_VERSION)
+        self.subject.starts_with(CYCLE_CLOSED)
     }
 }
 
@@ -250,7 +322,7 @@ pub(crate) fn last_close(root: &Path, folder: &str) -> Option<u32> {
     )?;
     String::from_utf8_lossy(&listing).lines().find_map(|line| {
         let (committed, subject) = line.split_once('\0')?;
-        if subject.starts_with(CLOSE_VERSION) {
+        if subject.starts_with(CYCLE_CLOSED) {
             committed.parse().ok()
         } else {
             None
@@ -258,13 +330,15 @@ pub(crate) fn last_close(root: &Path, folder: &str) -> Option<u32> {
     })
 }
 
-/// A file a version removed from the space, and the version that removed it.
+/// A file a version removed from the space.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Removed {
     /// The file's path from the space's root.
     pub(crate) path: String,
     /// The version that removed it.
     pub(crate) version: String,
+    /// The id of what it held before it was removed.
+    pub(crate) blob: String,
     /// When that version was made, in seconds since 1970.
     pub(crate) committed: u32,
 }
@@ -286,7 +360,8 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
             "log",
             "--no-show-signature",
             "-M30%",
-            "--name-status",
+            "--raw",
+            "--no-abbrev",
             "-z",
             "--format=%x01%H%x00%ct",
         ],
@@ -304,11 +379,12 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
         let Ok(committed) = committed.parse::<u32>() else {
             continue;
         };
-        for path in removed_paths(changes) {
+        for (path, blob) in removed_paths(changes) {
             if !held.contains(path) && found.iter().all(|seen| seen.path != path) {
                 found.push(Removed {
                     path: path.to_owned(),
                     version: version.to_owned(),
+                    blob: blob.to_owned(),
                     committed,
                 });
             }
@@ -317,14 +393,24 @@ pub(crate) fn removed_under(root: &Path, folder: &str) -> Option<Vec<Removed>> {
     Some(found)
 }
 
-/// The paths a version's `--name-status -z` listing says went: the deleted ones, and the old path of a
-/// rename that is not a move for the author (see [`removed_under`]).
-fn removed_paths(changes: &str) -> Vec<&str> {
-    let mut tokens = changes.split('\0').map(str::trim_start).peekable();
+/// The paths a version's raw listing says went, each with the id of what it held: the deleted ones, and the old path of
+/// a rename that is not a move for the author (see [`removed_under`]).
+fn removed_paths(changes: &str) -> Vec<(&str, &str)> {
+    let mut tokens = changes.split('\0').map(str::trim_start);
     let mut gone = Vec::new();
-    while let Some(status) = tokens.next() {
+    while let Some(said) = tokens.next() {
+        // «:100644 000000 before after D», and then the path, or both paths of a rename.
+        let mut parts = said.split(' ').skip(2);
+        let (Some(held), Some(status)) = (parts.next(), parts.nth(1)) else {
+            continue;
+        };
         match status.chars().next() {
-            Some('D') => gone.extend(tokens.next().filter(|path| !path.is_empty())),
+            Some('D') => gone.extend(
+                tokens
+                    .next()
+                    .filter(|path| !path.is_empty())
+                    .map(|path| (path, held)),
+            ),
             Some('R' | 'C') => {
                 let (Some(old), Some(new)) = (tokens.next(), tokens.next()) else {
                     break;
@@ -332,7 +418,7 @@ fn removed_paths(changes: &str) -> Vec<&str> {
                 let score: u32 = status[1..].parse().unwrap_or(0);
                 let name = |path: &str| path.rsplit('/').next().map(str::to_owned);
                 if status.starts_with('R') && score < RENAME && name(old) != name(new) {
-                    gone.push(old);
+                    gone.push((old, held));
                 }
             }
             Some(_) => {
@@ -349,6 +435,15 @@ const RENAME: u32 = 50;
 
 /// The file as the version before its removal saved it.
 pub(crate) fn before_removal(root: &Path, removed: &Removed) -> Option<Vec<u8>> {
-    let blob = format!("{}^:./{}", removed.version, removed.path);
-    Git::new(root).read(&["cat-file", "blob", blob.as_str()], &[])
+    Git::new(root).read(&["cat-file", "blob", removed.blob.as_str()], &[])
+}
+
+/// What each of these files held before its removal, by [`Removed::blob`], asked of git all at once. One whose text git
+/// does not give is left out.
+pub(crate) fn before_removals<'a>(
+    root: &Path,
+    removed: impl Iterator<Item = &'a Removed>,
+) -> HashMap<String, Vec<u8>> {
+    let ids = removed.map(|removed| removed.blob.clone()).collect();
+    Git::new(root).blobs(ids).into_iter().collect()
 }

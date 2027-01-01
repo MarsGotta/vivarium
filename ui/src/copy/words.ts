@@ -3,7 +3,7 @@
 // `[=unit:este|esta]` and `say` puts the word, so no sentence of the app names a kind of writing by itself.
 //
 // This file is where the words of a long form narrative are kept: a work with no `species.md` reads them, as it always did.
-// The phone reads it as it is, so it knows nothing of Angular: the Mac puts its own cell under it (`state/words.ts`).
+// The phone reads it as it is, so it knows nothing of Angular: the Mac puts its own cell under it (`state/writing/words.ts`).
 import type { Gender } from '../engine/bindings';
 
 export interface Word {
@@ -78,9 +78,9 @@ const named = ({ singular, plural, gender }: LevelName): Word =>
  * The words of the work that is open: `levels` from the outside in, or none for a work with no `species.md`, which reads as
  * it always did.
  */
-export function speak(species: string | null, levels: readonly LevelName[]): void {
-  const plain = species === 'short-prose' ? { ...BASE, reading: NARRATIVE.reading } : BASE;
-  const base = species === 'long-form-narrative' || species === null ? NARRATIVE : plain;
+export function speak(species: { readonly narrative: boolean; readonly shortTexts: boolean } | null, levels: readonly LevelName[]): void {
+  const plain = species?.shortTexts ? { ...BASE, reading: NARRATIVE.reading } : BASE;
+  const base = !species || species.narrative ? NARRATIVE : plain;
   const [first] = levels;
   const unit = levels.at(-1);
   if (!first || !unit) cell.set(base);

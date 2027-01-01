@@ -18,7 +18,6 @@ export const styleCopy = {
   preferences: {
     title: 'Preferencias',
     get intro() { return say('Lo que has corregido y quieres que se recuerde. Al escribir, revisar o pedir un borrador, la IA lee las reglas del tipo de {=scene} y las sigue.'); },
-    proposals: 'Propuestas',
     proposalHeading: 'Una regla nueva, si la quieres',
     strengthens: 'Refuerza «{rule}»',
     accept: 'Aceptar',
@@ -35,7 +34,6 @@ export const styleCopy = {
     since: 'Desde el {date}',
     times: '{n} correcciones',
     oneTime: '1 corrección',
-    from: '{origin}',
     empty: 'Aún no hay reglas. Se irán proponiendo cuando edites lo que propone la IA antes de aceptarlo, o cuando lo rechaces con un motivo. Tú decides cuáles se quedan.',
   },
   caps: {
@@ -43,7 +41,6 @@ export const styleCopy = {
     intro: 'Lo que no quieres pasar al escribir. Vivarium lo comprueba sin IA y te lo dice en Revisar, con la frase y el párrafo. Nada se bloquea.',
     everywhere: 'Todas mis obras',
     everywhereHint: 'Valen para cada obra; la sección de la obra manda sobre esta.',
-    work: 'Solo en {title}',
     help: 'Cada tope es una fila: eliges de qué es y escribes su valor. Se guarda solo.',
     kinds: {
       sentence: 'Frase media',
@@ -70,8 +67,8 @@ export const styleCopy = {
     dialects2: { '': 'Sin dialecto elegido', neutro: 'Neutro', peninsular: 'Peninsular', rioplatense: 'Rioplatense' },
     scopeLimits: 'Topes de {scope}',
     none: 'Aún no hay topes.',
-    field: 'Topes de {scope}',
     invalid: 'No se ha guardado. {detail}',
+    unread: 'No entiendo estas líneas de voice/caps.md, así que no se aplican:',
     saved: 'Guardado',
   },
   style: {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
-import { VoiceStore } from '../../state/voice.store';
+import { VoiceStore } from '../../state/voice/voice.store';
 
 /** The kind of writing whose voice is shown; a menu only when the space has several. */
 @Component({

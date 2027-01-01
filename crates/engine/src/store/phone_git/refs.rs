@@ -87,10 +87,10 @@ fn update_ref(asked: &Asked<'_>) -> Option<Vec<u8>> {
             reference.delete().ok()?;
         }
     } else {
-        let id = asked.commit_of(words.get(1)?)?;
+        let object = asked.repo.revparse_single(words.get(1)?).ok()?;
         asked
             .repo
-            .reference(words.first()?, id, true, "vivarium")
+            .reference(words.first()?, object.id(), true, "vivarium")
             .ok()?;
     }
     Some(Vec::new())

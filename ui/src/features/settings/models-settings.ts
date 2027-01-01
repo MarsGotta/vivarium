@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, inject, output } from '@angular/cor
 import { KiDivider, KiOption, KiOptionGroup, KiSelect, KiSwitch } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { Effort, Task, TaskRoute } from '../../engine/bindings';
-import { BY_DEFAULT, EFFORT_CHOICES, type ModelGroup, chosen, modelGroups, nameOf, routeEfforts, shown } from '../../rules/task-models';
-import { AgentModelsStore } from '../../state/agent-models.store';
-import { ModelListStore } from '../../state/model-list.store';
-import { SecondReadingStore } from '../../state/second-reading.store';
+import { BY_DEFAULT, EFFORT_CHOICES, type ModelGroup, chosen, modelGroups, nameOf, routeEfforts, shown } from '../../rules/team/task-models';
+import { AgentModelsStore } from '../../state/team/agent-models.store';
+import { ModelListStore } from '../../state/team/model-list.store';
+import { SecondReadingStore } from '../../state/review/second-reading.store';
 import { HealthSettings } from './health-settings';
 import { Wait } from '../../shared/wait';
 

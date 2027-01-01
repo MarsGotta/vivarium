@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, signal, viewChild } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import type { GuideItemView, GuideView, SpaceDocument } from '../../engine/bindings';
-import { PracticeStore } from '../../state/practice.store';
-import { SpaceStore } from '../../state/space.store';
+import type { GuideItemView, GuideView } from '../../engine/bindings';
+import { PracticeStore } from '../../state/voice/practice.store';
+import { SpaceStore } from '../../state/library/space.store';
 import { DocNotes } from './doc-notes';
 import { GuideChecklist, GuideFocus, GuideHistory, GuideQuote, GuideSecond } from './guide-parts';
 
@@ -11,7 +11,7 @@ import { GuideChecklist, GuideFocus, GuideHistory, GuideQuote, GuideSecond } fro
  * The practice guide's Vista, as DocGuia draws it: what the author practises now with how it is not done and how it is, in
  * how many of the last parts the log says it was worked on and «Dar por asentado»; what else is practised; a reader's words;
  * «Antes de publicar, mírate esto», the list that also shows in Revisar; and «Lo que ya tienes». Every part is the author's own
- * paragraph: a double click edits it in place. Its inputs are the API the practice screen calls it with.
+ * paragraph: a press writes in it where it is. Its inputs are the API the practice screen calls it with.
  */
 @Component({
   selector: 'vv-doc-guide-view',
@@ -52,8 +52,6 @@ import { GuideChecklist, GuideFocus, GuideHistory, GuideQuote, GuideSecond } fro
   styleUrl: './doc-guide-view.css',
 })
 export class DocGuideView {
-  /** The document of the author space it shows: the practice guide. */
-  readonly document = input<SpaceDocument>('practiceGuide');
   /** What the engine read in the guide for its view. */
   readonly view = input.required<GuideView>();
   /** When the guide's last saved version was made, in seconds since 1970. */

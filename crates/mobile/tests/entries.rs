@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
@@ -24,6 +24,8 @@ const CANON_FILE: &str = "tidewater/canon/noche-de-las-luces.md";
 /// The line of the canon document nobody marks, which the fake attributes to «Narradora».
 const OPEN_LINE: &str = "l0003";
 const NAME: &str = "iPad de prueba";
+/// Only a guard against a hang: what is waited for comes long before, also with the machine busy.
+const HUNG: Duration = Duration::from_secs(120);
 
 /// The fake Claude Code is one folder on the test process's PATH, so the tests that use it take turns.
 static TURNS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -65,10 +67,10 @@ fn fake_claude() -> Failing<&'static Path> {
     if let Some(folder) = FAKE.get() {
         return Ok(folder);
     }
-    let folder = tempfile::Builder::new()
-        .prefix("vivarium-fake-claude-")
-        .tempdir()?
-        .keep();
+    // It outlives every test of this binary, so it is in Cargo's folder for them and each run makes it anew.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fake-claude-entries");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder)?;
     let shell = write_fake(&folder)?;
     // SAFETY: set once, before any thread of this test binary reads them for a run; every test that needs them takes a turn.
     unsafe {
@@ -159,7 +161,7 @@ fn hub_of(engine: &Engine, folder: &Path) -> Failing<Hub> {
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine.clone())),
+        host: Some(Arc::new(engine.clone())),
     })?)
 }
 
@@ -172,7 +174,8 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Failing<String> {
     let code = payload.encode()?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits);
                 hub.confirm_pairing();
@@ -321,7 +324,8 @@ fn text_files(root: &Path) -> Failing<Files> {
 
 /// What the fake wrote down of the run, once it did, within a deadline.
 async fn written_by_the_fake(file: &Path) -> Failing<String> {
-    for _ in 0..100 {
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
         if let Ok(text) = std::fs::read_to_string(file) {
             return Ok(text);
         }
@@ -422,7 +426,8 @@ fn line_of<'a>(lines: &'a Value, id: &str) -> Option<&'a Value> {
 /// Follows the attribution the way the phone does, until it ended. Returns every answer it saw.
 async fn followed(world: &World) -> Failing<Vec<Value>> {
     let (mut seen, mut answers) = (0_u64, Vec::new());
-    for _ in 0..40 {
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
         let reply = ask(world, &attribution_call(seen), false).await?;
         assert_eq!(reply["type"], "attribution", "{reply}");
         seen = reply["version"].as_u64().ok_or("no version")?;
@@ -430,6 +435,8 @@ async fn followed(world: &World) -> Failing<Vec<Value>> {
         if reply["running"] == false && reply["stage"].is_string() {
             return Ok(answers);
         }
+        // The Mac answers at once while its run has not started yet.
+        tokio::time::sleep(Duration::from_millis(25)).await;
     }
     Err("the attribution did not end".into())
 }

@@ -1,0 +1,28 @@
+@if (headed()) {
+  <div class="level-row level-heads" aria-hidden="true">
+    <span>{{ copy.name }}</span><span>{{ copy.plural }}</span><span>{{ copy.says }}</span><span></span>
+  </div>
+}
+@for (draft of levels(); track $index; let at = $index; let last = $last) {
+  <div class="level-row">
+    <input #one class="level-name" [attr.aria-label]="copy.name" [value]="draft.singular" [placeholder]="copy.example"
+      autocomplete="off" (input)="name(at, one.value)" (change)="committed.emit()" />
+    <input #many class="level-plural" [attr.aria-label]="copy.plural" [value]="draft.plural" [placeholder]="copy.examples"
+      autocomplete="off" (input)="plural(at, many.value)" (change)="committed.emit()" />
+    <vv-segments class="level-says" [segments]="genders" [value]="draft.gender === 'feminine' ? 'feminine' : 'masculine'" [label]="copy.how"
+      (chosen)="gender(at, $event); committed.emit()" />
+    @if (!last || (!headed() && levels().length > 1)) {
+      <ki-icon-button variant="quaternary" size="xs" [label]="copy.remove" (click)="removed.emit(at)"><ki-icon name="x" /></ki-icon-button>
+    } @else {
+      <span></span>
+    }
+  </div>
+}
+@if (proposing()) { <p class="vv-meta">{{ copy.proposed }}</p> }
+@if (taken()) { <ki-alert tone="warning">{{ taken() }}</ki-alert> }
+<div class="level-foot">
+  @if (more()) {
+    <button type="button" class="level-add" (click)="added.emit()"><ki-icon name="plus" aria-hidden="true" />{{ addLabel() || copy.add }}</button>
+  }
+  <span class="vv-meta" aria-live="polite">{{ copy.reads }} {{ reads() }}</span>
+</div>

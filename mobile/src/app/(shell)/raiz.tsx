@@ -1,5 +1,5 @@
-import { RootPage } from '../../screens/RootPage';
-import { ReadFrame } from '../../screens/ReadFrame';
+import { RootPage } from '../../features/roots/RootPage';
+import { ReadFrame } from '../../features/roots/ReadFrame';
 import { RootGaps } from '../../ui/skeletons';
 
 export default function Screen() {
