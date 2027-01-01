@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, re
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
-import { type ChangeRow, changeParagraphs, changeWhen, destinationOf, joinedFrom } from '../../rules/cloud';
-import { CloudStore } from '../../state/cloud.store';
+import { asRead, type ChangeRow, changeWhen, changeWords, destinationOf, joinedFrom, openWords, removedWhy } from '../../rules/cloud/cloud';
+import { CloudStore } from '../../state/cloud/cloud.store';
 import { CloudOpener } from './cloud-opener';
 
-/** The detail of one change at the right: what was added and taken out, «Abrir» and «Ver versiones», or «Recuperar el árbol». */
+/** The detail of one change at the right: what was added and taken out, «Abrir la parte» and «Ver versiones», or «Recuperar el árbol». */
 @Component({
   selector: 'vv-cloud-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +25,7 @@ export class CloudDetail {
     const { at, device } = this.row();
     return `${device} · ${changeWhen(at, this.cloud.now())}`;
   });
+  protected readonly why = computed(() => removedWhy(this.row()));
   /** A deleted tree that can still come back. */
   protected readonly deleted = computed(() => {
     const folder = this.row().removedTree;
@@ -35,16 +36,14 @@ export class CloudDetail {
     loader: ({ params }) => this.engine.cloudChange(params.id, params.path),
   });
   protected readonly failed = computed(() => this.detail.error() !== undefined);
-  protected readonly paragraphs = computed(() => {
-    if (!this.detail.hasValue()) return null;
-    const { before, after } = this.detail.value();
-    return before === null && after === null ? null : changeParagraphs(before, after);
-  });
+  protected readonly changed = computed(() => (this.detail.hasValue() ? changeWords(this.row(), this.detail.value()) : null));
   /** Of a joined text: each new paragraph and where it came from. */
   protected readonly joined = computed(() => (this.detail.hasValue() ? this.detail.value().joined : []));
   protected readonly from = joinedFrom;
-  protected readonly unread = computed(() => this.detail.hasValue() && this.paragraphs() === null);
+  protected readonly asRead = asRead;
+  protected readonly unread = computed(() => this.detail.hasValue() && this.changed() === null);
   protected readonly to = computed(() => destinationOf(this.row().path));
+  protected readonly open = computed(() => openWords(this.row()));
   protected readonly versioned = computed(() => {
     const kind = this.to()?.kind;
     return kind === 'branch' || kind === 'document';

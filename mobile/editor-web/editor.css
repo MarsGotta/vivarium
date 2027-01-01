@@ -1,4 +1,4 @@
-/* The writing page of P5 (design/mobile/iPhoneEscribir): paper, Literata 18 over 30, 14 between paragraphs. The colours come from the
+/* The writing page of P5 (design/mobile/iPhoneEscribir.dc.html): paper, Literata 18 over 30, 14 between paragraphs. The colours come from the
    same tokens as the app (`src/theme/vivarium-tokens.json`), prepended by the build; this file holds only what the page draws. */
 html, body { margin: 0; padding: 0; background: var(--vv-paper); color: var(--vv-ink); }
 body { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
@@ -61,7 +61,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; over
 /* A tree that goes without underlines: its misspellings stay marked for Revisar and nothing shows in the text. */
 .vv-no-underlines .vv-spell { text-decoration: none; }
 .vv-unknown-name { text-decoration: underline dashed var(--vv-ink-4) 1px; text-underline-offset: 4px; }
-.vv-norm-current { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; padding: 1px 2px; }
+/* The slip «Uno a uno» is on: the outline takes no room, so the words of its line stay where they were, as on the Mac. */
+.vv-norm-current { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; padding: 1px 0; }
 
 /* The reading form of a chart, a figure and a form. */
 .vv-prose .vv-reading { margin: 0 0 14px; font-family: var(--vv-font-ui); font-size: 15px; line-height: 22px; }

@@ -1,8 +1,8 @@
 // Her words as the screen shows them, read only when she sends a message: nothing here runs while she types.
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
-import { findQuote } from '../rules/find-quote';
-import type { EditorWords } from '../rules/screen';
+import { findQuote } from '../rules/writing/find-quote';
+import type { EditorWords } from '../rules/shell/screen';
 import { hasWords, positionOfOffset, wordsOf } from './block-text';
 import { PASSAGE_MARK } from './passage-mark';
 

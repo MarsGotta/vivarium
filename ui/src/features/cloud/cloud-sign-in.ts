@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { KiButton, KiSpinner } from '@kimen/angular';
+import { KiButton, KiIcon, KiSpinner } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { CloudGithubStore } from '../../state/cloud-github.store';
+import { CloudGithubStore } from '../../state/cloud/cloud-github.store';
 
 /** «Entra en GitHub»: the code she types in the browser, how the wait goes and what to do when it ends badly. */
 @Component({
   selector: 'vv-cloud-sign-in',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiSpinner],
+  imports: [KiButton, KiIcon, KiSpinner],
   templateUrl: './cloud-sign-in.html',
   styleUrl: './cloud-sign-in.css',
 })
@@ -24,14 +24,15 @@ export class CloudSignIn {
   protected readonly lines = computed(() => this.bringing()
     ? [this.copy.accountBring, this.copy.typeCode, this.copy.allowBring]
     : [this.copy.account, this.copy.typeCode, this.copy.allow]);
-  /** How it ended, when it did not let her in. */
+  /** How it ended, when it did not let her in: a code that no longer works is told by the code itself. */
   protected readonly ended = computed(() => {
     const words = this.copy;
+    const refused = (why: string) => ({ code: '', title: words.refused, why, action: words.again });
     switch (this.github.signIn().type) {
-      case 'codeExpired': return { title: words.expired, why: words.expiredWhy, action: words.another };
-      case 'noPermission': return { title: words.refused, why: words.refusedWhy, action: words.again };
-      case 'offline': return { title: words.refused, why: es.cloud.refusal.offline, action: words.again };
-      case 'failed': return { title: words.refused, why: '', action: words.again };
+      case 'codeExpired': return { code: this.github.lastCode(), title: '', why: words.expiredWhy, action: words.another };
+      case 'noPermission': return refused(words.refusedWhy);
+      case 'offline': return refused(es.cloud.refusal.offline);
+      case 'failed': return refused('');
       default: return null;
     }
   });

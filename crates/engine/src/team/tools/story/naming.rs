@@ -1,0 +1,79 @@
+//! How the author's own documents name a branch: a heading of the outline, the title of a decision or a
+//! heading of the working notes says «Parte 2», «8 (II)» or «Capítulo 8 · Parte (II)» for the same one.
+
+use vivarium_core::{bare, roman};
+
+use crate::team::tools::story::facts::BranchFact;
+
+/// The words of a heading or a label, folded, with a roman numeral read as the number it is: «Parte
+/// (II)» and «Parte 2» say the same.
+pub(crate) fn words(text: &str) -> Vec<String> {
+    bare(text)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            (1..=60)
+                .find(|number| roman(*number).eq_ignore_ascii_case(word))
+                .map_or_else(|| word.to_owned(), |number| number.to_string())
+        })
+        .collect()
+}
+
+/// Whether `label` stands in `text`, one word after another.
+pub(crate) fn holds(text: &[String], label: &[String]) -> bool {
+    !label.is_empty() && text.windows(label.len()).any(|at| at == label)
+}
+
+/// The ways of naming one branch that say which one it is.
+pub(crate) struct Naming {
+    ways: Vec<Vec<String>>,
+}
+
+impl Naming {
+    /// The names of the branch at `at`: its number with that of the branch around it, since every one of
+    /// those has a «Parte (I)», and its own label when it has a title or no number tells it.
+    pub(crate) fn of(facts: &[BranchFact], at: usize) -> Self {
+        let node = &facts[at].node;
+        let around = node.parent.and_then(|parent| facts.get(parent));
+        let numbers = around
+            .and_then(|around| around.node.number)
+            .zip(node.number);
+        let mut ways = Vec::new();
+        if let Some((outer, mine)) = numbers {
+            let mut whole = vec![outer.to_string()];
+            whole.extend(words(&node.level.label_for(mine)));
+            ways.extend([vec![outer.to_string(), mine.to_string()], whole]);
+        }
+        if node.title.is_some() || ways.is_empty() {
+            ways.push(words(&node.label));
+        }
+        Self { ways }
+    }
+
+    /// Whether `text` names the branch.
+    pub(crate) fn is_in(&self, text: &str) -> bool {
+        let text = words(text);
+        self.ways.iter().any(|way| holds(&text, way))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_part_is_told_from_the_part_of_the_same_number_in_another_chapter() {
+        let naming = Naming {
+            ways: vec![
+                vec!["8".into(), "2".into()],
+                vec!["8".into(), "parte".into(), "2".into()],
+            ],
+        };
+        for text in ["8 (II): la llave", "Capítulo 8 · Parte (II)", "En el 8.2"] {
+            assert!(naming.is_in(text), "{text}");
+        }
+        for text in ["9 (II): la llave", "Capítulo 8", "8 (I)", "Parte (II)"] {
+            assert!(!naming.is_in(text), "{text}");
+        }
+    }
+}

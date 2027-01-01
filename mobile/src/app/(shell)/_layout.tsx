@@ -2,25 +2,28 @@
 // navigator in one place: the sidebar is a column beside it and the tab bar its own bar, so a window that crosses the breakpoint (Split
 // View, Slide Over, Stage Manager, an iPhone turned on its side) keeps every screen mounted, and the writing screen keeps its editor with
 // what she typed and has not saved yet, her selection and her undo history.
+import { barView } from '@ui/rules/cloud/cloud';
 import { Tabs, router, useSegments } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 
-import { useCloud } from '../../lib/cloud-context';
-import { useSpace } from '../../lib/space-context';
-import { useFollowWork } from '../../lib/use-follow-work';
-import { useNarrative } from '../../lib/use-narrative';
-import { rowWord } from '../../model/cloud';
-import { ArrivalNotice } from '../../review/arrivals';
-import { shellFor } from '../../model/layout';
-import { chooseSidebar, modeAfter, phoneTab, showsTabs, sidebarShown, type SideChoice } from '../../model/shell';
-import { SidebarBranches } from '../../screens/Branches';
-import { SidebarNotebook } from '../../screens/Cuaderno';
-import { SidebarRoots } from '../../screens/Roots';
-import { SideTreePages } from '../../screens/TreePages';
-import { PhoneTabBar } from '../../shell/phone';
-import { SideProvider } from '../../shell/side';
-import { Sidebar, type Mode } from '../../shell/wide';
+import { useCloud } from '../../features/cloud/cloud-context';
+import { useSpace } from '../../space/space-context';
+import { useFollowWork } from '../../space/use-follow-work';
+import { useNarrative } from '../../space/use-narrative';
+import { rowWord } from '../../features/cloud/cloud-model';
+import { ArrivalNotice } from '../../features/writing/arrivals';
+import { shellFor } from '../../platform/layout';
+import { chooseSidebar, modeAfter, phoneTab, showsTabs, sidebarShown, type SideChoice } from '../../shell/shell';
+import { SidebarBranches } from '../../features/tree/Branches';
+import { SidebarNotebook } from '../../features/notebook/Cuaderno';
+import { SidebarRoots } from '../../features/roots/Roots';
+import { SideTreePages } from '../../features/tree/TreePages';
+import { WaitingWords } from '../../features/writing/WaitingWords';
+import { OverFoot } from '../../ui/foot';
+import { PhoneTabBar } from '../../shell/tab-bar';
+import { SideProvider } from '../../ui/side';
+import { Sidebar, type Mode } from '../../shell/sidebar';
 import { paletteFor, useScheme } from '../../theme/palette';
 import { AfterPaint, SidebarGaps } from '../../ui/skeletons';
 
@@ -66,6 +69,7 @@ export default function ShellLayout() {
             mode={mode}
             onMode={setMode}
             onHide={() => setChoice((was) => chooseSidebar(was, here, false, story))}
+            cloud={{ icon: barView(status)?.icon ?? 'cloud', word: rowWord(status).word }}
           >
             {mode === 'ramas' ? <SidebarBranches /> : null}
             {mode === 'raices' ? (
@@ -78,6 +82,7 @@ export default function ShellLayout() {
         ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Tabs
+            backBehavior="history"
             screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: paletteFor(scheme).window } }}
             tabBar={(props) => {
               const route = props.state.routes[props.state.index]?.name ?? 'ramas';
@@ -111,7 +116,10 @@ export default function ShellLayout() {
             <Tabs.Screen name="copia" options={{ href: null }} />
             <Tabs.Screen name="plantillas" options={{ href: null }} />
           </Tabs>
-          <ArrivalNotice />
+          <OverFoot>
+            <WaitingWords />
+            <ArrivalNotice />
+          </OverFoot>
         </View>
       </View>
     </SideProvider>

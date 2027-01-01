@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signa
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import { markdownLine } from '../../rules/markdown';
-import { counted } from '../../rules/voice';
-import { VoiceStore } from '../../state/voice.store';
+import { counted } from '../../rules/voice/voice';
+import { VoiceStore } from '../../state/voice/voice.store';
 import { VoiceIdealEditor } from './voice-ideal';
 import { VoiceTraitPane } from './voice-trait';
+import { Segments, type Segment } from '../../shared/segments';
 
 /**
  * A voice edited in its own view: at the left the traits (or the two halves of the ideal one), at the right the open one.
@@ -14,13 +15,14 @@ import { VoiceTraitPane } from './voice-trait';
 @Component({
   selector: 'vv-voice-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, VoiceIdealEditor, VoiceTraitPane],
+  imports: [KiButton, KiIcon, Segments, VoiceIdealEditor, VoiceTraitPane],
   templateUrl: './voice-editor.html',
   styleUrls: ['./voice-common.css', './voice-editor.css'],
 })
 export class VoiceEditor {
   protected readonly voice = inject(VoiceStore);
   protected readonly copy = es.voice;
+  protected readonly voices: readonly Segment<'current' | 'ideal'>[] = [{ value: 'current', label: es.voice.current }, { value: 'ideal', label: es.voice.ideal }];
   protected readonly line = markdownLine;
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly page = this.voice.page;
@@ -30,7 +32,10 @@ export class VoiceEditor {
   });
   protected readonly dragged = signal<number | null>(null);
   protected readonly over = signal<number | null>(null);
-  protected readonly marked = computed(() => counted(this.kind()?.passages.length ?? 0, this.copy.oneMarked, this.copy.nMarked));
+  protected readonly marked = computed(() => {
+    const passages = this.kind()?.passages.length ?? 0;
+    return passages ? counted(passages, this.copy.oneMarked, this.copy.nMarked) : '';
+  });
 
   protected seg(at: 'current' | 'ideal'): void {
     const kind = this.kind()?.id;

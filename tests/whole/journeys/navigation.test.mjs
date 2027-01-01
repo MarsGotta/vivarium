@@ -6,6 +6,8 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { CHAPTER_5 } from '../support/paths.mjs';
+import { chooseFromRootMenu } from '../support/root-actions.mjs';
+import { NORA, inRoots, openRoot } from '../support/roots.mjs';
 import { chooseFromSpaceMenu, eventually, openBranch, openView, page, showsPhrase } from '../support/ui.mjs';
 import { PART_2_ID, chooseFromBranchMenu, openBranchMenu, withWork } from '../support/workspace-shell.mjs';
 
@@ -51,4 +53,17 @@ test('navigation-3 · «Atrás» right after deleting the open part passes over 
   await eventually(() => page(browser, 'editor'), (seen) => seen.exists && seen.title === 'Parte (I)', { message: 'its neighbour, part 1, open' });
   await page(browser, 'click', 'Atrás', 'titleBar');
   await eventually(() => mapShown(browser), Boolean, { message: 'one «Atrás» passing over the deleted part and over part 1, where the author is, to the map' });
+}));
+
+test('navigation-3 · «Atrás» passes over a root deleted since, and says nothing of it', () => inRoots(async (browser, space) => {
+  await openView(browser, 'Mapa');
+  await eventually(() => mapShown(browser), Boolean, { message: 'the map' });
+  await openRoot(browser, 'Nora Vance');
+  await openRoot(browser, 'Iris Calloway');
+  await chooseFromRootMenu(browser, 'Nora Vance', 'Eliminar…');
+  await page(browser, 'click', 'Eliminar', 'dialog');
+  await eventually(() => !existsSync(path.join(space, NORA)), Boolean, { message: 'Nora deleted' });
+  await page(browser, 'click', 'Atrás', 'titleBar');
+  await eventually(() => mapShown(browser), Boolean, { message: 'one «Atrás» passing over the deleted root to the map' });
+  assert.equal(await browser.execute(() => document.body.innerText.includes('No se ha podido abrir')), false, 'no notice about a place she did not ask for');
 }));

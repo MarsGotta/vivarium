@@ -20,7 +20,7 @@ In an installment work you can also give an approved part a day, with «Poner fe
 ## Publish one part (installments)
 
 1. Open the part and press «Marcar como publicada» (mark as published). A window opens.
-2. Copy the text with the button there, or with ⇧⌘C. A notice says it was copied and how many minutes it takes to read.
+2. Copy the text with the button there. A notice says it was copied and how many minutes it takes to read.
 3. Paste it where you publish. If there is a header image, «Mostrar en el Finder» shows it so you can upload it.
 4. Back in Vivarium, press «Marcar como publicada». The facts that came from this part become settled and the [cycle close](assistants.md#closing-a-cycle) opens.
 
@@ -28,7 +28,7 @@ Open comments are listed but do not stop you. The words on these buttons follow 
 
 ## What goes into the copy
 
-Prose, headings, lists, quotes, verse and scene breaks go out. Comments and blocks marked «Solo para mí» never do. Whether tables, images, code and charts go out depends on «Al publicar» in tree settings: «Todo» (everything) or «Solo el texto» (text only). You can also let a single block out with «Que salga». When something is left out of the copy, the notice names it.
+Prose, headings, lists, quotes, verse and scene breaks go out. Comments and blocks marked «Solo para mí» never do. Whether tables, images, code and charts go out depends on «Al publicar» in tree settings: «Todo» (everything) or «Solo el texto» (text only). A table or a block of code that would stay behind can go out by itself, with «Que salga» in its menu; an image, a file or a chart cannot. When something is left out of the copy, the notice names it.
 
 ## HTML and PDF of a part
 
@@ -57,4 +57,4 @@ Closing a cycle puts your notes in order after a part: what changed in the roots
 
 ## The calendar
 
-For installment works, «Calendario» shows the parts by «Mes» (month) or «Lista» (list). Drag a part to change its day. «Copiar para publicar» copies it from there, and once published you can note its link.
+For installment works, «Calendario» shows the parts by «Mes» (month) or «Lista» (list). Drag a part to change its day. If that would change the order of publication, it asks whether to move only that part or the ones behind it too. «Copiar para publicar» copies it from there, and once published you can note its link and the day it went out.

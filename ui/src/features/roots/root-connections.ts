@@ -1,16 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { es, fill } from '../../copy/es';
 import type { RootMentions } from '../../engine/bindings';
-import { chapterStrip, mentionTally, placesLine, type Presence } from '../../rules/connections';
-import { type Change, changesOf, knownBy } from '../../rules/root-page';
-import { RootPageStore } from '../../state/root-page.store';
-import { RootStore } from '../../state/root.store';
-import { WorkStore } from '../../state/work.store';
+import { chapterStrip, mentionTally, placesLine, type Presence } from '../../rules/roots/connections';
+import { type Change, changesOf, knownBy } from '../../rules/roots/root-page';
+import { RootPageStore } from '../../state/roots/root-page.store';
+import { RootStore } from '../../state/roots/root.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { RailRelations } from './page/rail-relations';
 import { RootKept } from './root-kept';
 
 /**
- * The column of connections of a root's page (PropPersonaje): its relations (with whom, their label and how many scenes), what it
+ * The column of connections of a root's page (Raiz): its relations (with whom, their label and how many scenes), what it
  * knows, where it appears and its source. Links to places, objects and secrets show in the card, where the fields name them.
  */
 @Component({
@@ -26,11 +27,12 @@ export class RootConnections {
   /** The occurrences of the root's name, when they are read already. */
   readonly mentions = input<RootMentions | null>(null);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly roots = inject(RootStore);
   private readonly page = inject(RootPageStore);
   protected readonly side = es.rootPage.side;
   protected readonly copy = es.roots.connections;
-  protected readonly stripLabel = computed(() => (this.work.work()?.installments === false ? this.copy.stripLabelTogether : this.copy.stripLabel));
+  protected readonly stripLabel = computed(() => (this.openWork.work()?.installments === false ? this.copy.stripLabelTogether : this.copy.stripLabel));
 
   /** «Cómo cambia»: everything that holds from a branch on, in the order of the work. */
   protected readonly changes = computed<Change[]>(() => changesOf({
@@ -58,7 +60,7 @@ export class RootConnections {
     if (change.property) this.page.select(change.property);
   }
 
-  private readonly nodes = computed(() => this.work.work()?.nodes ?? []);
+  private readonly nodes = computed(() => this.openWork.work()?.nodes ?? []);
   private readonly branchIds = computed(() => (this.mentions()?.rows ?? []).map((row) => row.branchId));
   protected readonly strip = computed(() => chapterStrip(this.nodes(), new Set(this.branchIds())));
   protected readonly appears = computed(() => {

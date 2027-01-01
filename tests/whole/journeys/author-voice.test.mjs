@@ -1,8 +1,9 @@
 // gdd:voice-1, voice-2, voice-3, voice-4, voice-5, voice-6, voice-7, voice-8, voice-9
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { waitForText } from '../support/claude-review.mjs';
 import { accept, action, closeWords, FINISH, later, pending, publish, ROOT_FILE, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { answer, askToClose, KEEP_WRITING, stillOpen, waitForQuestion } from '../support/forms.mjs';
@@ -13,7 +14,7 @@ import { openSection } from '../support/settings.mjs';
 import { closeWork, eventually, page, waitForLibrary } from '../support/ui.mjs';
 import {
   CURRENT, DECLARED, DISTANCE, GAP, IDEAL, INDEX, LOG, LOG_LINES, logOf, makeVoiceSpace, launchVoice, openVoice,
-  escapeVoice, fieldWords, PARAGRAPH, PASSAGES, PLACE, pressIn, TODAY, TRAITS, VOICE_FILES, writeInField, writeVoice,
+  escapeVoice, fieldWords, nameTrait, PARAGRAPH, PASSAGES, PLACE, pressIn, TODAY, TRAITS, VOICE_FILES, writeInField, writeVoice,
 } from '../support/voice.mjs';
 
 const outsideVivarium = (diff) => diff.split('\n').filter((line) => line && !line.includes('.vivarium'));
@@ -22,6 +23,8 @@ const settings = (space) => JSON.parse(readFileSync(path.join(space, '.vivarium/
 const decisions = (space) => decisionLines(space).map(JSON.parse);
 const TRAIT = 'Cortas la explicación después del gesto.';
 const QUOTE = 'con las manos hundidas en el chaquetón, y Nora contaba';
+const DECLARE = 'Lo que declaras para tu voz ideal';
+const IN_NO_FILE = 'Lo que has escrito en Tu voz se perderá si cierras Vivarium ahora.';
 
 async function withVoiceApp(options, run) {
   const space = makeVoiceSpace(options);
@@ -122,43 +125,155 @@ test('P14 · a trait is written like a document, saves by itself, is removed onl
   await eventually(() => text(space, CURRENT), (source) => source === written, { message: '⌘Z puts it back' });
 }));
 
+/** Opens the first trait of the voice and presses the button of «Así suena» that says `words`. */
+async function fromTheFirstTrait(browser, words) {
+  await openVoice(browser);
+  await pressIn(browser, 'Editar la voz actual');
+  await pressIn(browser, words);
+}
+
+test('P14 · a passage she pastes into a saved trait is kept with it', () => withVoiceApp({}, async ({ browser, space }) => {
+  await fromTheFirstTrait(browser, 'Pegar texto');
+  await eventually(() => browser.execute((words) => {
+    const field = document.querySelector('vv-voice-passage-add textarea[aria-label="Texto del pasaje"]');
+    if (field) field.value = words;
+    return Boolean(field);
+  }, 'La barca golpeaba el muelle, y nadie la miraba.'), Boolean, { message: 'the field for the text' });
+  await pressIn(browser, 'Añadir', 'vv-voice-passage-add');
+  await eventually(() => text(space, CURRENT), (source) => source.includes('La barca golpeaba el muelle, y nadie la miraba.'), { message: 'the pasted passage' });
+}));
+
+test('P14 · a pasted passage that cannot be saved stays where she pasted it, and is added as soon as it can be', () => withVoiceApp({}, async ({ browser, space }) => {
+  const folder = path.dirname(path.join(space, CURRENT));
+  const pasted = 'La campana sonó una sola vez.';
+  const field = () => browser.execute(() => document.querySelector('vv-voice-passage-add textarea')?.value ?? null);
+  await fromTheFirstTrait(browser, 'Pegar texto');
+  await eventually(() => browser.execute((words) => {
+    const box = document.querySelector('vv-voice-passage-add textarea');
+    if (box) box.value = words;
+    return Boolean(box);
+  }, pasted), Boolean, { message: 'the field for the text' });
+  chmodSync(folder, 0o555);
+  try {
+    await pressIn(browser, 'Añadir', 'vv-voice-passage-add');
+    await waitForText(browser, 'No se pudo leer o guardar tu voz.');
+    assert.equal(await field(), pasted);
+    assert.equal(text(space, CURRENT), VOICE_FILES[CURRENT]);
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+  await pressIn(browser, 'Añadir', 'vv-voice-passage-add');
+  await eventually(() => text(space, CURRENT), (source) => source.includes(pasted), { message: 'the pasted passage' });
+  await eventually(field, (value) => value === null, { message: 'the card closes once it is in the file' });
+}));
+
+test('P14 · the sentence the arrows are on stays in sight in «Añadir un pasaje», so ↵ takes the one she reads', () => withVoiceApp({}, async ({ browser }) => {
+  await fromTheFirstTrait(browser, 'Añadir un pasaje');
+  await eventually(() => browser.execute(() => {
+    const field = document.querySelector('vv-voice-passage-add input');
+    if (!field) return false;
+    field.value = 'a';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }), Boolean, { message: 'the search field' });
+  const found = await eventually(() => browser.execute(() => document.querySelectorAll('vv-voice-passage-add [role="option"]').length), (count) => count > 8, { message: 'sentences enough to pass the list' });
+  await browser.execute((times) => {
+    const field = document.querySelector('vv-voice-passage-add input');
+    for (let at = 0; at < times; at += 1) field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  }, found - 1);
+  await eventually(() => browser.execute(() => {
+    const list = document.querySelector('vv-voice-passage-add [role="listbox"]').getBoundingClientRect();
+    const lit = document.querySelector('vv-voice-passage-add [role="option"][aria-selected="true"]').getBoundingClientRect();
+    return { last: document.querySelector('vv-voice-passage-add [role="option"]:last-child').getAttribute('aria-selected'), inSight: lit.top >= list.top - 1 && lit.bottom <= list.bottom + 1 };
+  }), ({ last, inSight }) => last === 'true' && inSight, { message: 'the last sentence, lit and in sight' });
+}));
+
 test('P14 · what the author declares is saved by itself, and not over what the file has come to say', () => withVoiceApp({}, async ({ app, browser, space }) => {
   await openVoice(browser);
   await pressIn(browser, 'Editar la voz ideal');
-  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final no se explique.');
+  await writeInField(browser, DECLARE, 'Que el final no se explique.');
   await eventually(() => text(space, IDEAL), (source) => source === VOICE_FILES[IDEAL].replace(DECLARED, 'Que el final no se explique.'), { message: 'saved' });
   const outside = text(space, IDEAL).replace('Que el final no se explique.', 'Que los silencios digan.');
   // Saved whole, as an editor saves: a file read half written is another case.
   writeFileSync(path.join(space, `${IDEAL}.tmp`), outside);
   renameSync(path.join(space, `${IDEAL}.tmp`), path.join(space, IDEAL));
-  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final calle.');
+  await writeInField(browser, DECLARE, 'Que el final calle.');
   await waitForText(browser, 'Ahora dice: «Que los silencios digan.»');
   assert.equal(text(space, IDEAL), outside);
-  assert.equal(await fieldWords(browser, 'Lo que declaras para tu voz ideal'), 'Que el final calle.', 'her words stay');
+  assert.equal(await fieldWords(browser, DECLARE), 'Que el final calle.', 'her words stay');
   // They are in no file: closing the app asks before losing them, and shows where they are.
   await escapeVoice(browser);
   await askToClose(browser);
   const question = await waitForQuestion(browser);
-  assert.equal(question.body, 'Lo que has escrito en Tu voz se perderá si cierras Vivarium ahora.');
+  assert.equal(question.body, IN_NO_FILE);
   // Also when she was told while still typing: what she typed before being told is not put over the file by leaving.
   assert.equal(text(space, IDEAL), outside);
   await answer(browser, KEEP_WRITING);
-  await eventually(() => fieldWords(browser, 'Lo que declaras para tu voz ideal').catch(() => null), (words) => words === 'Que el final calle.', { message: 'back at her words' });
+  await eventually(() => fieldWords(browser, DECLARE).catch(() => null), (words) => words === 'Que el final calle.', { message: 'back at her words' });
   assert.ok(stillOpen(app), 'the app stays open');
-  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final calle y escuche.');
+  await writeInField(browser, DECLARE, 'Que el final calle y escuche.');
   await eventually(() => text(space, IDEAL), (source) => source.includes('Que el final calle y escuche.'), { message: 'writing again puts hers over it' });
+}));
+
+test('P14 · what she writes in her voice and cannot be saved is asked about on closing, and is saved as soon as it can be', () => withVoiceApp({}, async ({ app, browser, space }) => {
+  const folder = path.dirname(path.join(space, IDEAL));
+  await openVoice(browser);
+  await pressIn(browser, 'Editar la voz ideal');
+  chmodSync(folder, 0o555);
+  try {
+    await writeInField(browser, DECLARE, 'Que el final calle.');
+    await waitForText(browser, 'No se pudo leer o guardar tu voz.');
+    await askToClose(browser);
+    assert.equal((await waitForQuestion(browser)).body, IN_NO_FILE);
+    await answer(browser, KEEP_WRITING);
+    assert.ok(stillOpen(app), 'the app stays open');
+    assert.equal(text(space, IDEAL), VOICE_FILES[IDEAL]);
+    await escapeVoice(browser);
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+  await pressIn(browser, 'Editar la voz ideal');
+  await eventually(() => fieldWords(browser, DECLARE), (words) => words === 'Que el final calle.', { message: 'her words are there' });
+  await eventually(() => text(space, IDEAL), (source) => source === VOICE_FILES[IDEAL].replace(DECLARED, 'Que el final calle.'), { message: 'and are saved with nothing more from her' });
+}));
+
+test('P14 · what she writes in a trait with no name yet is there when she comes back, closing asks about it, and its name saves it', () => withVoiceApp({ voice: false }, async ({ app, browser, space }) => {
+  await openVoice(browser);
+  await pressIn(browser, 'Escribir el primer rasgo');
+  await writeInField(browser, 'Cómo es', 'Dejo el gesto solo.');
+  await askToClose(browser);
+  assert.equal((await waitForQuestion(browser)).body, IN_NO_FILE);
+  await answer(browser, KEEP_WRITING);
+  assert.ok(stillOpen(app), 'the app stays open');
+  await escapeVoice(browser);
+  await pressIn(browser, 'Escribir el primer rasgo');
+  await eventually(() => fieldWords(browser, 'Cómo es'), (words) => words === 'Dejo el gesto solo.', { message: 'her words are there' });
+  await nameTrait(browser, 'Sin explicar');
+  await eventually(() => existsSync(path.join(space, CURRENT)) && text(space, CURRENT),
+    (source) => source && source.includes('- **Sin explicar**') && source.includes('Dejo el gesto solo.'), { message: 'the trait saved with its words' });
 }));
 
 test('voice-3 · polishing is turned off where it lives, Ajustes › Voz, and Tu voz says so', () => withVoiceApp({}, async ({ browser, space }) => {
   await openVoice(browser);
   await escapeVoice(browser);
   await openSection(browser, 'Voz', 'Pulir mi voz');
-  // The switch says what it does under its label, so it is pressed as the control it is.
+  // The words stand beside the switch, which is named by them for who cannot see them.
   await browser.execute(() => {
-    const control = [...document.querySelectorAll('ki-switch')].find((item) => item.textContent.includes('Pulir mi voz'));
+    const control = document.querySelector('ki-switch[aria-label="Pulir mi voz"]');
     (control.shadowRoot?.querySelector('[role="switch"], input, button') ?? control).click();
   });
   await eventually(() => settings(space).voicePolish, (polish) => polish === false, { message: 'the switch saved' });
+}));
+
+test('P14 · Ajustes › Voz takes her to Tu voz, in the main window', () => withVoiceApp({}, async ({ browser }) => {
+  await openSection(browser, 'Voz', 'Pulir mi voz');
+  await eventually(() => browser.execute(() => {
+    const button = [...document.querySelectorAll('vv-voice-settings ki-button')].find((item) => item.textContent.trim() === 'Abrir Tu voz');
+    button?.click();
+    return Boolean(button);
+  }), Boolean, { message: 'the button that opens Tu voz' });
+  await browser.switchToWindow('main');
+  await waitForText(browser, 'Voz actual');
 }));
 
 test('voice-4 · the close proposes a trait and a gap, quoting the part, and the author decides', () => withClose({
@@ -278,6 +393,7 @@ test('voice-7 · a work called voice stays in the library and the voice is not k
     const before = snapshot(space);
     await markFirstParagraph(browser);
     await waitForText(browser, 'No se pudo añadir a tu voz ideal.');
+    assert.equal(await browser.execute(() => document.querySelectorAll('vv-notices ki-toast ki-icon').length), 0, 'what could not be done carries no icon');
     assert.deepEqual(outsideVivarium(snapshotDiff(before, snapshot(space))), []);
     assert.ok(!existsSync(path.join(space, LOG)) && !existsSync(path.join(space, IDEAL)));
   } finally {
@@ -291,16 +407,12 @@ test('voice-8 · P14 · an empty voice takes its first trait and its ideal by wr
   await openVoice(browser);
   assert.deepEqual(snapshotDiff(before, snapshot(space)), '');
   await pressIn(browser, 'Escribir el primer rasgo');
-  await browser.execute(() => {
-    const name = document.querySelector('vv-voice-trait .name');
-    name.value = 'Diálogo con raya';
-    name.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await nameTrait(browser, 'Diálogo con raya');
   await eventually(() => existsSync(path.join(space, CURRENT)) && text(space, CURRENT), (source) => source.includes('- Diálogo con raya\n'), { message: 'the trait saved' });
   await eventually(() => existsSync(path.join(space, LOG)) && logOf(text(space, LOG)),
     (log) => log && log.some(([, kind, line]) => kind === 'added' && line === 'Diálogo con raya'), { message: 'the trait in the log' });
   await pressIn(browser, 'Voz ideal', 'vv-voice nav');
-  await writeInField(browser, 'Lo que declaras para tu voz ideal', 'Que el final no se explique.');
+  await writeInField(browser, DECLARE, 'Que el final no se explique.');
   await eventually(() => existsSync(path.join(space, IDEAL)) && text(space, IDEAL), (source) => source.includes('Que el final no se explique.'), { message: 'the declared text saved' });
 }));
 
@@ -313,5 +425,53 @@ test('voice-9 · P14 · an empty voice says how to start each column (board VozE
   ]) assert.ok(words.some((word) => word.includes(expected)), `the screen shows "${expected}"`);
   assert.equal(await browser.execute(() => document.querySelector('vv-voice .crumb-home').textContent.trim().length > 0), true);
   await pressIn(browser, 'Escribir mi voz ideal');
-  await eventually(() => fieldWords(browser, 'Lo que declaras para tu voz ideal'), (value) => value === '', { message: 'the editor of the ideal voice' });
+  await eventually(() => fieldWords(browser, DECLARE), (value) => value === '', { message: 'the editor of the ideal voice' });
+}));
+
+test('voice-9 · «Atrás», as the boards draw it, goes from a voice to «Tu voz» and from there to the library', () => withVoiceApp({}, async ({ browser }) => {
+  await openVoice(browser);
+  await pressIn(browser, 'Editar la voz actual');
+  await pressIn(browser, 'Atrás', 'vv-voice .bar');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-voice-overview'))), Boolean, { message: 'the overview of Tu voz' });
+  await pressIn(browser, 'Atrás', 'vv-voice .bar');
+  await eventually(() => browser.execute(() => !document.querySelector('vv-voice') && Boolean(document.querySelector('vv-library'))), Boolean, { message: 'the library again' });
+}));
+
+const openTrait = (browser, nth) => eventually(() => browser.execute((at) => {
+  const found = document.querySelectorAll('vv-voice .vz-li.trait')[at];
+  found?.click();
+  return Boolean(found);
+}, nth), Boolean, { message: `the trait ${nth} of the list` });
+
+test('P14 · words of a trait that could not be saved stay with it when its place in the list changes', () => withVoiceApp({}, async ({ browser, space }) => {
+  const folder = path.dirname(path.join(space, CURRENT));
+  await openVoice(browser);
+  await pressIn(browser, 'Editar la voz actual');
+  await openTrait(browser, 1);
+  chmodSync(folder, 0o555);
+  try {
+    await writeInField(browser, 'Cómo es', 'Sin acotar nada.');
+    await waitForText(browser, 'No se pudo leer o guardar tu voz.');
+    // Leaving the trait tries once more, and fails too.
+    await openTrait(browser, 0);
+    await sleep(1000);
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+  await eventually(() => browser.execute(() => {
+    document.getElementById('voice-trait-more').click();
+    const item = document.querySelector('vv-voice-trait ki-menu-item[value="remove"]');
+    item?.shadowRoot?.querySelector('[part~=item]')?.click();
+    return Boolean(document.querySelector('vv-voice-trait-dialogs ki-dialog'));
+  }), Boolean, { message: 'the question before removing' });
+  await pressIn(browser, 'Eliminar', 'vv-voice-trait-dialogs');
+  await eventually(() => text(space, CURRENT), (source) => !source.includes(TRAITS[0]), { message: 'the first trait gone' });
+  await pressIn(browser, 'Editar la voz actual');
+  await openTrait(browser, 1);
+  await sleep(2000);
+  assert.equal(await fieldWords(browser, 'Cómo es'), '', 'the trait that took its place shows its own words');
+  await openTrait(browser, 0);
+  await eventually(() => text(space, CURRENT),
+    (source) => source.indexOf('Sin acotar nada.') > source.indexOf(TRAITS[1]) && source.indexOf('Sin acotar nada.') < source.indexOf(TRAITS[2]),
+    { message: 'her words saved in the trait she wrote them in' });
 }));

@@ -5,6 +5,9 @@
  * names of the roots, the norm's underlines, the selection a comment is made on and the answers the screen asks for. The blocks and the
  * cards are the engine's own payloads for the fixture's part (`__tests__/payloads/review`); nothing here parses Markdown.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import type { Block, CommentCard, MentionMark, NormReport } from '../../../ui/src/engine/bindings';
 import { createEditorHost, type EditorHost } from '../../editor-web/host';
 import type { Answer, FromEditor } from '../../editor-web/protocol';
@@ -28,7 +31,7 @@ function open(): EditorHost {
   posted.length = 0;
   document.body.innerHTML = '<div id="editor"></div>';
   host = createEditorHost(document.getElementById('editor') as HTMLElement, (message) => posted.push(message), 5);
-  host.receive({ type: 'load', blocks, verse: false });
+  host.receive({ type: 'load', text: 1, blocks, verse: false });
   return host;
 }
 afterEach(() => {
@@ -81,6 +84,16 @@ describe('the comments over the text', () => {
     expect(edits && edits.type === 'edits' ? edits.review.placements.length : 0).toBe(3);
   });
 
+  it('says which question it could not answer, so that the screen does not wait for it', () => {
+    const handle = open();
+    handle.editor.edits = () => {
+      throw new Error('no text');
+    };
+    posted.length = 0;
+    handle.receive({ type: 'request', request: 7 });
+    expect(posted).toEqual([{ type: 'error', request: 7, message: 'no text' }]);
+  });
+
   it('has no selection to comment on until she selects words', () => {
     const handle = open();
     const reply = answer(handle, { type: 'ask', request: 2, question: { kind: 'selection' } });
@@ -118,11 +131,16 @@ describe('the names of the roots and the norm over the text', () => {
     expect(document.querySelectorAll('.vv-norm')).toHaveLength(0);
   });
 
+  it('marks the slip she is on without moving its line, with the Mac’s own rule (Revisar)', () => {
+    const rule = (sheet: string) => /^\.vv-norm-current \{([^}]*)\}/m.exec(readFileSync(path.join(__dirname, '../..', sheet), 'utf8'))?.[1];
+    expect(rule('editor-web/editor.css')).toBe(rule('../ui/src/styles/vivarium.css'));
+  });
+
   it('E54: tells each slip in its sentence, and corrects all of them in one change that one undo takes back', () => {
     const handle = open();
     const dash = (blockId: string) => ({ blockId, kind: 'dash' as const, markStart: 0, markEnd: 1, pieces: [{ start: 0, end: 2, replacement: '—' }] });
     const dialogue = ['- Vamos —dijo Iris.', '- Ahora no.'].map((text, index) => ({ kind: 'paragraph', id: `b${index}`, runs: [{ text, marks: [] }] }) as unknown as Block);
-    handle.receive({ type: 'load', blocks: dialogue, verse: false });
+    handle.receive({ type: 'load', text: 1, blocks: dialogue, verse: false });
     const slips = [dash('b0'), dash('b1')];
     const told = answer(handle, { type: 'ask', request: 8, question: { kind: 'normSteps', slips, guesses: {} } });
     if (told.kind !== 'normSteps') throw new Error('not steps');
@@ -189,7 +207,7 @@ describe('the drawn blocks on the phone', () => {
   const fence = (id: string, info: string, text: string) => ({ kind: 'rich', id, node: { type: 'code', info, text } }) as unknown as Block;
   const show = (text: string, info = 'grafica') => {
     const handle = open();
-    handle.receive({ type: 'load', blocks: [fence('f0', info, text)], verse: false });
+    handle.receive({ type: 'load', text: 1, blocks: [fence('f0', info, text)], verse: false });
     return handle;
   };
   const said = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.textContent);

@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { RootStore } from '../../state/root.store';
+import { RootStore } from '../../state/roots/root.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
 
-/** The other names of a root, as chips beside its title (PropPersonaje): «También: Nora, Vance, + Alias»; «También» only before names. */
+/** The other names of a root, as chips beside its title (Raiz): «También: Nora, Vance, + Alias»; «También» only before names. */
 @Component({
   selector: 'vv-root-aliases',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,12 +47,13 @@ import { RootStore } from '../../state/root.store';
 })
 export class RootAliases {
   protected readonly roots = inject(RootStore);
+  private readonly rootList = inject(RootCatalogueStore);
   protected readonly copy = es.roots;
   protected readonly open = signal(false);
   /** Whether an alias of this root is a family name that counts no mentions until she decides in Salud (U2). */
   protected readonly uncounted = computed(() => {
     const id = this.roots.view()?.summary.id;
-    const found = (this.roots.catalogue.hasValue() ? this.roots.catalogue.value().roots : []).find((root) => root.id === id);
+    const found = (this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value().roots : []).find((root) => root.id === id);
     return (found?.uncountedAliases ?? []).length > 0;
   });
   private readonly more = viewChild<ElementRef<HTMLButtonElement>>('more');
@@ -82,7 +84,7 @@ export class RootAliases {
   }
 
   protected close(): void {
-    this.roots.aliasRequest.set(null);
+    this.roots.aliasTaken();
     this.open.set(false);
   }
 }

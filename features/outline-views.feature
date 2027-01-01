@@ -12,12 +12,12 @@ Feature: The Escaleta as a view: Recorrido, Tablero and the outline in each kit 
     @brief:outline-views @id:outline-view-1
     Scenario: The Recorrido shows the stations, «Estás aquí», the chapters by point of view and the parts by state
       When the author opens «Escaleta» at the head of Ramas
-      Then it opens in its Vista with «La obra · Escaleta», the title «Escaleta» and the work in one sentence with its roots drawn as mentions
-      And it says «4 episodios», «7 capítulos», «13 partes», «Publicado 8 de 13» and «De 3 oct 1986 a 22 oct 1986»
+      Then it opens in its Vista with the title «Escaleta» and the work in one sentence, its names with no mark
+      And it says «Publicado 8 de 13 partes»
       And the stations read «Primera marea», «El pregón», «La fiesta» and «El temporal» on 3, 6, 11 and 20 October, the first two full, the third half with «Estás aquí», the fourth empty
       And the chapters read «1 · N», «2 · I», «3 · N», «4 · I», «5 · I», «6 · N» and «7 · I» in Nora's and Iris's tones, as the legend says
       And the eves read «Marta», «Tomás», «sin decidir» and nothing
-      And the parts of each station are full, half or empty by their state, and «8 de 13 publicadas»
+      And the parts of each station are full, half or empty by their state
       And no file of the work changed
 
     @brief:outline-views @id:outline-view-2
@@ -30,26 +30,28 @@ Feature: The Escaleta as a view: Recorrido, Tablero and the outline in each kit 
     @brief:outline-views @id:outline-view-3
     Scenario: The open station shows its parts one by one, and its reading rules fold
       When the author opens «El pregón» in the Recorrido
-      Then below it «Episodio 2 · El pregón» reads «6 oct – 8 oct de 1986 · víspera y dos capítulos»
-      And its cards read «Víspera · Tomás», «3 (I)» and «4 (I)», each with who tells it, its line from the outline and «Publicada el …»
+      Then below it «Episodio 2 · El pregón» reads «6 oct · 3 partes»
+      And its cards read «Víspera · Tomás», «3 (I)» and «4 (I)», each with who tells it, its line from the outline and «Publicada»
       And «Cómo leerla · 3 reglas» unfolds the outline's three reading rules
 
     @brief:outline-views @id:outline-view-10
-    Scenario: A double click on a card edits its paragraph of the outline in place
+    Scenario: A press on what happens in a part writes in it where it is
       Given the Recorrido is open on «La fiesta»
-      When the author double-clicks the card «5 (II)», writes « Llueve.» at the end of its paragraph and presses Escape
+      When the author presses the summary of «5 (II)», writes « No» at its end and presses Escape
+      Then "outline.md" is as it was
+      When the author presses it again, writes « Llueve.» at its end and presses ↵
       Then "outline.md" holds that paragraph with « Llueve.» and every other byte as it was
       And a double click on the eve's card, which the outline says nothing about, opens the eve in the editor
 
   @assumed
-  Rule: The Tablero is a second view of the same document: a column per station with its eve and parts as cards under their chapter, coloured by point of view or by thread, the published ones hidden on request; dragging a part, or ⌥↑ and ⌥↓, moves it through the tree's own move, and before it lands Vivarium says when the move breaks the story's chronology, from the days the text already says
+  Rule: The Tablero is a second view of the same document: a column per station with its eve and parts as cards, coloured by point of view, the published ones hidden on request; dragging a part, or ⌥↑ and ⌥↓, moves it through the tree's own move, and when the move breaks the story's chronology, by the days the text already says, Vivarium asks what happens with its date once it lands
 
     @brief:outline-views @id:outline-view-4
     Scenario: The Tablero shows a column per station
-      When the author presses «Abrir en el tablero»
-      Then it shows four columns, «1 Primera marea 3 oct · 4 partes» to «4 El temporal 20 oct · 1 parte», each with «Añadir parte»
-      And each column shows its eve's card, its chapters' captions and their parts' cards with their lines and the roots they name
-      And «Color por Hilo» colours each card by the thread it names, and «Ocultar publicadas» hides the published cards
+      When the author presses «Mover partes en el Tablero»
+      Then it shows four columns, «1 Primera marea 4 partes» to «4 El temporal 1 parte», each with «Añadir parte»
+      And each column shows its eve's card and its parts' cards, each with who tells it in its name and its line, or «Sin resumen todavía.»
+      And «Ocultar publicadas» hides the published cards and the episodes that are published whole
 
     @brief:outline-views @id:outline-view-5
     Scenario: A drag that keeps the chronology moves the part at once
@@ -58,12 +60,12 @@ Feature: The Escaleta as a view: Recorrido, Tablero and the outline in each kit 
       Then no question is asked and the part's file now comes before the other in the chapter
 
     @brief:outline-views @id:outline-view-6
-    Scenario: A drag that breaks the chronology asks first, and cancelling leaves every file as it was
+    Scenario: A drag that breaks the chronology moves at once and asks about the date, and «Deshacer» leaves every file as it was
       Given the Tablero is open
-      When the author drags «Parte (III)» of chapter 5, which happens on 12 October, into chapter 7 of «El temporal»
+      When the author drags «Parte (III)» of chapter 5, which happens on 12 October, to the foot of «El temporal»
       Then Vivarium says the part happens on 12 October 1986, before «El temporal» starts on 20 October
-      And «Cancelar» leaves every file of the work as it was
-      And dragging it again and choosing «Moverla igualmente» moves its file into chapter 7
+      And «Deshacer» leaves every file of the work as it was
+      And dragging it again and pressing «Listo» leaves its file in chapter 7
 
     @brief:outline-views @id:outline-view-7
     Scenario: ⌥↓ on a part's card moves it as in the navigator

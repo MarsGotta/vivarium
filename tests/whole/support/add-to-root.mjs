@@ -5,7 +5,7 @@ export const CARD = 'vv-root-card';
 
 export const card = (browser) => browser.execute(() => document.querySelector('vv-root-card .vv-ar')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
 
-export const toast = (browser) => browser.execute(() => document.querySelector('vv-add-to-root vv-toast ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+export const toast = (browser) => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
 
 export const shows = (browser, words) => eventually(() => card(browser), (text) => text.includes(words), { message: `«${words}» in the card` });
 
@@ -46,3 +46,23 @@ export async function pressIn(browser, words, scope = 'vv-add-to-root') {
     return true;
   }, words, scope), Boolean, { message: `«${words}» to press` });
 }
+
+/** Selects `words` wherever they are drawn under `selector` and lets go of the pointer, as dragging over them does. */
+export const drag = (browser, selector, words) => eventually(() => browser.execute((selector, words) => {
+  const roots = [...document.querySelectorAll(selector)];
+  while (roots.length) {
+    const root = roots.shift();
+    for (const node of root.childNodes) {
+      const at = node.nodeType === 3 ? node.data.indexOf(words) : -1;
+      if (at >= 0) {
+        // Base and extent reach into a shadow tree, as a drag of the pointer does; a range added by hand does not.
+        getSelection().setBaseAndExtent(node, at, node, at + words.length);
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        return true;
+      }
+      if (node.nodeType === 1) roots.push(node, ...(node.shadowRoot ? [node.shadowRoot] : []));
+    }
+    if (root.shadowRoot) roots.push(root.shadowRoot);
+  }
+  return false;
+}, selector, words), Boolean, { message: `«${words}» selected` });

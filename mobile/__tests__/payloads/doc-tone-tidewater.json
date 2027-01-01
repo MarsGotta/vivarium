@@ -1,1 +1,176 @@
-{"revision":"76b1e32ba50eb86462e8ab6982064c7124fa22c37cb8ba7335d0f930d0b00b0e","updatedAt":1797812202,"view":{"kind":"tone","tone":{"dials":[{"name":"Distancia","low":"Dentro de la cabeza","high":"Desde fuera","blockId":"b1","value":2,"text":[{"text":"Pegada a quien mira. Nunca sabe más que el personaje.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"name":"Lo dicho y lo callado","low":"Lo dicen","high":"Lo callan","blockId":"b2","value":8,"text":[{"text":"El conflicto va en lo que esquivan, no en lo que se dicen.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"name":"Ritmo","low":"Pausado","high":"Rápido","blockId":"b3","value":6,"text":[{"text":"Se acelera en las peleas y se para en los silencios.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]},{"name":"Humor","low":"Nada","high":"Mucho","blockId":"b4","value":3,"text":[{"text":"Seco, casi siempre de Nora, y nunca en el clímax.","bold":false,"italic":false,"strike":false,"code":false,"link":null}]}],"scale":10,"dialsEnd":"b4","heads":[{"blockId":"b6","place":6,"root":"roots/characters/iris.md","name":"Iris","fullName":"Iris","thread":3,"lines":["Lo anota todo; la narración duda con ella.","Frases largas cuando se justifica."],"example":"«Lo había leído dos veces. Eso no lo hacía cierto.»","exampleBlock":"b7"},{"blockId":"b8","place":8,"root":"roots/characters/nora.md","name":"Nora","fullName":"Nora","thread":2,"lines":["Va directa.","Frases cortas cuando tiene miedo.","El humor le sirve para no contestar."],"example":"«Abrió. Cerró. Volvió a abrir.»","exampleBlock":"b9"},{"blockId":"b10","place":10,"root":"roots/characters/tomas.md","name":"Tomás","fullName":"Tomás","thread":4,"lines":["El hecho queda firme: sube al faro.","La distorsión va fuera de él: oye el agua."],"example":"«Subió los peldaños del faro. Arriba, alguien silbaba.»","exampleBlock":"b11"},{"blockId":"b12","place":12,"root":"roots/characters/marta.md","name":"Marta","fullName":"Marta","thread":1,"lines":["Lo que importa es lo que no cuenta.","Habla poco."],"example":"«—¿Y eso qué más da? Bueno. Algo sí.»","exampleBlock":"b13"}],"yes":{"blockId":"b16","items":[{"text":"Detalles concretos del puerto y de la pesca","count":null},{"text":"Cortar justo después de lo que cambia","count":null},{"text":"Diálogo que esquiva la pregunta","count":null}]},"never":{"blockId":"b18","items":[{"text":"Comillas rectas en los diálogos","count":0},{"text":"Escenas de secundarios a solas","count":null},{"text":"Dos espacios seguidos","count":0}]},"notes":[]}}}
+{
+  "revision": "76b1e32ba50eb86462e8ab6982064c7124fa22c37cb8ba7335d0f930d0b00b0e",
+  "updatedAt": 1797324060,
+  "view": {
+    "kind": "tone",
+    "tone": {
+      "dials": [
+        {
+          "blockId": "b1",
+          "high": "Desde fuera",
+          "low": "Dentro de la cabeza",
+          "name": "Distancia",
+          "text": [
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "Pegada a quien mira. Nunca sabe más que el personaje."
+            }
+          ],
+          "value": 2
+        },
+        {
+          "blockId": "b2",
+          "high": "Lo callan",
+          "low": "Lo dicen",
+          "name": "Lo dicho y lo callado",
+          "text": [
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "El conflicto va en lo que esquivan, no en lo que se dicen."
+            }
+          ],
+          "value": 8
+        },
+        {
+          "blockId": "b3",
+          "high": "Rápido",
+          "low": "Pausado",
+          "name": "Ritmo",
+          "text": [
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "Se acelera en las peleas y se para en los silencios."
+            }
+          ],
+          "value": 6
+        },
+        {
+          "blockId": "b4",
+          "high": "Mucho",
+          "low": "Nada",
+          "name": "Humor",
+          "text": [
+            {
+              "bold": false,
+              "code": false,
+              "italic": false,
+              "link": null,
+              "strike": false,
+              "text": "Seco, casi siempre de Nora, y nunca en el clímax."
+            }
+          ],
+          "value": 3
+        }
+      ],
+      "dialsEnd": "b4",
+      "heads": [
+        {
+          "blockId": "b6",
+          "example": "«Lo había leído dos veces. Eso no lo hacía cierto.»",
+          "exampleBlock": "b7",
+          "fullName": "Iris",
+          "lines": [
+            "Lo anota todo; la narración duda con ella.",
+            "Frases largas cuando se justifica."
+          ],
+          "name": "Iris",
+          "place": 6,
+          "root": "roots/characters/iris.md",
+          "thread": 3
+        },
+        {
+          "blockId": "b8",
+          "example": "«Abrió. Cerró. Volvió a abrir.»",
+          "exampleBlock": "b9",
+          "fullName": "Nora",
+          "lines": [
+            "Va directa.",
+            "Frases cortas cuando tiene miedo.",
+            "El humor le sirve para no contestar."
+          ],
+          "name": "Nora",
+          "place": 8,
+          "root": "roots/characters/nora.md",
+          "thread": 2
+        },
+        {
+          "blockId": "b10",
+          "example": "«Subió los peldaños del faro. Arriba, alguien silbaba.»",
+          "exampleBlock": "b11",
+          "fullName": "Tomás",
+          "lines": [
+            "El hecho queda firme: sube al faro.",
+            "La distorsión va fuera de él: oye el agua."
+          ],
+          "name": "Tomás",
+          "place": 10,
+          "root": "roots/characters/tomas.md",
+          "thread": 4
+        },
+        {
+          "blockId": "b12",
+          "example": "«—¿Y eso qué más da? Bueno. Algo sí.»",
+          "exampleBlock": "b13",
+          "fullName": "Marta",
+          "lines": [
+            "Lo que importa es lo que no cuenta.",
+            "Habla poco."
+          ],
+          "name": "Marta",
+          "place": 12,
+          "root": "roots/characters/marta.md",
+          "thread": 1
+        }
+      ],
+      "never": {
+        "blockId": "b18",
+        "items": [
+          {
+            "count": 1,
+            "text": "Comillas rectas en los diálogos"
+          },
+          {
+            "count": null,
+            "text": "Escenas de secundarios a solas"
+          },
+          {
+            "count": 1,
+            "text": "Dos espacios seguidos"
+          }
+        ]
+      },
+      "notes": [],
+      "quotes": [],
+      "scale": 10,
+      "yes": {
+        "blockId": "b16",
+        "items": [
+          {
+            "count": null,
+            "text": "Detalles concretos del puerto y de la pesca"
+          },
+          {
+            "count": null,
+            "text": "Cortar justo después de lo que cambia"
+          },
+          {
+            "count": null,
+            "text": "Diálogo que esquiva la pregunta"
+          }
+        ]
+      }
+    }
+  }
+}

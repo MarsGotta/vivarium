@@ -1,6 +1,10 @@
 // gdd:docview-6 — The Semilla's Vista matches the design canvas, light and dark: "DocSemilla.dc.html" and
 // "OscuroDocSemilla.dc.html" draw it with the hero, the question, the two people, the decision cards and the line at the foot.
 //
+// gdd:docview-10 — A text written where a view draws it stands as "ComoSeUsa.dc.html" draws «Escribir en su sitio»: the pencil that
+// shows over it, the field, its ring and the line with its keys. Its words stay where they were, and in the narrowest window, with
+// the words at their usual size or at the largest, each has its room.
+//
 // Each test renders the artboard in WebKit at 1440×900, opens the fixture's Semilla in the app in the appearance asked through
 // VIVARIUM_DEBUG_APPEARANCE with a 1440×900 web view, and compares each part, from the hero's corner, with the drawing's: its
 // place, its box, its type and its colours. The fixture's words are not the drawing's, so nothing is compared that the length
@@ -18,6 +22,8 @@ import { eventually, openWork, page } from '../support/ui.mjs';
 import { launchAt } from '../support/resume.mjs';
 import { inView, seededSpace } from '../support/document-views.mjs';
 import { measureZeedInApp, measureZeedOnArtboard } from '../support/document-views-design.mjs';
+import { closeInPlace, fitsInTheNarrowest, openInPlace, standing } from '../support/in-place.mjs';
+import { matchesMeasures } from '../support/board-ruler.mjs';
 
 const OUT = process.env.GDD_EVIDENCE_DIR ? path.resolve(process.env.GDD_EVIDENCE_DIR) : mkdtempSync(path.join(tmpdir(), 'vivarium-docview-6-'));
 const NOW = new Date(2026, 11, 19, 10, 0, 0);
@@ -53,7 +59,8 @@ function compareView(app, drawn, what) {
   part(d, "a person's name", app.personName, drawn.personName, { keys: TYPE, at: ['height'] });
   part(d, "a person's role", app.personRole, drawn.personRole, { keys: TYPE });
   part(d, 'what a person wants: its word', app.term, drawn.term, { keys: TYPE, at: ['width'] });
-  part(d, 'what a person wants: what follows', app.said, drawn.said, { keys: TYPE });
+  // Both say it in one line: it takes the room of the card, and not of its longest word.
+  part(d, 'what a person wants: what follows', app.said, drawn.said, { keys: TYPE, at: ['height'] });
   part(d, 'the sign between the two', app.swap, drawn.swap, { keys: ['background', 'color', 'radius'], at: ['width', 'height'] });
   part(d, "the decisions' heading", app.decisionsHeading, drawn.decisionsHeading, { keys: TYPE, at: ['left', 'height'] });
   part(d, 'how many are decided', app.count, drawn.count, { keys: TYPE });
@@ -99,6 +106,73 @@ for (const [appearance, artboard] of [['light', 'DocSemilla'], ['dark', 'OscuroD
       writeFileSync(path.join(OUT, `docview-6-${appearance}-app.png`), Buffer.from(await browser.takeScreenshot(), 'base64'));
       t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
       compareView(await measureZeedInApp(browser), drawn, `the Semilla's Vista in the ${appearance} appearance does not match ${artboard}.dc.html`);
+    } finally {
+      await app.close();
+      await renderer.close();
+      removeSpace(space);
+    }
+  });
+}
+
+/** The field a text is written in, and the line with its keys. */
+function writing({ look, below, words }, { field, keys }) {
+  const box = document.querySelector(field);
+  const line = document.querySelector(keys);
+  return {
+    'the field': look(box, 'borderTopWidth', 'borderTopStyle', 'borderTopColor', 'borderTopLeftRadius', 'boxShadow', 'paddingTop', 'paddingLeft'),
+    'its words': look(box, 'color'),
+    'the keys': `${words(line).toString().trim()} · ${look(line, 'fontSize', 'color')}`,
+    'the keys, under the field': below(box, words(line)),
+  };
+}
+
+const keysLook = (browser) => browser.execute(() => {
+  const { fontSize, color } = getComputedStyle(document.querySelector('.vv-in-place-writing > .vv-meta'));
+  return `${fontSize} ${color}`;
+});
+
+for (const appearance of ['light', 'dark']) {
+  test(`docview-10 · a text written in its place stands as ComoSeUsa draws it, in ${appearance}`, async () => {
+    const renderer = await artboardRenderer();
+    const space = seededSpace();
+    const app = await launchAt(space, NOW, { appearance });
+    const { browser } = app;
+    try {
+      await sizeViewport(browser, 1440, 900);
+      await openWork(browser);
+      await page(browser, 'click', 'Raíces', 'navigator');
+      await sleep(200);
+      await page(browser, 'click', 'Semilla', 'navigator');
+      await eventually(() => inView(browser, 'read'), (view) => view.view === 'vv-doc-zeed-view' && view.cards.length > 0, { message: 'the Semilla in its Vista' });
+      let keys;
+      for (const text of ['.ds-log', '.ds-q', '.ds-card', '.ds-pj', 'vv-doc-notes .note']) {
+        const before = await standing(browser, `${text} ${text === '.ds-card' ? 'p' : ''}`);
+        await openInPlace(browser, text);
+        const now = await standing(browser, `${text} .vv-prose`);
+        // A card writes its name with its words, so they start where the name did; a person's take the room of the initials too.
+        if (text !== '.ds-pj') assert.ok(Math.abs(now.left - before.left) <= 1, `the words of ${text} start at ${now.left}, and stood at ${before.left}`);
+        // A line is only its words: they do not move at all.
+        if (['.ds-log', 'vv-doc-notes .note'].includes(text)) assert.deepEqual(now, before, `the words of ${text} moved, or changed their type, when they opened`);
+        keys ??= await keysLook(browser);
+        assert.equal(await keysLook(browser), keys, `the line of keys under ${text} is not as the others`);
+        if (text === '.ds-log') {
+          await matchesMeasures(browser, renderer, 'a text being written', {
+            board: 'ComoSeUsa', cell: 'Escribir en su sitio', dark: appearance === 'dark', read: writing,
+            app: { field: '.vv-in-place-editor .vv-prose', keys: '.vv-in-place-writing > .vv-meta' },
+            drawn: { field: '[data-chosen] .gi-f > div', keys: '[data-chosen] .gi-f > .vv-meta' },
+          });
+        }
+        await closeInPlace(browser);
+        assert.deepEqual(await standing(browser, `${text} ${text === '.ds-card' ? 'p' : ''}`), before, `${text} moved when it closed`);
+      }
+      const pencil = await browser.execute(() => {
+        const held = document.activeElement.closest('.vv-in-place-pencil');
+        // A window that is not the one in use, as at the login screen, draws the focus on nothing.
+        return held && (document.documentElement.matches(':focus-within') ? getComputedStyle(held).opacity : 'the window is not in use');
+      });
+      assert.ok(['1', 'the window is not in use'].includes(pencil), `the pencil with the focus shows as ${pencil}`);
+      await fitsInTheNarrowest(browser, 'vv-doc-zeed-view');
+      assert.equal((await standing(browser, '.ds-log')).wide, false, 'the view is wider than the narrowest window');
     } finally {
       await app.close();
       await renderer.close();

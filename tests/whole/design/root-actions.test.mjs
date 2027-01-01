@@ -28,8 +28,11 @@ function relationDialog() {
 function rootMenu() {
   const menu = [...document.querySelectorAll('.vv-menu[role="menu"]')].find((item) => item.textContent.includes('Renombrar…'));
   const css = getComputedStyle(menu);
+  // Retiring deletes nothing, so it is in ink like the rest: the only red is on what deletes (the board's hovered row is moss).
+  const retire = [...menu.querySelectorAll('.vv-mi')].find((item) => item.textContent.trim() === 'Marcar como obsoleta…');
   return {
     box: [css.backgroundColor, css.borderRadius, css.padding],
+    retire: retire && getComputedStyle(retire).color,
     items: [...menu.querySelectorAll('.vv-mi')].map((item) => item.textContent.trim()),
     separators: menu.querySelectorAll('.vv-sep').length,
   };
@@ -81,14 +84,21 @@ function fillRow() {
 function alone() {
   const button = [...document.querySelectorAll('ki-button')].find((item) => item.textContent.trim() === 'Añadir una relación');
   const text = [...document.querySelectorAll('span')].find((item) => item.textContent.trim().startsWith('No tiene relaciones ni enlaces todavía'));
+  const root = document.querySelector('.vv-node .centre') ?? text.previousElementSibling;
   const css = getComputedStyle(text);
-  return { button: [button.getAttribute('variant'), button.getAttribute('size'), button.querySelector('ki-icon')?.getAttribute('name')], text: [css.color, css.fontSize, css.lineHeight, css.textAlign] };
+  const chip = getComputedStyle(root);
+  const under = (one, other) => Math.round(one.getBoundingClientRect().top - other.getBoundingClientRect().bottom);
+  return {
+    root: [chip.backgroundColor, chip.color, chip.fontWeight, under(text, root)],
+    button: [button.getAttribute('variant'), button.getAttribute('size'), button.querySelector('ki-icon')?.getAttribute('name'), under(button, text)],
+    text: [css.color, css.fontSize, css.lineHeight, css.textAlign],
+  };
 }
 
 function trigger() {
   const open = document.querySelector('vv-map-picker button') ?? [...document.querySelectorAll('button.vv-chip')].find((item) => item.textContent.trim().startsWith('8 ·'));
   const css = getComputedStyle(open);
-  return [css.height, css.paddingLeft, css.borderRadius, css.backgroundColor, css.fontSize, css.fontWeight];
+  return [css.height, css.paddingLeft, css.borderRadius, css.backgroundColor, css.fontSize, css.fontWeight, css.color];
 }
 
 function pickerRows() {
@@ -108,6 +118,20 @@ function pickerRows() {
     else groups.at(-1).push([own(child), child.querySelector('.vv-mi-key')?.textContent.trim() ?? '', child.getAttribute('aria-selected') === 'true', child.getAttribute('aria-disabled') === 'true']);
   }
   return groups;
+}
+
+/** How high the rows of the chapter picker stand and how the name of a group is set, on the drawing and on the app. */
+function pickerMeasures() {
+  const menu = document.querySelector('vv-map-picker ki-menu');
+  const [label, row] = menu
+    ? [menu.querySelector('ki-menu-group').shadowRoot.querySelector('[part="label"]'), menu.querySelector('ki-menu-item')]
+    : ['.vv-menu-label', '.vv-mi'].map((piece) => document.querySelector(`[role="listbox"][aria-label="Capítulo"] ${piece}`));
+  const css = getComputedStyle(label);
+  return {
+    row: Math.round(row.getBoundingClientRect().height),
+    name: [css.fontSize, css.fontWeight, css.color, css.paddingTop, css.paddingBottom, css.paddingLeft].join(' '),
+    'under the name': Math.round(row.getBoundingClientRect().top - label.getBoundingClientRect().bottom),
+  };
 }
 
 const stable = (value) => JSON.stringify(value, (key, item) => (item && typeof item === 'object' && !Array.isArray(item)
@@ -172,6 +196,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       const chapter = await renderer.render(`${prefix}MapaCapitulo`);
       const states = await renderer.render(`${prefix}EstadosRaiz`);
       const drawnTrigger = await chapter.page.evaluate(trigger);
+      const menus = await renderer.render(`${prefix}MenusRaices`);
+      const drawnRows = await menus.page.evaluate(pickerMeasures);
       const drawnAlone = await states.page.evaluate(alone);
       await inMaps(async (browser) => {
         await sizeViewport(browser, 1440, 900);
@@ -187,6 +213,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
           ['Episodio 3', ['Capítulo 4', '', false, false], ['Capítulo 5', 'borrador', true, false], ['Capítulo 6', 'vacío', false, true]],
           ['Episodio 2', ['Capítulo 1 a 5…', '', false, false]],
         ]);
+        differences.equal('picker measures', stable(await browser.execute(pickerMeasures)), stable(drawnRows));
         differences.assertNone();
       }, { appearance }, seedPicker);
       await inMaps(async (browser) => {

@@ -3,18 +3,18 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { QUIET, SYNCS, WRITES } from '../src/lib/space-writes';
+import { QUIET, SYNCS, WRITES } from '../src/space/space-writes';
 
 const READS = [
   'additionOptions', 'additionTarget', 'bookChanges', 'bookSummary', 'readNote', 'whoKnows', 'discoveries',
   'cloudArrived', 'cloudChange', 'cloudChanges', 'cloudDeletedTrees', 'cloudStatus', 'cloudWouldLose', 'findCloudCopy', 'githubCopies',
   'githubPage', 'githubSignIn', 'materialAddress', 'materialFile', 'materialUsage', 'missingBeside',
-  'previewRootTemplate', 'previewTemplateHolds', 'rootPage', 'rootProperties', 'species', 'templates', 'understandDate', 'understandMoment', 'usedProperties',
+  'previewRootTemplate', 'previewTemplateHolds', 'rootMoments', 'rootPage', 'rootProperties', 'species', 'templates', 'understandDate', 'understandMoment', 'usedProperties',
   'aiQueue', 'approvedChanges', 'arrivals', 'arrivedPassages', 'bringInOffers', 'bringInView', 'broughtFrom', 'canonDocument', 'canonDocuments', 'canonSearch',
   'checkNorm', 'checkSpelling', 'cycleClose', 'deliveries', 'documentBytes', 'documentMarkdown', 'documentView', 'documents', 'folderOffers', 'guideView', 'leaving',
   'linkedSpace', 'macModels', 'macModelList', 'mapEdge', 'newTreeOptions',
   'newTreeOutline', 'notebook', 'openPart', 'outlineMoveCheck', 'openPlace', 'outputsFolder', 'partCover', 'partComments', 'partMentions', 'partStamp', 'partVersions', 'partWords', 'versionBlocks', 'phoneBase',
-  'projectHealth', 'publishInfo', 'recentSearches', 'searchPage', 'searchRecheck', 'searchWork', 'storedConversation', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
+  'firstMentions', 'projectHealth', 'publishInfo', 'recentSearches', 'searchPage', 'searchRecheck', 'searchWork', 'storedConversation', 'relationScenes', 'resume', 'retiredEverywhere', 'root', 'rootKnowledge', 'rootMentions',
   'rootRelations', 'roots', 'spaceStatus', 'spellingSettings', 'spellingSuggestions', 'storyWarnings', 'syncState', 'unknownNames',
   'voice', 'voiceHistory', 'voiceSentences', 'whereWeAreView', 'workCalendar', 'workMap', 'workMetrics', 'workTimeline', 'workTree', 'workViews', 'works',
 ];

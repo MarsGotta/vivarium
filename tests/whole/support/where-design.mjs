@@ -51,12 +51,12 @@ export function measureParts(root) {
     feedClose: pick('.dw-feed .dw-b[data-k="close"]'),
     item: pick('.dw-item'),
     itemTitle: pick('.dw-item b'),
-    itemLine: pick('.dw-item div span'),
+    itemLine: pick('.dw-item b + span, .dw-item div span'),
     itemCount: pick('.dw-item .vv-count'),
     note: pick('.dw-note'),
   };
   const origin = wrap?.getBoundingClientRect();
-  const out = { wrapWidth: origin?.width ?? null };
+  const out = { wrapWidth: origin?.width ?? null, wrapTop: origin?.top ?? null };
   for (const [name, el] of Object.entries(parts)) {
     if (!el || !origin) {
       out[name] = null;

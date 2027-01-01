@@ -10,20 +10,20 @@ import type { WorkView } from '@engine/bindings';
 
 import { es } from '@ui/copy/es';
 
-import { docTitle } from '../src/model/docs';
+import { docTitle } from '../src/features/documents/docs';
 import ShellLayout from '../src/app/(shell)/_layout';
-import { barWords, panelPlacement, partBar } from '../src/model/layout';
-import { PartMenu } from '../src/review/part-menu';
-import { toolsFor } from '../src/lib/bar-fit';
-import { WriteBar } from '../src/screens/write-parts';
-import { chooseSidebar, modeAfter, phoneTab, showsTabs, sidebarShown } from '../src/model/shell';
-import { treePages } from '../src/model/tree-pages';
-import { Document } from '../src/screens/Document';
-import { PhoneBranches } from '../src/screens/Branches';
-import { Cuaderno } from '../src/screens/Cuaderno';
-import { PhoneRoots, SidebarRoots } from '../src/screens/Roots';
+import { barWords, panelPlacement, partBar } from '../src/platform/layout';
+import { PartMenu } from '../src/features/writing/part-menu';
+import { toolsFor } from '../src/platform/bar-fit';
+import { WriteBar } from '../src/features/writing/write-parts';
+import { chooseSidebar, modeAfter, phoneTab, showsTabs, sidebarShown } from '../src/shell/shell';
+import { treePages } from '../src/features/tree/tree-pages';
+import { Document } from '../src/features/documents/Document';
+import { PhoneBranches } from '../src/features/tree/Branches';
+import { Cuaderno } from '../src/features/notebook/Cuaderno';
+import { PhoneRoots, SidebarRoots } from '../src/features/roots/Roots';
 import { BarButton, WideBar } from '../src/shell/bar';
-import { SideProvider } from '../src/shell/side';
+import { SideProvider } from '../src/ui/side';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import notebook from './payloads/notebook-tidewater.json';
 import catalogue from './payloads/roots/roots.json';
@@ -43,10 +43,11 @@ const mockSpaceValue = {
   reading: { author: 'Autora', works: [work], views: { tidewater: tree }, resumes: {} },
   current: work,
 };
-jest.mock('../src/review/arrivals', () => ({ ArrivalNotice: () => null }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockSpaceValue }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] } }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
+jest.mock('../src/features/writing/arrivals', () => ({ ArrivalNotice: () => null }));
+jest.mock('../src/features/writing/WaitingWords', () => ({ WaitingWords: () => null }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockSpaceValue }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] } }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
 jest.mock('vivarium-bridge', () => ({ ViewChange_Tags: {} }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }) }));
 jest.mock('expo-router', () => {
@@ -164,7 +165,7 @@ describe('the Árbol', () => {
     expect(treePages(tree, () => false).map((page) => [page.kind, page.name, page.meta])).toEqual([
       ['zeed', 'Semilla', null],
       ['tone', 'Tono', null],
-      ['outline', 'Escaleta', '5 de 10'],
+      ['outline', 'Escaleta', '5 de 11'],
       ['whereWeAre', 'Dónde estamos', 'hoy'],
     ]);
   });
@@ -238,7 +239,7 @@ describe('Mapa and Métricas', () => {
   it('are in the iPad’s bar, and not in the sidebar’s list', () => {
     const drawn = bar('escribir');
     press(drawn, 'place-mapa');
-    expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/mapa', params: { work: 'tidewater' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/mapa', params: { work: 'tidewater' } });
     press(drawn, 'place-metricas');
     expect(mockNavigate).toHaveBeenLastCalledWith('/metricas');
     expect(rows(make(<SidebarRoots />), 'view-')).not.toContain('view-map');
@@ -246,7 +247,7 @@ describe('Mapa and Métricas', () => {
 
   it('opens the map around the root whose page is open', () => {
     press(bar('raiz', true, { centre: 'roots/characters/nora.md' }), 'place-mapa');
-    expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/mapa', params: { work: 'tidewater', centre: 'roots/characters/nora.md' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/mapa', params: expect.objectContaining({ work: 'tidewater', centre: 'roots/characters/nora.md' }) });
   });
 
   it('draws the one that is open as pressed', () => {
@@ -279,7 +280,7 @@ describe('the iPad’s bar over a part (MovilModelo)', () => {
     const drawn = draw(false);
     expect(words(drawn)).not.toContain('Mapa');
     expect(words(drawn)).not.toContain('Métricas');
-    expect(words(drawn)).toEqual(expect.arrayContaining(['Revisar', 'Borrador', es.norm.mark]));
+    expect(words(drawn)).toEqual(expect.arrayContaining(['Revisar', 'Borrador', es.norm.mark.feminine]));
     for (const id of ['place-mapa', 'place-metricas', 'bar-publish', 'bar-more', 'bar-panel']) expect(has(drawn, id)).toBe(true);
   });
 

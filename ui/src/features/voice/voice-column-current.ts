@@ -3,8 +3,8 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { VoiceKindView } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
-import { counted } from '../../rules/voice';
-import { VoiceStore } from '../../state/voice.store';
+import { counted } from '../../rules/voice/voice';
+import { VoiceStore } from '../../state/voice/voice.store';
 
 /** The current voice at a glance, or how to start it when it holds nothing yet. */
 @Component({

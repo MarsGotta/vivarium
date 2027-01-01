@@ -8,14 +8,15 @@ import { checkContrast } from '../support/contrast.mjs';
 import { makeReviewSpace } from '../support/review-comments.mjs';
 import { boards } from '../support/same-words.mjs';
 import { approve, cardOf, FINDING, press, toastOf, until, withReading } from '../support/second-reading.mjs';
-import { openSection } from '../support/settings.mjs';
+import { healthRowsSeen, openSection } from '../support/settings.mjs';
 import { removeSpace } from '../support/space.mjs';
-import { eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 const CARD = 'vv-second-reading .card';
 /** AprobarEstados draws the card small; SegundaLecturaFallo, the whole screen, says how its buttons look. */
 const SMALL = 'the small button of the cell stands for the one the whole screens (SegundaLecturaFin, SegundaLecturaFallo) draw';
-const second = { quote: 'Iris caminaba delante', label: 'oficio', rationale: '«Todavía» sale tres veces en seis líneas.', proposal: 'Iris iba delante' };
+/** A remark with nothing to accept, as the boards draw what a reading leaves. */
+const second = { quote: 'Iris caminaba delante', label: 'oficio', rationale: '«Todavía» sale tres veces en seis líneas.' };
 
 const reading = (options) => (appearance, work) => withReading({ ...options, appearance }, (context) => work(context));
 
@@ -28,6 +29,14 @@ async function calm(browser) {
   assert.deepEqual(drawn, { alerts: 0, ink: 0 });
 }
 
+const PANEL = 'aside[aria-label="Panel"]';
+/** The place kept for the comments to come starts where the board's does, under the line of the tabs. */
+const waitingPlace = {
+  app: { tabs: '.vv-tab-line', coming: '.coming' },
+  drawn: { tabs: '.vv-tab-line', coming: '.sl-c' },
+  read: ({ tabs, coming }, { box }) => ({ 'from the line of the tabs to the waiting card': box(coming).top - box(tabs).bottom }),
+};
+
 boards('second-3, E83 · while the part is read', reading({ orders: { hold: true } }), [
   { go: async ({ browser, codex }) => {
     await approve(browser);
@@ -38,6 +47,7 @@ boards('second-3, E83 · while the part is read', reading({ orders: { hold: true
     await calm(browser);
     await checkContrast(browser, 'the reading under way', ['Parar', 'Puedes seguir escribiendo']);
   }, board: 'SegundaLectura', within: CARD, drawnWithin: '.sl', least: 6 },
+  { board: 'SegundaLectura', within: PANEL, drawnWithin: PANEL, least: 0, measures: waitingPlace },
 ]);
 
 boards('second-3, E84 · read, with comments', reading({ codex: [FINDING, second] }), [
@@ -48,6 +58,8 @@ boards('second-3, E84 · read, with comments', reading({ codex: [FINDING, second
     await calm(browser);
     await checkContrast(browser, 'the reading ended', ['Aprobar', 'Seguir en borrador']);
   }, board: 'SegundaLecturaFin', within: CARD, drawnWithin: '.sl', least: 3 },
+  // The remark that proposes no change is a quiet card: its words in ink and three ways to answer it.
+  { board: 'SegundaLecturaFin', within: 'vv-comment-card', drawnWithin: '.sl-c', least: 4, must: ['Resuelto', 'No me convence', 'Responder'] },
   { board: 'AprobarEstados', cell: 'Con comentarios', within: CARD, least: 3, but: { Aprobar: SMALL, 'Seguir en borrador': SMALL } },
   { go: async ({ browser }) => {
     await press(browser, 'Aprobar');
@@ -72,13 +84,20 @@ boards('second-3 · the usage limit', reading({ orders: { run: 'limit' } }), [
     but: { 'Que la lea Claude': SMALL, 'Aprobar sin lectura': SMALL } },
 ]);
 
+/** Where the action of a notice stands: from its words, and from the edge of the pill. */
+const noticeAction = ({ words }) => {
+  const pill = document.querySelector('ki-toast, [data-chosen] .vv-toast').getBoundingClientRect();
+  const [said, act] = [words('Lectura parada'), words('Seguir')];
+  return { between: Math.round(act.left - said.right), edge: Math.round(pill.right - act.right), height: Math.round(pill.height) };
+};
+
 boards('second-3 · stopped', reading({ codex: [FINDING], orders: { hold: true } }), [
   { go: async ({ browser }) => {
     await approve(browser);
     await cardOf(browser, 'Codex está leyendo la parte (II)');
     await press(browser, 'Parar');
     await toastOf(browser, 'Lectura parada');
-  }, board: 'AprobarEstados', cell: 'Parar', within: 'ki-toast', least: 2 },
+  }, board: 'AprobarEstados', cell: 'Parar', within: 'ki-toast', least: 2, measure: noticeAction },
 ]);
 
 boards('second-3 · with a single model', reading({ codex: null, claude: { review: 'hold' }, settings: { secondReading: true } }), [
@@ -108,7 +127,7 @@ boards('second-8 · the setting is a switch, and «Pulir mi voz» is not in Mode
     await openSection(browser, 'Modelos y salud', 'Segunda lectura antes de aprobar');
     // A row of the health fades in once it is looked at, so the panel is measured once its rows have been in view.
     await browser.execute(() => document.querySelector('vv-health-settings').scrollIntoView({ block: 'start' }));
-    await eventually(() => page(browser, 'shownText', null), (shown) => /Modelo (sin descargar|descargado)\./.test(shown), { message: 'the health rows' });
+    await healthRowsSeen(browser);
     await browser.execute(() => document.querySelector('vv-models-settings ki-switch').scrollIntoView({ block: 'center' }));
     await eventually(() => browser.execute(() => document.getAnimations().every((animation) => animation.playState !== 'running' || animation.effect.getTiming().iterations === Infinity)),
       Boolean, { message: 'the rows faded in' });

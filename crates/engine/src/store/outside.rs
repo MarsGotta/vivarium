@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::git::Git;
-use super::integrity::digest;
 use super::library::markdown_files;
-use super::{Directory, SavedFile, Store};
+use super::{Directory, SavedFile, Store, hash};
 
 /// What Vivarium did to a text since the last look, by the file's whole path.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,8 +56,8 @@ pub(super) struct OwnTexts {
     /// The work somebody is watching. Nothing is kept for the others.
     work: Option<PathBuf>,
     done: Vec<Own>,
-    /// What each text held when Vivarium last wrote it, since the app started: it may be in no version yet.
-    written: BTreeMap<PathBuf, [u8; 32]>,
+    /// The revision Vivarium last left each text at, since the app started: it may be in no version yet.
+    written: BTreeMap<PathBuf, String>,
 }
 
 impl OwnTexts {
@@ -74,7 +73,7 @@ impl OwnTexts {
         if !text.is_some_and(|extension| extension.eq_ignore_ascii_case("md")) {
             return;
         }
-        self.written.insert(path.to_owned(), digest(bytes));
+        self.written.insert(path.to_owned(), hash(bytes));
         self.note(path, || Own::Wrote(path.to_owned(), bytes.to_vec()));
     }
 
@@ -105,14 +104,28 @@ impl Store {
         self.own.done.clear();
     }
 
+    pub(crate) fn watches_texts_in(&self, work: &Path) -> bool {
+        self.own.work.as_deref() == Some(work)
+    }
+
     /// What Vivarium did to the texts of the watched work since this was last asked, in order.
     pub(crate) fn own_since(&mut self) -> Vec<Own> {
         std::mem::take(&mut self.own.done)
     }
 
+    /// The same, left where it is for whoever asks `own_since` next.
+    pub(crate) fn own_so_far(&self) -> &[Own] {
+        &self.own.done
+    }
+
+    /// The revision Vivarium last left the text at `path` at, since the app started.
+    pub(crate) fn left_at(&self, path: &Path) -> Option<&str> {
+        self.own.written.get(path).map(String::as_str)
+    }
+
     /// Whether `bytes` are what Vivarium last wrote at `path` since the app started.
     pub(crate) fn wrote_these(&self, path: &Path, bytes: &[u8]) -> bool {
-        self.own.written.get(path) == Some(&digest(bytes))
+        self.left_at(path).is_some_and(|left| left == hash(bytes))
     }
 }
 
@@ -134,25 +147,67 @@ pub(crate) fn text_stamp(path: &Path) -> Option<TextStamp> {
     })
 }
 
-/// The work's Markdown files as the last version of the space has them, by their place in the work. None when the space keeps no
-/// versions, or none has anything of this work yet: then nothing says what it held before.
-pub(crate) fn texts_in_versions(root: &Path, work_id: &str) -> Option<BTreeMap<PathBuf, Vec<u8>>> {
+/// What the last version says of each Markdown file of a work, by its place there. None of a file it does not have and git does not
+/// ignore: one no version has yet.
+pub(crate) type LastVersion = BTreeMap<PathBuf, Option<Vec<u8>>>;
+
+/// The work's Markdown files as the last version of the space has them. None when the space keeps no versions, or none has anything of
+/// this work yet: then nothing says what it held before.
+pub(crate) fn texts_in_versions(root: &Path, work_id: &str) -> Option<LastVersion> {
     let git = Git::new(root);
     if super::side::on_phone(root) || !git.keeps() {
         return None;
     }
+    let inside = |path: &Path| path.strip_prefix(work_id).ok().map(Path::to_owned);
     let held: Vec<(PathBuf, String)> = git
         .versioned_markdown()
-        .filter_map(|(path, id)| Some((path.strip_prefix(work_id).ok()?.to_owned(), id)))
+        .into_iter()
+        .flatten()
+        .filter_map(|(path, id)| Some((inside(&path)?, id)))
         .collect();
     if held.is_empty() {
         return None;
     }
     let ids = held.iter().map(|(_, id)| id.clone()).collect();
     let blobs: BTreeMap<String, Vec<u8>> = git.blobs(ids).into_iter().collect();
-    Some(
+    let new = git.new_markdown(work_id);
+    let mut texts: LastVersion = (new.iter())
+        .filter_map(|path| Some((inside(path)?, None)))
+        .collect();
+    // One the author took out of git's index by hand is new to git, and the version has it all the same.
+    texts.extend(
         held.into_iter()
-            .filter_map(|(path, id)| Some((path, blobs.get(&id)?.clone())))
-            .collect(),
-    )
+            .filter_map(|(path, id)| Some((path, Some(blobs.get(&id)?.clone())))),
+    );
+    Some(texts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::creation::initialize_versions;
+
+    #[test]
+    fn a_text_that_no_version_has_is_named_unless_git_ignores_it() -> std::io::Result<()> {
+        let space = tempfile::tempdir()?;
+        let work = space.path().join("tidewater");
+        fs::create_dir(&work)?;
+        fs::write(work.join("part.md"), "The lamp stayed off.")?;
+        initialize_versions(space.path())?;
+        let part = SavedFile::new(&work.join("part.md"), b"The lamp stayed off.".to_vec());
+        assert!(super::super::record(space.path(), &[part], true).is_recorded());
+        fs::write(space.path().join(".gitignore"), "aside.md\n")?;
+        for new in ["note.md", "aside.md", "picture.png"] {
+            fs::write(work.join(new), "New.")?;
+        }
+        // Out of the index, the part is new to git too.
+        fs::remove_file(space.path().join(".git/index"))?;
+
+        let said = texts_in_versions(space.path(), "tidewater");
+
+        let part = Some(b"The lamp stayed off.".to_vec());
+        let expected = [("note.md".into(), None), ("part.md".into(), part)];
+        assert_eq!(said, Some(BTreeMap::from(expected)));
+        Ok(())
+    }
 }

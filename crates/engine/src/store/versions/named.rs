@@ -1,22 +1,22 @@
 //! A cycle version uses the same private index, commit and ref publication as automatic versions.
-use std::{
-    collections::BTreeMap,
-    fs, io,
-    os::unix::fs::MetadataExt,
-    path::{Component, Path},
-};
 
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::{Component, Path};
+
+use serde::Deserialize;
+use vivarium_core::{field, is_published, splice_quoted_body, split};
+
+use super::index_lock::{CLOSE_OWNER, give_back};
 use super::{
     Entry, Git, Head, IndexLock, Prepared, SavedFile, Scratch, base_tree, changes_of, commit,
     in_turn, inside, stage_changes, text, tree_of,
 };
-use crate::payload::CloseStatus;
-use crate::store::{
-    Directory,
-    decisions::{self, CloseAction, CloseEntry, LOG},
-};
-use serde::Deserialize;
-use vivarium_core::{field, is_published, splice_quoted_body, split};
+use crate::store::branch_records::BranchRecord;
+use crate::store::decisions::{self, CloseAction, CloseEntry, CloseStatus, LOG};
+use crate::store::layout::{self, VOICE};
+use crate::store::{self, Directory, device, review};
 
 const CLOSE_FOLDER: &str = ".vivarium/close";
 const PRE_IMAGES: &str = ".vivarium/proposals/undo";
@@ -35,10 +35,12 @@ pub(crate) fn record_close(
     if !git.keeps() || !git.idle() || !work.is_current() {
         return None;
     }
-    let key = crate::store::hash(id.as_bytes());
-    let owner = git.dir().join(format!("vivarium-close-index-{key}"));
+    let key = store::hash(id.as_bytes());
+    let owner = git.dir().join(format!("{CLOSE_OWNER}{key}"));
     let marker = marker(&key);
-    if recover_close(&git, &owner, &marker)? {
+    // One that was cut may have reached the branch, with only the author's index left to bring up to it.
+    give_back(&git);
+    if is_recorded(&git, &marker)? {
         return Some(false);
     }
     let lock = in_turn(|| IndexLock::named(&git, owner.clone()))?;
@@ -58,11 +60,14 @@ fn marker(key: &str) -> String {
     format!("Vivarium-Cycle-Close: {key}")
 }
 
+/// Whether the branch has the close with this marker. None when git refused to say.
+fn is_recorded(git: &Git, marker: &str) -> Option<bool> {
+    recorded(git, &Head::read(git)?, marker).map(|version| version.is_some())
+}
+
 pub(crate) fn close_saved(root: &Path, id: &str) -> bool {
-    let git = Git::new(root);
-    Head::read(&git)
-        .and_then(|head| recorded(&git, &head, &marker(&crate::store::hash(id.as_bytes()))))
-        .is_some_and(|version| version.is_some())
+    let marker = marker(&store::hash(id.as_bytes()));
+    is_recorded(&Git::new(root), &marker) == Some(true)
 }
 
 pub(super) fn branch_has_close(root: &Path, branch: &Path) -> Option<bool> {
@@ -72,7 +77,7 @@ pub(super) fn branch_has_close(root: &Path, branch: &Path) -> Option<bool> {
     }
     let work = root.join(relative.components().next()?);
     let work = Directory::open(&work).ok()?;
-    let file = crate::store::review::sidecar(&work, branch, "close").ok()?;
+    let file = review::sidecar(&work, branch, BranchRecord::Close).ok()?;
     Some(
         file.exists()
             && file.decode::<CloseJournal>().map_or(true, |journal| {
@@ -152,7 +157,7 @@ fn pending_at(git: &Git, work: &Directory, path: &Path, except: Option<&str>) ->
             && recorded(
                 git,
                 &Head::read(git)?,
-                &marker(&crate::store::hash(journal.id.as_bytes())),
+                &marker(&store::hash(journal.id.as_bytes())),
             )?
             .is_none()
         {
@@ -167,7 +172,7 @@ fn close_pending(git: &Git, work: &Directory) -> Option<bool> {
     let mut found = Vec::new();
     journals(work, Path::new(CLOSE_FOLDER), &mut found).ok()?;
     for journal in found {
-        let marker = marker(&crate::store::hash(journal.id.as_bytes()));
+        let marker = marker(&store::hash(journal.id.as_bytes()));
         if recorded(git, &Head::read(git)?, &marker)?.is_none() {
             return Some(true);
         }
@@ -189,7 +194,7 @@ pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFil
         return true;
     };
     // The author's voice belongs to the space, not to a work: no close holds it back.
-    if work == crate::voice::FOLDER && !crate::voice::blocked(root) {
+    if work == VOICE && !layout::blocked(root) {
         return true;
     }
     let relative = Path::new(relative);
@@ -231,7 +236,7 @@ pub(super) fn automatic_path(root: &Path, git: &Git, path: &str, file: &SavedFil
 pub(super) fn recorded_by_itself(root: &Path, git: &Git, path: &str, file: &SavedFile) -> bool {
     let left = |work: &str| {
         file.is_removal()
-            && crate::store::cloud::settings(root).is_some()
+            && device::settings(root).is_some()
             && fs::symlink_metadata(root.join(work))
                 .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
     };
@@ -239,7 +244,7 @@ pub(super) fn recorded_by_itself(root: &Path, git: &Git, path: &str, file: &Save
         || automatic_path(root, git, path, file)
 }
 
-/// Hold publication until a named version, even before an agent has proposed anything.
+/// Hold publication until a named version, even before an assistant has proposed anything.
 pub(super) fn unversioned_publication(root: &Path, file: &SavedFile) -> bool {
     let Ok(source) = std::str::from_utf8(&file.bytes) else {
         return false;
@@ -250,47 +255,16 @@ pub(super) fn unversioned_publication(root: &Path, file: &SavedFile) -> bool {
     let Ok(relative) = file.path.strip_prefix(root) else {
         return false;
     };
-    crate::store::last_saved(root, relative)
+    store::last_saved(root, relative)
         .and_then(|saved| String::from_utf8(saved.bytes).ok())
         .is_none_or(|prior| !is_published(&prior))
 }
 
-fn recover_close(git: &Git, owner: &Path, marker: &str) -> Option<bool> {
+/// Whether the version of the close with this key is the one its branch is at; none when git could not say.
+pub(super) fn reached_head(git: &Git, key: &str) -> Option<bool> {
     let head = Head::read(git)?;
-    let saved = recorded(git, &head, marker)?;
-    let reached_head = saved
-        .as_ref()
-        .is_some_and(|id| head.oid.as_ref() == Some(id));
-    recover_index(git, owner, reached_head).ok()?;
-    Some(saved.is_some())
-}
-
-/// Recover only a surviving lock proven to be ours. The work directory is still locked by the
-/// caller, so any previous writer of this close has exited before we look at its journal.
-pub(super) fn recover_index(git: &Git, owner: &Path, reached_head: bool) -> io::Result<()> {
-    let Some(ours) = metadata(owner)? else {
-        return Ok(());
-    };
-    let lock = git.dir().join("index.lock");
-    if metadata(&lock)?
-        .is_some_and(|actual| (actual.dev(), actual.ino()) == (ours.dev(), ours.ino()))
-    {
-        if reached_head && ours.len() > 0 {
-            fs::rename(lock, git.dir().join("index"))?;
-        } else {
-            fs::remove_file(lock)?;
-        }
-    }
-    fs::remove_file(owner)
-}
-
-fn metadata(path: &Path) -> io::Result<Option<fs::Metadata>> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => Ok(Some(meta)),
-        Ok(_) => Err(io::Error::other("expected a regular index file")),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
+    let saved = recorded(git, &head, &marker(key))?;
+    Some(saved.is_some() && saved == head.oid)
 }
 
 pub(super) fn recorded(git: &Git, head: &Head, marker: &str) -> Option<Option<String>> {
@@ -378,7 +352,7 @@ fn close_files(
     let log_path = format!("{scope}/{LOG}");
     let prior = blob(git, before.get(log_path.as_bytes()))?;
     let bytes = decisions::version_bytes(&prior, &log.source, |entry| {
-        entry.is_some_and(|entry| log.includes(version.branch, entry))
+        entry.is_some_and(|entry| log.includes(entry))
     });
     if bytes != prior {
         saved.insert(log_path, SavedFile::new(&work.path().join(LOG), bytes));
@@ -393,20 +367,18 @@ struct CloseLog {
 
 impl CloseLog {
     fn read(work: &Directory, branch: &str) -> Option<Self> {
-        let sidecar =
-            crate::store::review::sidecar(work, &work.path().join(branch), "close").ok()?;
+        let sidecar = review::sidecar(work, &work.path().join(branch), BranchRecord::Close).ok()?;
         let journal = sidecar.decode::<CloseJournal>().ok()??;
         let source = read_log(work, &journal).ok()?;
         Some(Self { journal, source })
     }
 
-    fn includes(&self, branch: &str, entry: &CloseEntry) -> bool {
-        entry.branch == branch
-            && self
-                .journal
-                .proposals
-                .iter()
-                .any(|proposal| proposal.id == entry.id())
+    /// The proposal tells it, not the part the line names: the log keeps where the part was when it was decided.
+    fn includes(&self, entry: &CloseEntry) -> bool {
+        self.journal
+            .proposals
+            .iter()
+            .any(|proposal| proposal.id == entry.id())
     }
 }
 
@@ -420,9 +392,7 @@ fn close_bytes(
 ) -> Option<Vec<u8>> {
     if log.journal.holds(relative) && pending_at(git, work, relative, Some(version.id))? {
         let base = blob(git, before)?;
-        return replay(base, relative, &log.source, |entry| {
-            log.includes(version.branch, entry)
-        });
+        return replay(base, relative, &log.source, |entry| log.includes(entry));
     }
     work.read(relative).ok()
 }
@@ -500,7 +470,7 @@ fn hold_finish(point: &str) {
         return;
     }
     let released = path.with_extension("released");
-    if released.exists() || crate::store::signal_publish_hold(&path).is_err() {
+    if released.exists() || store::signal_publish_hold(&path).is_err() {
         return;
     }
     let deadline = Instant::now() + Duration::from_secs(60);

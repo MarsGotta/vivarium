@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import { KiButton, KiIcon, KiOption, KiSelect } from '@kimen/angular';
 import { es } from '../../copy/es';
-import type { PartChoice } from './notebook-rules';
+import type { PartChoice } from '../../rules/notebook/entries';
 
 /** The part a revision is about: chosen from the work's parts, and opened from here. */
 @Component({

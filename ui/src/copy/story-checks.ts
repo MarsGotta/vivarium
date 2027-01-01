@@ -6,8 +6,6 @@ import { say } from './words';
 
 export const storyChecksCopy = {
   storyChecks: {
-    heading: 'Cronología y Descubrimientos',
-    get group() { return say('Avisos de [=scene:los|las] {=scenes}'); },
     timeBadge: 'Cronología',
     ledgerBadge: 'Descubrimientos',
     get place() { return say('{part} · {=scene} {n}'); },
@@ -34,12 +32,8 @@ export const storyChecksCopy = {
       get scenesHint() { return say('Dentro de cada {=unit}, con cuándo y dónde ocurren'); },
       get scenesNone() { return say('Aún no hay {=scenes} con cuándo o dónde. Se ponen desde la ventana de cada {=scene}.'); },
       noWhen: 'Sin cuándo',
-      get scene() { return say('{=Scene} {n} de {part}'); },
       get sceneLabel() { return say('{=Scene} {n} de {part}: {when}'); },
       warned: 'Tiene un aviso en Revisar',
-      get unplaced() { return say('No se puede leer como un momento de [=story:el|la] {=story}'); },
-      get legendWarned() { return say('{=Scene} con aviso'); },
-      get legendScene() { return say('{=Scene}'); },
     },
     suggest: {
       place: 'Lugares que nombra',

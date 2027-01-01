@@ -7,6 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
 import { PART_2 } from '../support/paths.mjs';
+import { openRoot } from '../support/roots.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -63,4 +64,25 @@ test('scenes-5 · joining a scene from its popover removes its break and marker 
   const after = readFileSync(file, 'utf8');
   assert.ok(after.includes('<!-- scene: aaa111 -->') && !after.includes('bbb222') && !after.includes('* * *'), after);
   assert.ok(after.includes(ONE) && after.includes(TWO));
+});
+
+test('scenes · a scene pressed in the lateral while a root\'s page stands over its part opens the part there', async (t) => {
+  const space = makeSpace({ additions: [['roots', 'tidewater/roots']] });
+  t.after(() => removeSpace(space));
+  twoScenes(space);
+  const app = await launchApp(space);
+  t.after(() => app.close());
+  const { browser } = app;
+  await openPart(browser);
+  await eventually(() => dividers(browser), (found) => found.length === 2);
+  await browser.execute(() => document.querySelector('nav .vv-row-scenes[aria-label*="Parte (II)"]').click());
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await openRoot(browser, 'Nora Vance');
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await eventually(() => browser.execute(() => {
+    const scene = [...document.querySelectorAll('nav .vv-scene-row')][1];
+    scene?.click();
+    return Boolean(scene);
+  }), Boolean, { message: 'the row of the second scene' });
+  await eventually(() => dividers(browser), (found) => found.length === 2, { message: 'the text of the part again' });
 });

@@ -1,5 +1,10 @@
-import { Document } from '../../screens/Document';
+import { EachWork } from '../../space/each-work';
+import { Document } from '../../features/documents/Document';
 
 export default function Screen() {
-  return <Document />;
+  return (
+    <EachWork>
+      <Document />
+    </EachWork>
+  );
 }

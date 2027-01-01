@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { KiButton, KiDivider, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../../copy/es';
 import type { TemplatePropertyView } from '../../../engine/bindings';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { TemplateActions } from '../../../state/template-actions';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { TemplateActions } from '../../../state/roots/template-actions';
 import { ValueText } from './value-text';
 
 const EDIT = '\u0000edit';

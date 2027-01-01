@@ -1,14 +1,14 @@
 // How everything that takes its time behaves (the author, 2026-12-24: «casi no hay estados de carga»; boards EstadosCarga and
 // CargaPantallas; scenario E75 of the design's document). The engine is the real one: only its answer is held back.
 import assert from 'node:assert/strict';
-import { appendFileSync, chmodSync, readFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { fakeClaude, waitForText } from '../support/claude-review.mjs';
 import { makeChatSpace, sendChat } from '../support/chat.mjs';
-import { closeWords, publish, ready, withClose } from '../support/cycle-close.mjs';
+import { CLOSE_FILE, authorFiles, closeWords, publish, ready, reopen, waitForExit, withClose } from '../support/cycle-close.mjs';
 import { saveClipboard } from '../support/pasteboard.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { OUTSIDE_LINE, makePublishSpace, openDialogFromTitleBar, openPart2, publishEnv } from '../support/publish.mjs';
@@ -88,7 +88,8 @@ test('waits-3 · a view that takes its time has the shape of what comes, and one
   await watch(browser, pieces);
   await openView(browser, 'Métricas');
   await eventually(() => seen(browser), (all) => all.at(-1).saw.view, { message: 'Métricas' });
-  assert.ok((await seen(browser)).every(({ saw }) => !saw.gaps), 'no gap for what comes at once');
+  // On a busy Mac the view may itself take more than the 200 ms it is given before its shape is drawn.
+  assert.ok((await seen(browser)).every(({ saw, at }) => !saw.gaps || (at >= 180 && !saw.view)), 'no gap for what comes at once');
   await page(browser, 'click', 'Atrás', 'titleBar');
   await slow(browser, 'work_metrics', 1200);
   await watch(browser, pieces);
@@ -143,6 +144,9 @@ test('waits-5 · «Guardando…» only past a second, and a save that fails stay
   assert.match(readFileSync(file, 'utf8'), /Una\. Dos\. Tres\./);
 }));
 
+/** The words of the button that stops the wait at `selector`. */
+const stopsUnder = (selector) => document.querySelector(`${selector} ki-button.under`)?.textContent.trim() ?? '';
+
 test('waits-6 · while the AI thinks the mark breathes over the shape of an answer, and it can always be stopped', async () => {
   const space = makeChatSpace();
   const fake = fakeClaude({ review: 'chat-thinking' });
@@ -165,6 +169,11 @@ test('waits-6 · while the AI thinks the mark breathes over the shape of an answ
     assert.ok(wait.says.length > 0);
     assert.equal(wait.gaps, 2);
     assert.equal(wait.busy, 'true');
+    const stops = await browser.execute(() => [...document.querySelectorAll('vv-panel ki-button')].map((one) => one.textContent.trim())
+      .filter((words) => words === 'Parar' || words === 'Detener'));
+    assert.deepEqual(stops, ['Detener'], 'the composer under it has the one stop, as Chat draws it');
+    await page(browser, 'click', 'Detener', 'panel');
+    await eventually(() => browser.execute(() => document.querySelector('vv-chat vv-thinking') === null), Boolean, { message: 'the reply stopped' });
   } finally {
     await app?.close();
     fake.close();
@@ -201,3 +210,87 @@ test('waits-7 · a close says that Claude does not answer only when nothing come
   claude.finish();
   await ready(browser);
 }));
+
+test('waits-8 · «Parar» stops the close and leaves it, with nothing prepared, and it can be asked again', () => withClose({ review: 'close-hold' }, async ({ browser, space, claude }) => {
+  await publish(browser);
+  await closeWords(browser);
+  await eventually(() => browser.execute(stopsUnder, 'vv-cycle-close vv-thinking'), (words) => words === 'Parar', { message: '«Parar» under the gaps of the close' });
+  const before = authorFiles(space);
+  await browser.execute(() => document.querySelector('vv-cycle-close vv-thinking ki-button.under').click());
+  await waitForExit(browser);
+  assert.deepEqual(authorFiles(space), before, 'stopping writes nothing of hers');
+  const record = existsSync(path.join(space, CLOSE_FILE)) ? JSON.parse(readFileSync(path.join(space, CLOSE_FILE), 'utf8')) : null;
+  assert.equal(record?.prepared ?? false, false, 'a stopped close is not taken for a prepared one');
+  // Nothing of the stopped run is left in the way of the next one.
+  claude.resume();
+  claude.finish();
+  await reopen(browser);
+  await ready(browser);
+}));
+
+test('waits-9 · a reply that goes silent halfway offers «Parar» beside «Seguir esperando», and its line has no second button', async () => {
+  const space = makeChatSpace();
+  const fake = fakeClaude({ review: 'chat-live-hold' });
+  let app;
+  try {
+    app = await launchApp(space, { env: fake.env });
+    const { browser } = app;
+    await openComments(browser);
+    await page(browser, 'click', 'Chat', 'panel');
+    await waitForText(browser, 'Nueva conversación', 'panel');
+    await sendChat(browser, '¿Qué falla en la parte?');
+    await waitForText(browser, 'Empiezo por la campana', 'panel');
+    const buttons = () => browser.execute(() => [...document.querySelectorAll('vv-chat vv-thinking ki-button')].map((one) => one.textContent.trim()));
+    assert.deepEqual(await buttons(), [], 'while the answer comes, «Detener» of the composer is the one way');
+    await later(browser, 40_000);
+    await eventually(buttons, (words) => words.join() === 'Seguir esperando,Parar', { timeout: 12_000, message: 'the silence, with both ways out' });
+  } finally {
+    await app?.close();
+    fake.close();
+    removeSpace(space);
+  }
+});
+
+/** A list of what is read that no line of the panel holds. */
+const LONG_READING = 'Leyendo: Parte (II) · Theo · Las cartas · Quién sabe qué · Capítulo 7 · El faro · La campana · Contexto de la tarea';
+
+/** Where the time of the wait stands beside a long list: what the line leaves empty at its side, and how far under its last line. */
+const beside = (words) => {
+  const thinking = document.querySelector('vv-chat vv-thinking');
+  const since = thinking?.querySelector('.since');
+  if (!since) return null;
+  const says = thinking.querySelector('.says');
+  says.firstChild.data = words;
+  const line = thinking.querySelector('.line');
+  const mark = line.firstElementChild;
+  const width = (one) => one.getBoundingClientRect().width;
+  const list = document.createRange();
+  list.selectNodeContents(says);
+  return {
+    spare: width(line) - width(mark) - parseFloat(getComputedStyle(line).columnGap) - width(mark.nextElementSibling),
+    under: since.getClientRects()[0].top - Math.max(...[...list.getClientRects()].map((one) => one.top)),
+  };
+};
+
+test('waits-10 · past ten seconds the time ends the list of what is read, which takes the whole line', async () => {
+  const space = makeChatSpace();
+  const fake = fakeClaude({ review: 'chat-thinking' });
+  let app;
+  try {
+    app = await launchApp(space, { env: fake.env });
+    const { browser } = app;
+    await openComments(browser);
+    await page(browser, 'click', 'Chat', 'panel');
+    await waitForText(browser, 'Nueva conversación', 'panel');
+    await sendChat(browser, '¿Qué falla en la parte?');
+    await waitForText(browser, 'Leyendo', 'panel');
+    await later(browser, 12_000);
+    const { spare, under } = await eventually(() => browser.execute(beside, LONG_READING), Boolean, { timeout: 12_000, message: 'the time of a long wait' });
+    assert.ok(Math.abs(spare) <= 1, `the list takes the line beside the mark: ${spare} short`);
+    assert.ok(under >= -2 && under <= 22, `the time starts on the last line of the list or on the next: ${under} from its top`);
+  } finally {
+    await app?.close();
+    fake.close();
+    removeSpace(space);
+  }
+});

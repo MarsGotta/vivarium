@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../../copy/es';
-import { joinedBy, kindOf, resolvePath, sameName } from '../../../rules/properties';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { TemplateActions } from '../../../state/template-actions';
-import { WorkStore } from '../../../state/work.store';
+import { joinedBy, kindOf, resolvePath, sameName } from '../../../rules/roots/properties';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { TemplateActions } from '../../../state/roots/template-actions';
+import { WorkStore } from '../../../state/writing/work.store';
 import { RootKept } from '../root-kept';
 import { RootProposals } from '../root-proposals';
 import { AddProperty } from './add-property';

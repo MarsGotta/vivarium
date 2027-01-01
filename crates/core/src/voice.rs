@@ -2,16 +2,21 @@
 //! and the passages they mark as "this is it" for the ideal voice, the gaps between the two, and the
 //! dated log. Every change splices only the lines it concerns and leaves every other byte alone.
 
+pub(crate) mod practice;
+pub(crate) mod preferences;
+pub(crate) mod voice_traits;
+
 use std::ops::Range;
 
-use crate::split;
-use crate::voice_traits::{eol_of, quoted, read_link, write_link};
+use crate::front::frontmatter::split;
+use crate::text::document::closing_of;
+use crate::voice::voice_traits::{eol_of, quoted, read_link, write_link};
 
 /// What opens the note under a marked passage.
 const NOTE: &str = "Nota: ";
 
 /// The heading that opens the marked passages of the ideal voice.
-pub const PASSAGES_HEADING: &str = "## Esto es";
+pub(crate) const PASSAGES_HEADING: &str = "## Esto es";
 
 /// A passage the author marked as theirs, with where and when.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -436,7 +441,7 @@ pub fn add_gap(source: &str, gap: &Gap) -> String {
 
 /// One line of the log, to append.
 #[must_use]
-pub fn log_line(entry: &LogEntry) -> String {
+pub(crate) fn log_line(entry: &LogEntry) -> String {
     format!(
         "- {} · {} · {}\n",
         entry.date,
@@ -454,6 +459,12 @@ pub fn append_log(source: &str, entry: &LogEntry) -> String {
     }
     let mut out = source.to_owned();
     if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    // A line written inside code she left open would be code.
+    let closing = closing_of(source.trim_end_matches(['\n', '\r']));
+    if !closing.is_empty() {
+        out.push_str(closing.trim_start_matches(['\n', '\r']));
         out.push('\n');
     }
     if !out.contains("\n- ") {
@@ -639,5 +650,21 @@ mod tests {
         assert_eq!(append_log(&log, &entry), log);
         assert_eq!(log_entries(&log)[0].text, "Diálogo con raya");
         assert_eq!(log_entries(&log).len(), 1);
+    }
+
+    #[test]
+    fn a_line_of_the_log_added_after_code_left_open_is_not_code() {
+        let entry = LogEntry {
+            date: "2026-12-09".to_owned(),
+            kind: "current".to_owned(),
+            text: "Diálogo con raya".to_owned(),
+        };
+        for open in ["```\nabierto\n", "```\nabierto"] {
+            let source = format!("{}\n{open}", new_log());
+            assert_eq!(
+                append_log(&source, &entry),
+                format!("{}\n```\nabierto\n```\n\n{}", new_log(), log_line(&entry))
+            );
+        }
     }
 }

@@ -65,10 +65,10 @@ fn quiet_shell() -> Failing<()> {
     if SHELL.get().is_some() {
         return Ok(());
     }
-    let folder = tempfile::Builder::new()
-        .prefix("vivarium-settings-shell-")
-        .tempdir()?
-        .keep();
+    // It outlives every test of this binary, so it is in Cargo's folder for them and each run makes it anew.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("shell-settings");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder)?;
     let shell = folder.join("login-shell");
     std::fs::write(
         &shell,
@@ -118,7 +118,7 @@ fn hub_of(engine: &Engine, folder: &Path) -> Failing<Hub> {
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine.clone())),
+        host: Some(Arc::new(engine.clone())),
     })?)
 }
 
@@ -131,7 +131,8 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Failing<String> {
     let code = payload.encode()?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits);
                 hub.confirm_pairing();

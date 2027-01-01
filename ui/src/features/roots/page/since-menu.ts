@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, viewChild, computed, inject, input, output, signal } from '@angular/core';
 import { KiButton, KiDivider, KiIcon, KiInput, KiMenu, KiMenuGroup, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { branchChoices, plainName, referenceTo, resolvePath } from '../../../rules/properties';
-import { wordsOfPart } from '../../../rules/root-page';
-import { RootPageStore } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
+import { branchChoices, plainName, referenceTo, resolvePath } from '../../../rules/roots/properties';
+import { wordsOfPart } from '../../../rules/roots/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { EditorSessionStore } from '../../../state/writing/editor-session.store';
 
 import { focusInside } from './focus';
 
@@ -55,7 +55,7 @@ export class SinceMenu {
   readonly ask = input('');
   readonly chosen = output<string | null>();
   private readonly page = inject(RootPageStore);
-  private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
   protected readonly copy = es.rootPage.since;
   protected readonly anchor = `vv-since-${(menus += 1)}`;
   protected readonly always = ALWAYS;
@@ -64,7 +64,7 @@ export class SinceMenu {
   private readonly query = signal('');
   private readonly box = viewChild('box', { read: ElementRef<HTMLElement> });
   private readonly injector = inject(Injector);
-  private readonly choices = computed(() => branchChoices(this.page.nodes(), this.work.loaded()?.view.id ?? null));
+  private readonly choices = computed(() => branchChoices(this.page.nodes(), this.session.loaded()?.view.id ?? null));
   private readonly first = computed(() => this.choices()[0] ?? null);
   private readonly holder = computed(() => this.page.nodes().find((node) => node.id === this.first()?.parentId) ?? null);
   /** The heading over the near parts: the outermost branch that holds them, by its number and title. */

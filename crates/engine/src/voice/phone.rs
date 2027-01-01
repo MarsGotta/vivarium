@@ -9,7 +9,7 @@ use vivarium_core::{
 };
 
 use super::{ensure_index, file, put, read, record};
-use crate::error::EngineError;
+use crate::base::error::EngineError;
 use crate::kit::VoiceKind;
 use crate::store::{Directory, Store};
 

@@ -1,1 +1,53 @@
-[{"id":"t1e5.md","title":"T1E5","source":null,"lines":4,"attributed":4,"scenes":1,"proposed":0},{"id":"t1e6.md","title":"T1E6","source":null,"lines":7,"attributed":6,"scenes":1,"proposed":0},{"id":"t1e7.md","title":"T1E7","source":null,"lines":3,"attributed":1,"scenes":1,"proposed":0}]
+[
+  {
+    "added": null,
+    "attributed": 4,
+    "id": "t1e5.md",
+    "kind": null,
+    "lines": 4,
+    "media": null,
+    "minutes": null,
+    "origin": null,
+    "pages": null,
+    "pictures": [],
+    "proposed": 0,
+    "scenes": 1,
+    "source": null,
+    "title": "T1E5",
+    "underlined": []
+  },
+  {
+    "added": null,
+    "attributed": 6,
+    "id": "t1e6.md",
+    "kind": null,
+    "lines": 7,
+    "media": null,
+    "minutes": null,
+    "origin": null,
+    "pages": null,
+    "pictures": [],
+    "proposed": 0,
+    "scenes": 1,
+    "source": null,
+    "title": "T1E6",
+    "underlined": []
+  },
+  {
+    "added": null,
+    "attributed": 1,
+    "id": "t1e7.md",
+    "kind": null,
+    "lines": 3,
+    "media": null,
+    "minutes": null,
+    "origin": null,
+    "pages": null,
+    "pictures": [],
+    "proposed": 0,
+    "scenes": 1,
+    "source": null,
+    "title": "T1E7",
+    "underlined": []
+  }
+]

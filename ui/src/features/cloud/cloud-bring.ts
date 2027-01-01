@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, output, signal } from '@angular/core';
 import { KiAlert, KiButton, KiIcon, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloudFound, CloudOutcome, CloudProgress, CloudRefusal, GithubCopy } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { whenWords } from '../../rules/cloud';
-import { CloudGithubStore } from '../../state/cloud-github.store';
-import { CloudStore } from '../../state/cloud.store';
-import { SpaceStore } from '../../state/space.store';
+import { whenWords } from '../../rules/cloud/cloud';
+import { listenTo } from '../../rules/listen-to';
+import { CloudGithubStore } from '../../state/cloud/cloud-github.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { SpaceStore } from '../../state/library/space.store';
 import { CloudBringGithub } from './cloud-bring-github';
 import { CloudArriving } from './cloud-arriving';
+import { CloudNoEntry } from './cloud-no-entry';
 import { CloudProgressBar } from './cloud-progress-bar';
 
 /** Where a download that was cut goes on from: what she gave, never the key, which the engine keeps in the Keychain. */
@@ -28,11 +30,11 @@ function read(): Kept | null {
   }
 }
 
-/** «Traer mi espacio», in the Welcome (EspacioTraer): where the copy is, what it holds, where it goes and how far it has come. */
+/** «Traer mi espacio», in the Welcome: where the copy is, what it holds, where it goes and how far it has come. */
 @Component({
   selector: 'vv-cloud-bring',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CloudBringGithub, CloudArriving, CloudProgressBar, KiAlert, KiButton, KiIcon, KiInput],
+  imports: [CloudBringGithub, CloudArriving, CloudNoEntry, CloudProgressBar, KiAlert, KiButton, KiIcon, KiInput],
   templateUrl: './cloud-bring.html',
   styleUrls: ['../../styles/wizard.css', './cloud-bring.css'],
 })
@@ -109,11 +111,13 @@ export class CloudBring {
     return at ? fill(this.copy.cutWhy, { done: String(at.done), total: String(at.total) }) : null;
   });
   /** Its own files are there: the library can open while the rest arrives. */
-  protected readonly canEnter = computed(() => this.step() === 'bringing' && (this.done() || this.entered()));
-  private readonly entered = signal(false);
+  protected readonly canEnter = computed(() => this.step() === 'bringing' && (this.done() || this.entered() === this.folder()));
+  /** The folder of the space that opened while it was coming. */
+  private readonly entered = signal<string | null>(null);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stopAgain());
+    inject(DestroyRef).onDestroy(() => this.letGo());
+    effect(() => { this.cloud.bringing = this.step() === 'bringing'; });
     const kept = read();
     if (kept) {
       this.address.set(kept.address);
@@ -127,8 +131,7 @@ export class CloudBring {
         if (path && !this.folder()) this.folder.set(`${path}/Vivarium`);
       }).catch(() => undefined);
     }
-    const stop = this.engine.onSpaceChanged(() => this.entered.set(true));
-    inject(DestroyRef).onDestroy(() => void stop.then((off) => off()).catch(() => undefined));
+    void listenTo(inject(DestroyRef), this.engine.onSpaceChanged, () => this.entered.set(this.folder()));
   }
 
   private async request(): Promise<Parameters<Engine['findCloudCopy']>[0]> {
@@ -141,7 +144,7 @@ export class CloudBring {
   protected async look(): Promise<void> {
     if (this.busy() || !this.address().trim()) return;
     await this.ask(async () => {
-      const outcome = await this.engine.findCloudCopy(await this.request());
+      const outcome = await this.cloud.findCopy(await this.request());
       if (outcome.type === 'found') {
         this.found.set(outcome.found);
         this.step.set('found');
@@ -150,7 +153,7 @@ export class CloudBring {
   }
 
   protected async change(): Promise<void> {
-    const picked = await this.engine.pickAuthorFolder().catch(() => null);
+    const picked = await this.space.pickFolder().catch(() => null);
     if (picked) this.folder.set(picked);
   }
 
@@ -162,7 +165,7 @@ export class CloudBring {
     localStorage.setItem(KEPT, JSON.stringify({ address: this.address().trim(), user: this.user().trim(), folder: this.folder(), github: this.atGithub() } satisfies Kept));
     const run = ++this.run;
     await this.ask(async () => {
-      const outcome = await this.engine.bringCloudSpace(await this.request());
+      const outcome = await this.cloud.bring(await this.request());
       if (run === this.run) this.came(outcome);
     });
   }
@@ -172,7 +175,7 @@ export class CloudBring {
     this.run += 1;
     this.stopAgain();
     localStorage.removeItem(KEPT);
-    void this.engine.stopBringing();
+    void this.cloud.stopBringing();
     this.busy.set(false);
     this.cutAt.set(null);
     this.step.set(this.found() ? 'found' : 'choose');
@@ -211,6 +214,13 @@ export class CloudBring {
   private stopAgain(): void {
     if (this.again) clearTimeout(this.again);
     this.again = null;
+  }
+
+  /** She left the column: once she is in, the space itself goes on with what is still to come. */
+  private letGo(): void {
+    this.run += 1;
+    this.stopAgain();
+    this.cloud.bringing = false;
   }
 
   /** «Empezar en una carpeta nueva»: back to the Welcome's own space. */
@@ -255,5 +265,6 @@ export class CloudBring {
 
   protected async enter(): Promise<void> {
     await this.space.load();
+    if (this.space.status()?.kind === 'space') localStorage.removeItem(KEPT);
   }
 }

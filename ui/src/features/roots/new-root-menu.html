@@ -10,7 +10,7 @@
   }
   <button type="button" class="vv-mi" role="menuitem" (click)="chosen.emit(blank)"><ki-icon name="file" aria-hidden="true" />{{ words.blank }}</button>
   <div class="vv-sep"></div>
-  <button type="button" class="vv-mi" role="menuitem" aria-haspopup="menu" (click)="stepped.emit('group')">{{ groupWords.groupMenu }}</button>
+  <button type="button" class="vv-mi" role="menuitem" aria-haspopup="menu" (click)="stepped.emit('group')"><ki-icon name="folder-plus" aria-hidden="true" />{{ groupWords.groupMenu }}</button>
   <button type="button" class="vv-mi" role="menuitem" (click)="edit.emit()">{{ words.editAll }}</button>
 } @else if (step() === 'more') {
   @for (section of more(); track section.label) {

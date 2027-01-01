@@ -1,8 +1,13 @@
 //! Edits to a notebook entry's own file: its list of retired phrases and its text. An entry is plain
 //! Markdown with front matter, so what the author did not touch keeps its bytes.
 
-use crate::frontmatter::split;
-use crate::root_header::{RootHeader, quote};
+pub(crate) mod comments;
+pub(crate) mod saved_talk;
+
+use crate::front::frontmatter::quote;
+use crate::front::frontmatter::split;
+use crate::roots::root_header::RootHeader;
+use crate::text::proposals::with_breaks_of;
 
 fn line_ranges(front: &str) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
@@ -69,20 +74,30 @@ pub fn with_list(front: &str, key: &str, values: &[String]) -> Option<String> {
 #[must_use]
 pub fn with_text(source: &str, text: &str) -> String {
     let parts = split(source);
-    let text = text.trim_matches(['\n', '\r']);
+    let text = with_breaks_of(source, text.trim_matches(['\n', '\r']));
     if parts.body.trim_matches(['\n', '\r']) == text {
         return source.to_owned();
     }
     if text.is_empty() {
         return format!("{}{}", parts.bom, parts.front);
     }
-    let gap = if parts.front.is_empty() { "" } else { "\n" };
-    format!("{}{}{gap}{text}\n", parts.bom, parts.front)
+    let eol = with_breaks_of(source, "\n");
+    let gap = if parts.front.is_empty() { "" } else { &eol };
+    format!("{}{}{gap}{text}{eol}", parts.bom, parts.front)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_text_takes_the_line_breaks_of_its_file() {
+        let source = "---\r\ntype: Decision\r\n---\r\n\r\nSin faro.\r\n";
+        let written = with_text(source, "Con faro.\n\nY barca.");
+        let expected = "---\r\ntype: Decision\r\n---\r\n\r\nCon faro.\r\n\r\nY barca.\r\n";
+        assert_eq!(written, expected);
+        assert_eq!(with_text(expected, "Con faro.\n\nY barca."), expected);
+    }
 
     const FRONT: &str = "---\ntype: Decision\ntitle: \"Sin faro\"\nx-vivarium-retired-phrases:\n  - \"luz verde\"\n  - \"sigue\"\nx-vivarium-state: decidida\nx-other: keep\n---\n";
 

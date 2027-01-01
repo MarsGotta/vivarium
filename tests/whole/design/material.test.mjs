@@ -20,6 +20,9 @@ for (const appearance of ['light', 'dark']) {
     await press(browser, 'Añadir', 'vv-material-add');
     await eventually(() => shown(browser), (now) => now.title === 'Iris en el muelle', { message: 'the interview' });
     await chooseLine(browser, 'llave');
+    // Canon.dc.html:56 and :64: the field ends where the lines under it end, with who speaks to choose in it too.
+    const ends = await browser.execute(() => ['vv-canon-finder ki-input', 'vv-canon-reader .row'].map((one) => Math.round(document.querySelector(one).getBoundingClientRect().right)));
+    assert.equal(ends[0], ends[1], 'the field ends where the lines end');
     await checkContrast(browser, 'Material', ['Iris en el muelle', 'Entrevistas', 'Dejé la llave bajo la red.', 'Quién habla']);
   }, { appearance }));
 }

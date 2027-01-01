@@ -26,8 +26,3 @@ h2 {
 .grow {
   flex: 1 1 auto;
 }
-
-.keys {
-  display: inline-flex;
-  gap: 4px;
-}

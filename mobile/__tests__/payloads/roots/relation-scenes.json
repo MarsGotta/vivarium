@@ -1,6 +1,6 @@
 {
   "roots/relationships/nora-e-iris.md": {
-    "groups": 4,
+    "groups": 5,
     "members": [
       {
         "id": "roots/characters/iris.md",
@@ -130,7 +130,7 @@
               "formerName": null,
               "location": "Ep. 2 · Cap. 4 · (I)",
               "paragraph": 0,
-              "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+              "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
               "sentence": "Iris escondió el fajo detrás de la lámpara.",
               "start": 0
             },
@@ -182,14 +182,57 @@
           }
         ],
         "short": "Capítulo 5"
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "scenes": [
+          {
+            "narrator": "Iris",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/iris.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "speaks",
+                  "narrates"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+              "end": 36,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 4 · Cap. 7 · (II)",
+              "paragraph": 0,
+              "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+              "sentence": "Iris subió al faro antes de que el viento arrancara la primera contraventana.",
+              "start": 32
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "El temporal llegó por la tarde"
+          }
+        ],
+        "short": "Capítulo 7 (II)"
       }
     ],
     "plural": "capítulos",
-    "scenes": 4,
+    "scenes": 5,
     "ungrouped": false
   },
   "roots/relationships/nora-y-marta.md": {
-    "groups": 2,
+    "groups": 4,
     "members": [
       {
         "id": "roots/characters/marta.md",
@@ -287,10 +330,93 @@
           }
         ],
         "short": "Capítulo 3 (I)"
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "scenes": [
+          {
+            "narrator": "Iris",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/marta.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+              "end": 4,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 4 · Cap. 7 · (II)",
+              "paragraph": 1,
+              "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+              "sentence": "Nora esperaba en la puerta de la lonja.",
+              "start": 0
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "El temporal llegó por la tarde"
+          }
+        ],
+        "short": "Capítulo 7 (II)"
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "scenes": [
+          {
+            "narrator": "Nora",
+            "number": 1,
+            "reasons": [
+              {
+                "member": "roots/characters/marta.md",
+                "said": null,
+                "why": [
+                  "named"
+                ]
+              },
+              {
+                "member": "roots/characters/nora.md",
+                "said": null,
+                "why": [
+                  "named",
+                  "narrates"
+                ]
+              }
+            ],
+            "row": {
+              "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+              "end": 4,
+              "excerpt": null,
+              "formerName": null,
+              "location": "Ep. 4 · Cap. 8 · (I)",
+              "paragraph": 0,
+              "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+              "sentence": "Nora bajó del faro a oscuras y contó los escalones para no pensar.",
+              "start": 0
+            },
+            "setAside": false,
+            "talk": false,
+            "title": "Nora bajó del faro a oscuras y contó los escalones para…"
+          }
+        ],
+        "short": "Capítulo 8 (I)"
       }
     ],
     "plural": "capítulos",
-    "scenes": 2,
+    "scenes": 4,
     "ungrouped": false
   }
 }

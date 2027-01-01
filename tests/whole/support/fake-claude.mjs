@@ -11,6 +11,8 @@ const file = (name) => new URL(name, folder);
 // A live process reads the config again at each message, as the next message of a conversation may be a different scene.
 let config = JSON.parse(readFileSync(file('config.json')));
 const args = process.argv.slice(2);
+// No test lasts this long: one still here was left alone, and nobody will tell it to go on.
+setTimeout(() => process.exit(1), 600_000).unref();
 class Interrupted extends Error {}
 // What the editorial run was asked, as it came on stdin.
 let asked = '';
@@ -79,7 +81,7 @@ if (args[0] === '--version') {
 } else {
   assert.equal(args[0], '-p');
   try {
-    if (config.review === 'new-tree') newTree();
+    if (config.review === 'new-tree') await newTree();
     else if (config.review.startsWith('fill-root')) fillRoot();
     else await review();
   } catch (error) {
@@ -104,7 +106,7 @@ async function listModels() {
 
 // One turn that fills a new root: no tools, no MCP servers, a schema for the reply, and the material in the prompt.
 function fillRoot() {
-  assert.match(process.cwd(), /\/vivarium-fill-root-[^/]+$/);
+  assert.match(process.cwd(), /\/vivarium-run-fill-root-[^/]+$/);
   assert.ok(args.includes('--setting-sources='));
   assert.ok(args.includes('--strict-mcp-config'));
   assert.ok(args.includes('--no-session-persistence'));
@@ -129,8 +131,8 @@ function fillRoot() {
     ], prose: 'La casa de Iris se ve desde el muelle.' } });
 }
 
-function newTree() {
-  assert.match(process.cwd(), /\/vivarium-new-tree-[^/]+$/);
+async function newTree() {
+  assert.match(process.cwd(), /\/vivarium-run-new-tree-[^/]+$/);
   assert.ok(args.includes('--setting-sources='));
   assert.ok(args.includes('--strict-mcp-config'));
   assert.ok(args.includes('--no-session-persistence'));
@@ -141,6 +143,12 @@ function newTree() {
   assert.match(prompt, /Una farera se queda en el faro/);
   // What the author just said, which the engine puts in the conversation material as "authorMessage".
   const said = JSON.parse(prompt.slice(prompt.indexOf('\n\n{') + 2)).authorMessage;
+  // One that comes when the journey says so, unless she stops it before, and one that is cut.
+  if (said.startsWith('Espera')) await waitFor('finish');
+  if (said.startsWith('Se corta')) {
+    await waitFor('resume');
+    process.exit(1);
+  }
   const seed = { premise: 'Una farera se niega a dejar el faro automatizado.', centralProblem: 'Qué está dispuesta a dejar la nieta.', intention: '' };
   const roots = [
     { typeId: 'Character', name: 'La abuela', description: 'Farera jubilada.' },
@@ -202,8 +210,8 @@ async function review() {
   loadProjectConfig();
   // Every run says what it is doing as it goes: that is how a wait knows that somebody is there.
   assert.ok(args.includes('--include-partial-messages'));
-  const chatting = /\/vivarium-chat-[^/]+$/.test(process.cwd());
-  if (!chatting) assert.match(process.cwd(), /\/vivarium-review-[^/]+$/);
+  const chatting = /\/vivarium-run-chat-[^/]+$/.test(process.cwd());
+  if (!chatting) assert.match(process.cwd(), /\/vivarium-run-review-[^/]+$/);
   assert.ok(args.includes('--setting-sources='));
   assert.equal(option('--tools'), '');
   const migrating = config.review.startsWith('migration');
@@ -297,7 +305,8 @@ async function draft(call, prompt) {
   const branch = await call('read_branch', { branch: config.BRANCH });
   assert.equal(branch.isError, false);
   writeFileSync(file('prompt'), prompt);
-  const prose = config.review === 'draft-second' ? 'El farol seguía encendido.' : 'Iris dejó el farol.\n\n—Gracias por subir.';
+  const written = { 'draft-second': 'El farol seguía encendido.', 'draft-verse': 'Iris dejó el farol.\n  Junto a la verja.\n\n—Gracias por subir.' };
+  const prose = written[config.review] ?? 'Iris dejó el farol.\n\n—Gracias por subir.';
   if (config.review === 'draft-limit') {
     out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1796922000 } });
     return;
@@ -364,7 +373,7 @@ async function chat(call, prompt) {
     'read_style', 'read_preferences', 'search_canon', 'read_canon', 'read_scene_checks', 'read_task_context', 'read_character_functions', 'read_setups', 'list_skills', 'read_skill',
     'read_memory', 'search_memory', 'search_conversations',
     'propose_document', 'propose_prose', 'propose_decision', 'open_in_app', 'propose_in_app', 'propose_memory', 'propose_skill',
-    ...(config.review === 'chat-prepare' ? ['read_author_notes'] : []),
+    ...(config.review.startsWith('chat-prepare') ? ['read_author_notes'] : []),
     'read_more',
   ]);
   for (const tool of ['read_task_context', 'read_story_state', 'read_voice', 'read_work_document', 'read_character_functions', 'read_setups']) assert.ok(prompt.includes(tool), tool);
@@ -406,9 +415,15 @@ async function chat(call, prompt) {
     await waitFor('finish');
   }
   if (config.review === 'chat-documents') {
-    await proposeDocuments(call, graph, branches);
+    // Proposed in the first reply only: a later one finds the documents already read.
+    if (!existsSync(file('proposed'))) {
+      writeFileSync(file('proposed'), '');
+      await proposeDocuments(call, graph, branches);
+    }
     await waitFor('finish');
   }
+  // The team being prepared, held until the test lets it end or she stops it.
+  if (config.review === 'chat-prepare-hold') await waitFor('finish');
   if (config.review === 'chat-prepare') {
     await prepareTeam(call, prompt);
     out({ type: 'result', subtype: 'success', is_error: false, result: 'Te dejo dos propuestas en «Por revisar».' });
@@ -937,7 +952,7 @@ async function closeTools(call) {
     writeFileSync(file('refused'), '');
   }
   const state = config.review === 'close-crlf'
-    ? 'Nora no suelta las cartas;\r\nIris ha visto el cordel asomar\r\ndel abrigo.'
+    ? 'Nora no suelta las cartas;\nIris ha visto el cordel asomar\ndel abrigo.'
     : 'Nora no suelta las cartas; Iris ha visto el cordel asomar del abrigo.';
   assert.equal((await propose('where-we-are.md', old, state)).isError, false);
   if (config.review === 'close-decision') {
@@ -947,7 +962,8 @@ async function closeTools(call) {
     const kept = await tool('propose_decision', { ...decision, retired_phrases: ['la barca a flote'], why: 'Lo decidió la autora.' });
     writeFileSync(file('decision'), JSON.stringify([refused.isError === true, kept.isError === false]));
   }
-  if (config.review.startsWith('close-voice')) await voiceTools(tool);
+  if (config.review === 'close-voice-changed') await changedTrait(tool);
+  else if (config.review.startsWith('close-voice')) await voiceTools(tool);
   if (config.review.startsWith('close-plan')) await planTools(tool);
   if (config.review.startsWith('close-function')) await functionTools(tool);
   if (config.review === 'close-thread') await threadTools(tool);
@@ -1038,6 +1054,17 @@ async function voiceTools(tool) {
   writeFileSync(file('invented-refused'), JSON.stringify(outside.isError === true));
   const repeated = await tool('propose_voice', { toward: 'current', text: 'Cortas la explicación después del gesto.', quote });
   writeFileSync(file('repeat-same-card'), JSON.stringify(repeated.isError === false));
+}
+
+// The change to a trait already in the voice that "VozPropuesta.dc.html" draws.
+async function changedTrait(tool) {
+  await tool('read_voice', {});
+  const made = await tool('propose_voice', {
+    toward: 'current', replaces: 'Nombra el sentir cuando ya se ha visto', text: 'Quita la glosa que sigue a cada gesto',
+    how: 'El gesto se queda solo. La emoción la pone quien lee.',
+    quote: 'con las manos hundidas en el chaquetón, y Nora contaba', cut: ', y Nora contaba',
+  });
+  assert.equal(made.isError, false);
 }
 
 async function reviewTools(call) {

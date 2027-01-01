@@ -1,0 +1,23 @@
+//! A Markdown body as blocks that keep their bytes: reading it, writing only what changed, and the scenes, marks and work blocks in it.
+pub(crate) mod block_mark;
+pub(crate) mod block_move;
+pub(crate) mod blocks;
+pub(crate) mod document;
+pub(crate) mod draft;
+pub(crate) mod gist;
+pub(crate) mod inline;
+pub(crate) mod inline_write;
+pub(crate) mod markdown_context;
+pub(crate) mod media;
+pub(crate) mod paragraph_change;
+pub(crate) mod private;
+pub(crate) mod proposal;
+pub(crate) mod proposals;
+pub(crate) mod release;
+pub(crate) mod rewrites;
+pub(crate) mod rich;
+pub(crate) mod rich_text;
+pub(crate) mod rich_write;
+pub(crate) mod scene_marker;
+pub(crate) mod scenes;
+pub(crate) mod work_blocks;

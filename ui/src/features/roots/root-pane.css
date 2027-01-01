@@ -79,10 +79,6 @@ h1 {
   --vv-prose-leading: calc(27px * var(--vv-text-scale, 1));
 }
 
-.prose-hint {
-  color: var(--vv-ink-3);
-}
-
 input {
   border: 0;
   background: transparent;
@@ -106,7 +102,7 @@ input:focus-visible {
   border-radius: var(--vv-r-sm);
 }
 
-.root-original, .root-prose, .prose-hint {
+.root-original, .root-prose {
   max-width: calc(640px * var(--vv-text-scale, 1));
   font-family: var(--vv-font-prose);
   font-size: calc(16px * var(--vv-text-scale, 1));
@@ -138,7 +134,7 @@ input:focus-visible {
   cursor: pointer;
 }
 
-/* A relationship's page (PropRelacion): one column about 820 px wide, its text as wide as its drawing. */
+/* A relationship's page (Relacion): one column about 820 px wide, its text as wide as its drawing. */
 .relation-page .lead {
   margin: 0;
   max-width: calc(660px * var(--vv-text-scale, 1));

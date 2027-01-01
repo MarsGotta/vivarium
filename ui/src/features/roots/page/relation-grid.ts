@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { es } from '../../../copy/es';
-import { joinedBy, kindOf, latest, resolvePath, words } from '../../../rules/properties';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
+import { joinedBy, kindOf, latest, resolvePath, words } from '../../../rules/roots/properties';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
 
 /**
  * A relationship (Relacion): «Cómo la vive cada una», its texts per root in one column for each
@@ -28,11 +28,11 @@ import { RootPageStore, type RootRow } from '../../../state/root-page.store';
   host: { '(click)': 'clicked($event)' },
   styles: `
     :host { display: block; }
-    h2 { margin: 0 0 8px; font-size: var(--vv-text-ui); font-weight: 600; }
+    h2 { margin: 0 0 10px; font-size: var(--vv-text-ui); font-weight: 600; }
     .grid { display: grid; grid-template-columns: minmax(0, min(calc(150px * var(--vv-text-scale, 1)), 30%)) repeat(var(--columns), minmax(0, 1fr)); font-size: var(--vv-text-ui); line-height: 20px; }
-    .grid { border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; }
+    .grid { border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; background: var(--vv-raised); }
     .grid > * { padding: 10px 14px; border-top: 1px solid var(--vv-line); overflow-wrap: anywhere; white-space: pre-wrap; }
-    .head { font-weight: 600; border-top: 0; background: var(--vv-panel); }
+    .grid > .head { font-weight: 600; border-top: 0; background: var(--vv-panel); }
     .name { text-align: left; color: var(--vv-ink-3); }
     .hint { color: var(--vv-ink-3); }
   `,

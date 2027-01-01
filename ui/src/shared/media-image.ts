@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, linkedSignal } from '@angular/core';
 import { mediaUrl } from '../engine/media';
-import { WorkStore } from '../state/work.store';
+import { OPEN_WORK } from './open-work';
 
 /**
  * A picture of the author's space, shown by its link in a document: it fills its box, loads when it comes near the
@@ -34,7 +34,7 @@ import { WorkStore } from '../state/work.store';
   `,
 })
 export class MediaImage {
-  private readonly work = inject(WorkStore);
+  private readonly work = inject(OPEN_WORK);
   /** The document that holds the link: a root's id. */
   readonly owner = input.required<string>();
   /** The link as the header writes it, relative to the document. */

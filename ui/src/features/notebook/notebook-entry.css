@@ -35,7 +35,7 @@
   width: 100%;
 }
 
-/* The meta line under the description: the day, what it affects and, for a decision that waits, its two links (PropCuaderno). */
+/* The meta line under the description: the day, what it affects and, for a decision that waits, its two links (Cuaderno). */
 .entry-meta {
   margin: -4px 0 0;
   padding: 0 12px 10px;
@@ -67,7 +67,7 @@
   line-height: calc(20px * var(--vv-text-scale, 1));
 }
 
-/* The whole description, never cut: what the title leaves out is here (PropCuaderno). */
+/* The whole description, never cut: what the title leaves out is here (Cuaderno). */
 .entry-gist {
   font-size: var(--vv-text-ui);
   line-height: calc(20px * var(--vv-text-scale, 1));
@@ -180,7 +180,8 @@ textarea {
 }
 
 /* round 6: media: the line under an entry's text that adds a picture, a sound or a film. */
-.entry-media-add { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; }
+.entry-media-add { margin: var(--vv-s2) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vv-s2); }
+.entry-media-add ki-button { flex: none; white-space: nowrap; }
 
 /* At the right of Decisiones and Revisiones the column is narrow: the form is one column, flush with what stands over it. */
 :host-context(.vv-side) .entry-head { padding: 0 0 8px; gap: 8px; }
@@ -191,3 +192,6 @@ textarea {
 :host-context(.vv-side) .fields { grid-template-columns: minmax(0, 1fr); }
 :host-context(.vv-side) .fields dt { padding: 10px 0 0; border-bottom: 0; }
 :host-context(.vv-side) .fields dd { padding: 4px 0 10px; }
+/* Nothing to save and no note to take out take no room, and one line stands between the last field and where the decision is still told. */
+vv-notebook-entry-actions:empty, vv-notebook-note-out:empty { display: none; }
+:host-context(.vv-side) .fields:has(~ vv-root-decision) > dd:last-child { border-bottom: 0; }

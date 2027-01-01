@@ -699,6 +699,12 @@
  ],
  "species": {
   "id": "long-form-narrative",
+  "narrative": true,
+  "shortTexts": false,
+  "choices": [
+   { "id": "free", "name": "Libre" },
+   { "id": "long-form-narrative", "name": "Narrativa larga" }
+  ],
   "title": "Narrativa larga",
   "levels": [
    {

@@ -1,11 +1,15 @@
 import type { CommentCard, CycleClose, IndexedCraft, NormReport, NormSlip, PublishInfo, ReviewProgress, ReviewReading } from '@engine/bindings';
 
-import { outcomeOf, attempt } from '../src/lib/review-bridge';
-import { canFinish, closeGroups, closeState, countLine, subLine, versionLine } from '../src/model/close';
-import { craftLines, footLine, nowModel, nowSteps, openByGroup, plainSteps, publishModel, readingRows, readLabel, sameModelNote, stepWords, stoppedModel, upToDate, type ReadingNews } from '../src/model/check';
-import { actionFor, chipWord, commentList, commentsTitle, exactLine, labelOf, noteAction, toneOfComment } from '../src/model/review';
-import { toolStates } from '../src/model/toolbar';
-import { mentionGroups, mentionText } from '../src/model/mention';
+import { clockOf } from '@ui/rules/time';
+
+import { outcomeOf, outcomeOfCall } from '../src/space/reviewed';
+import { canFinish, closeGroups, closeState, countLine, subLine, versionLine } from '../src/features/review/close-model';
+import { craftLines, footLine, nowModel, nowSteps, plainSteps, publishModel, readingRows, readLabel, sameModelNote, stepWords, stoppedModel, upToDate } from '../src/features/review/check-model';
+import { openByGroup } from '@ui/rules/review/review';
+import { type ReadingNews } from '../src/features/team/ai';
+import { chipWord, commentList, commentsTitle, exactLine, labelOf, toneOfComment } from '../src/features/review/review';
+import { toolStates } from '../src/features/writing/toolbar';
+import { mentionGroups, mentionText } from '../src/features/writing/mention-model';
 import commentsJson from './payloads/review/comments.json';
 import normJson from './payloads/review/norm.json';
 import closeJson from './payloads/review/close.json';
@@ -62,23 +66,6 @@ describe('the comments panel', () => {
 
   it('shows the exact words a proposal writes, with the spaces and line ends that count', () => {
     expect(exactLine({ before: 'a  b', after: 'a b\n' })).toBe('"a  b" → "a b\\n"');
-  });
-
-  it('builds the engine’s action for a button, with the ranges the card holds', () => {
-    const proposal = list.rows.find((row) => row.proposal !== null);
-    if (!proposal) throw new Error('no proposal');
-    expect(actionFor(proposal, 'accept')).toEqual({ kind: 'accept', id: proposal.id, ranges: [...proposal.ranges], quote: proposal.quote, proposal: 'Nora asintió.' });
-    expect(actionFor(proposal, 'reject', 'estilo')).toEqual({ kind: 'reject', id: proposal.id, proposal: 'Nora asintió.', reason: 'estilo' });
-    expect(actionFor(proposal, 'resolve')).toEqual({ kind: 'resolve', id: proposal.id });
-    const note = list.rows.find((row) => row.own);
-    expect(note && actionFor(note, 'accept')).toBeNull();
-  });
-
-  it('keeps a note only with words and a selection', () => {
-    const range = { blockId: 'b0', start: 0, end: 4 };
-    expect(noteAction('n1', [range], '  Mirar esto  ')).toEqual({ kind: 'note', id: 'n1', ranges: [range], text: 'Mirar esto' });
-    expect(noteAction('n1', [range], '   ')).toBeNull();
-    expect(noteAction('n1', [], 'Algo')).toBeNull();
   });
 
   it('draws a decided comment in the resolved list and a comment without a place as loose', () => {
@@ -147,10 +134,25 @@ describe('Revisar, que la lea la IA', () => {
   });
 
   it('E06: says in which reading it stopped, keeps what was made and offers Codex for Claude’s limit', () => {
-    const stopped = stoppedModel(news({ progress: [report('story', 'done', [4]), report('writing', 'usageLimit')] }), offered);
-    expect(stopped).toEqual({ title: 'La lectura se detuvo en Escritura', body: 'Claude llegó a su límite de uso. Los 4 comentarios ya creados se quedan.', from: 1, codex: true });
-    expect(stoppedModel(news({ progress: [report('story', 'done')] }), offered)).toBeNull();
-    expect(stoppedModel(news({ progress: [report('story', 'cancelled')] }), offered)).toBeNull();
+    const stopped = stoppedModel(news({ progress: [report('story', 'done', [4]), report('writing', 'usageLimit')] }), offered, true);
+    expect(stopped).toEqual({ title: 'La lectura se detuvo en Escritura', body: 'Claude llegó a su límite de uso. Los 4 comentarios ya creados se quedan.', from: 1, goOn: 'codex' });
+    expect(stoppedModel(news({ progress: [report('story', 'done')] }), offered, true)).toBeNull();
+    expect(stoppedModel(news({ progress: [report('story', 'cancelled')] }), offered, true)).toBeNull();
+  });
+
+  it('E06: offers nobody at a limit when no other can read, and says when it is lifted', () => {
+    const at = Date.UTC(2026, 11, 15, 17, 0) / 1000;
+    const limit = (provider: ReviewProgress['provider'], codex: boolean) => stoppedModel(news({ progress: [{ ...report('story', 'usageLimit', [], provider), resetAt: at }] }), offered, codex);
+    expect(limit('claude', false)).toMatchObject({ body: `Claude llegó a su límite de uso. Se renueva a las ${clockOf(at).time}.`, goOn: null });
+    expect(limit('codex', true)).toMatchObject({ body: `Codex llegó a su límite de uso. Se renueva a las ${clockOf(at).time}.`, goOn: null });
+  });
+
+  it('says why it stopped, as the Mac does, and of the Mac as hers', () => {
+    const why = (stage: ReviewProgress['stage']) => stoppedModel(news({ progress: [report('story', stage)] }), offered, true);
+    expect(why('unreadable')).toMatchObject({ body: 'No se pudo leer el texto. Vuelve a intentarlo en un momento.', goOn: 'retry' });
+    expect(why('missing')?.body).toBe('No encontramos Claude Code en tu Mac.');
+    expect(why('signedOut')?.body).toBe('Inicia sesión en Claude Code para que pueda leer.');
+    expect(why('error')).toMatchObject({ body: 'No se pudo completar la lectura.', goOn: 'retry' });
   });
 
   it('E50: says that the same model drafts and reads when Codex is down', () => {
@@ -186,7 +188,7 @@ describe('Publicar', () => {
 
   it('E64: says what is still open and that it does not keep her from publishing', () => {
     const model = publishModel(input);
-    expect(model.title).toBe('¿Marcar la parte (i) como publicada?');
+    expect(model.title).toBe('¿Marcar la parte (I) como publicada?');
     expect(model.facts).toBe('1 hecho que sale de esta parte pasa de borrador a firme: Lena se fue.');
     expect(model.reading).toBe('Unos 6 minutos de lectura');
     expect(model.open).toBe('Queda abierto: 1 falta y 1 comentario de historia');
@@ -194,6 +196,12 @@ describe('Publicar', () => {
     const since = publishModel({ ...input, last: { at: '2026-12-24T14:41:00+00:00', readings: [], changed: 2 } }).since;
     expect(since).toBe('Has cambiado 2 párrafos desde la última lectura. No impide publicar.');
     expect(publishModel({ ...input, misspelled: 0, comments: [] }).open).toBeNull();
+  });
+
+  it('asks and marks in the gender of the noun of the part', () => {
+    expect(publishModel(input).confirm).toBe('Marcar como publicada');
+    const masculine = publishModel({ ...input, label: 'Tema 3', gender: 'masculine' as const });
+    expect([masculine.title, masculine.confirm]).toEqual(['¿Marcar el tema 3 como publicado?', 'Marcar como publicado']);
   });
 
   it('counts the open comments of the part by the reading each came from', () => {
@@ -275,7 +283,7 @@ describe('what the bridge answers', () => {
 
   it('turns a call that throws into a failure', () => {
     expect(
-      attempt(() => {
+      outcomeOfCall(() => {
         throw new Error('boom');
       }).kind,
     ).toBe('failed');

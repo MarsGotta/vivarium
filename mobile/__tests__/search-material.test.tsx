@@ -3,12 +3,12 @@
 import type { SearchResult } from '@engine/bindings';
 
 import { es } from '@ui/copy/es';
-import { AREAS } from '@ui/rules/search';
-import { type FaceWork, areaName, faceOf, introWords, saidAs, unreadNames } from '@ui/rules/search-faces';
-import { openResult } from '../src/search/open';
+import { AREAS } from '@ui/rules/search/search';
+import { type FaceWork, areaName, faceOf, introWords, saidAs, unreadNames } from '@ui/rules/search/search-faces';
+import { openResult } from '../src/features/search/open';
 
-const mockNavigate = jest.fn();
-jest.mock('expo-router', () => ({ router: { navigate: (to: unknown) => mockNavigate(to) } }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ router: { push: (to: unknown) => mockPush(to) } }));
 jest.mock('expo-secure-store', () => ({}));
 
 const result = {
@@ -43,5 +43,5 @@ it('says what the thing is, when or on what page, and who speaks', () => {
 
 it('opens the thing in Material at its line', () => {
   openResult(result, { work: 'mareas', view: null, partOfConversation: () => null });
-  expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/canon', params: { work: 'mareas', doc: 'material/2026-12-01-1.md', line: 'l0061' } });
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/canon', params: expect.objectContaining({ work: 'mareas', doc: 'material/2026-12-01-1.md', line: 'l0061' }) });
 });

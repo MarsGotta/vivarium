@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiButton, KiOption, KiSelect } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { heldForm } from '../../state/held-forms';
-import { NotebookStore } from '../../state/notebook.store';
-import { WorkStore } from '../../state/work.store';
-import type { PartChoice } from './notebook-rules';
+import { heldForm } from '../../state/library/held-forms';
+import { NotebookStore } from '../../state/notebook/notebook.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
+import type { PartChoice } from '../../rules/notebook/entries';
 import { Waits } from '../../shared/waits';
 
 /** «Nueva entrada» of one section: a title, and for a revision the part it is about. The day is today's. */
@@ -41,8 +42,9 @@ export class NotebookNewEntry {
   protected readonly store = inject(NotebookStore);
   protected readonly copy = es.notebook;
   private readonly work = inject(WorkStore);
-  protected readonly form = heldForm(() => `new-entry/${this.work.work()?.id ?? ''}/${this.kind()}`, () => {
-    const [work, kind] = [this.work.work()?.id ?? '', this.kind()];
+  private readonly openWork = inject(OpenWorkStore);
+  protected readonly form = heldForm(() => `new-entry/${this.openWork.id() ?? ''}/${this.kind()}`, () => {
+    const [work, kind] = [this.openWork.id() ?? '', this.kind()];
     return { name: es.unsaved.where.newEntry, show: () => this.work.openRequested(work, { form: () => this.store.showNewEntry(kind) }) };
   }, { name: '', about: '' });
   protected readonly name = computed(() => this.form().name);

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, model, signal } from '@angular/core';
 import { KiButton, KiDatePicker, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { shortDay } from '../../rules/dates';
+import { shortWeekday } from '../../rules/dates';
 
 /**
  * The day of an entry: said in short Spanish with its weekday («dom 13 dic»), and chosen in a Kimen date field that opens from it
@@ -24,7 +24,7 @@ export class NotebookDateField {
   readonly date = model('');
   protected readonly copy = es.notebook.entry;
   protected readonly open = signal(false);
-  protected readonly words = computed(() => (this.date() ? shortDay(this.date()) : this.copy.dateNone));
+  protected readonly words = computed(() => (this.date() ? shortWeekday(this.date()) : this.copy.dateNone));
   /** One name for the button: «Cambiar el día, dom 13 dic», or just «Elegir el día» while there is no day to change. */
   protected readonly label = computed(() => (this.date() ? this.copy.dateChange.replace('{date}', this.words()) : this.copy.dateChoose));
 

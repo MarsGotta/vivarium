@@ -60,12 +60,6 @@ nav button:not([aria-current='page']) {
   background: transparent;
 }
 
-nav ki-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--vv-ink-2);
-}
-
 /* The section scrolls inside the window: its height is the row's, never its content's, so a long section (Modelos y salud,
    Skills) can be read to its end. */
 main {

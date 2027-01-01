@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { endsWithTheTest } from './running.mjs';
 
 const SOURCE = fileURLToPath(new URL('./screen-probe.m', import.meta.url));
 let built;
@@ -47,7 +48,7 @@ function probe() {
  * app switcher). `start` is the app that held the focus when the watch began.
  */
 export async function watchScreen(binary) {
-  const child = spawn(probe(), ['watch', realpathSync(binary)], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = endsWithTheTest(spawn(probe(), ['watch', realpathSync(binary)], { stdio: ['ignore', 'pipe', 'pipe'] }));
   const lines = [];
   const errors = [];
   let pending = '';

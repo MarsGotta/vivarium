@@ -4,7 +4,7 @@ Feature: Reviews, closes and drafts get the same fixed layer as the chat (decide
     Given the prepared author space "fixtures/tidewater-space" with the work "Tidewater" and its text
     And the author wrote an identity for the team, a text about herself and a text about the work, and kept one memory of her space and one of the work
 
-  Rule: A review, the close of a part and a draft are given the stable pieces the chat is given (the identity, the author's own text about herself, her text about the work and the two indexes of her memories), under the same caps, ahead of their own task, which stays in their message. They read her memories with the three reads of the chat, and they still only propose: none of them offers a proposal that writes a memory, a skill or her identity. The same holds for Claude and for Codex. A propagation and a discussion of one comment are small tasks of their own and are given neither
+  Rule: A review, the close of a part and a draft are given the stable pieces the chat is given (the identity, the author's own text about herself, her text about the work and the two indexes of her memories), under the same caps, ahead of their own task, which stays in their message. They read her memories with the three reads of the chat, and they still only propose: none of them offers a proposal that writes a memory, a skill or her identity. The same holds for Claude and for Codex. A discussion of one comment is given both too (30 December 2026). A propagation is a small task of its own and is given neither
 
     @brief:agent-run-layer @id:agent-run-layer-1
     Scenario: A review is given the fixed layer

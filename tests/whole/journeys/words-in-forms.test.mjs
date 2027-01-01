@@ -14,6 +14,7 @@ import { languageApp, languageSpace } from '../support/language.mjs';
 import { DECISION, inNotebook, openEntry, openNotebook, pageTitle, pressWhenReady, writeDecision } from '../support/notebook.mjs';
 import { LEAVES } from '../support/review-comments.mjs';
 import { launchAt } from '../support/resume.mjs';
+import { choosePlace, inRoots } from '../support/roots.mjs';
 import { openSection } from '../support/settings.mjs';
 import { removeSpace, text } from '../support/space.mjs';
 import { chooseFromSpaceMenu, closeWork, eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
@@ -154,6 +155,35 @@ test('closing the app with a half-written entry keeps it open on the entry and a
   await answer(browser, CLOSE_ANYWAY).catch(() => undefined);
   await eventually(() => stillOpen(app), (open) => !open, { message: 'the app closed', timeout: 15_000 });
   assert.equal(text(space, DECISION), before, 'and nothing was saved for her');
+}));
+
+test('closing the app with a new decision half written goes back to Decisiones and its box', () => inNotebook(async ({ browser }) => {
+  await openNotebook(browser);
+  await writeDecision(browser, 'El faro guarda la llave', false);
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await openBranch(browser, 'Parte (II)');
+  await askToClose(browser);
+  await waitForQuestion(browser);
+  await waitForWords(browser, 'vv-decision-new textarea', 'El faro guarda la llave');
+}));
+
+test('closing the app with a new root half filled goes back to its form, from a part and from the library', () => inRoots(async (browser) => {
+  const NAME = 'input[aria-label="Nombre de la raíz"]';
+  const asked = async () => {
+    await askToClose(browser);
+    const question = await waitForQuestion(browser);
+    assert.equal(question.body, 'Lo que has escrito en una raíz nueva se perderá si cierras Vivarium ahora.');
+    await waitForWords(browser, NAME, 'Casa de Iris');
+    await answer(browser, KEEP_WRITING);
+    await eventually(() => questionShown(browser), (shown) => shown === null, { message: 'the question gone' });
+  };
+  await choosePlace(browser);
+  await writeIn(browser, NAME, 'Casa de Iris');
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await openBranch(browser, 'Parte (II)');
+  await asked();
+  await closeWork(browser);
+  await asked();
 }));
 
 // P14: each voice is written like any document and saves by itself, so there is no half-written box to keep any more. That it is

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { es } from '../../copy/es';
 import type { CloseDecision, CloseProposal } from '../../engine/bindings';
-import type { PlaceRequest } from '../../state/work.store';
+import type { PlaceRequest } from '../../state/writing/work.store';
 import { DecisionChange } from './decision-change';
 
 /** The changes Claude proposed for a decision's places, each one to accept, edit or reject apart. */

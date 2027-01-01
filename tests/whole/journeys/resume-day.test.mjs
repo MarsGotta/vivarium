@@ -15,7 +15,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { removeSpace } from '../support/space.mjs';
 import { chooseWork, CLOSE_PART_1, CLOSE_PART_2, NOW, OLDER_TEXT, TEXT, at, branchesChangedAt, commitAt, launchAt, prepareSpace, shownWords, touch, waitForSection, writeWhereWeAre } from '../support/resume.mjs';
-import { showsPhrase } from '../support/ui.mjs';
+import { eventually, showsPhrase } from '../support/ui.mjs';
 
 /** Opens the work the space holds on the clock `now` and returns what "Dónde estamos" says: its text and its day line. */
 async function openAndRead(space, now, prose, id) {
@@ -26,7 +26,12 @@ async function openAndRead(space, now, prose, id) {
     const view = await waitForSection(browser, prose, { message: `${id}: "Dónde estamos" with the text "${prose}"` });
     const days = view.days.filter((hit) => hit.inMain).map((hit) => hit.text.replace(/^·\s*/, ''));
     const words = await shownWords(browser);
-    return { view, days, words };
+    const row = await eventually(() => browser.execute(() => {
+      const button = document.querySelector('vv-navigator [data-document="whereWeAre"]');
+      const when = button?.querySelector('.vv-row-meta')?.textContent.trim();
+      return when ? { when, height: Math.round(button.getBoundingClientRect().height) } : null;
+    }), Boolean, { message: `${id}: the day on the row of the lateral` });
+    return { view, days, words, row };
   } finally {
     await app.close();
   }
@@ -116,7 +121,8 @@ test('resume-5 · variation: the day is the last commit that changed the file, n
 });
 
 // The day, as Retomar.dc.html draws it: "hoy", "ayer", "hace 2 días" to "hace 6 días", then the date.
-for (const [age, said] of [[2, 'editado hace 2 días'], [6, 'editado hace 6 días'], [7, 'editado el 2 de diciembre']]) {
+// At the end of the lateral's row the date is said short, so that the row stays one line.
+for (const [age, said, onRow] of [[2, 'editado hace 2 días', 'hace 2 días'], [6, 'editado hace 6 días', 'hace 6 días'], [7, 'editado el 2 de diciembre', '2 dic']]) {
   test(`resume-5 · variation: a hand edit committed ${age} days ago reads "${said}", although its file says it changed today`, async () => {
     const space = prepareSpace();
     writeWhereWeAre(space, 'Nora quema las cartas.');
@@ -124,8 +130,10 @@ for (const [age, said] of [[2, 'editado hace 2 días'], [6, 'editado hace 6 día
     touch(space, 'tidewater/where-we-are.md', at(9, 21, 0));
     settle(space);
     try {
-      const { days } = await openAndRead(space, NOW, 'Nora quema las cartas.', `resume-5 (${age} days)`);
+      const { days, row } = await openAndRead(space, NOW, 'Nora quema las cartas.', `resume-5 (${age} days)`);
       assert.deepEqual(days, [said], `resume-5 (${age} days): "Dónde estamos" says ${JSON.stringify(days)}`);
+      assert.equal(row.when, onRow);
+      assert.ok(row.height <= 29, `the row of the lateral is one line: ${row.height}`);
     } finally {
       removeSpace(space);
     }

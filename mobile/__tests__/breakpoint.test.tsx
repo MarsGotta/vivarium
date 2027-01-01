@@ -3,16 +3,20 @@
 // between a sheet and a column hold their words outside themselves, and the proof counts every typed word in the saved text.
 import { useEffect } from 'react';
 import { Text, TextInput } from 'react-native';
+import type { TabRouterOptions } from 'expo-router/react-navigation';
 import renderer, { act } from 'react-test-renderer';
 
 import { occurrences, typedOnce } from '../src/e2e/rotation';
-import { heldText, holdText, useHeldText } from '../src/lib/held-text';
-import { sidebarMode } from '../src/model/shell';
+import { heldText, holdText, useHeldText } from '../src/platform/held-text';
+import { sidebarMode } from '../src/shell/shell';
 
 let mockWidth = 402;
 let mockRoute = 'escribir';
 const mockMounts = { tabs: 0, unmounts: 0 };
-jest.mock('../src/review/arrivals', () => ({ ArrivalNotice: () => null }));
+let mockWayBack: TabRouterOptions['backBehavior'];
+jest.mock('../src/features/writing/arrivals', () => ({ ArrivalNotice: () => null }));
+jest.mock('../src/features/writing/WaitingWords', () => ({ WaitingWords: () => null }));
+jest.mock('../src/ui/foot', () => ({ OverFoot: () => null }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: mockWidth > 700 ? 402 : 874, scale: 3, fontScale: 1 }),
@@ -20,7 +24,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react') as typeof import('react');
-  function Tabs({ children, tabBar }: { children: React.ReactNode; tabBar: (props: unknown) => React.ReactNode }) {
+  function Tabs({ children, tabBar, backBehavior }: { children: React.ReactNode; tabBar: (props: unknown) => React.ReactNode; backBehavior?: TabRouterOptions['backBehavior'] }) {
+    mockWayBack = backBehavior;
     React.useEffect(() => {
       mockMounts.tabs += 1;
       return () => {
@@ -34,16 +39,16 @@ jest.mock('expo-router', () => {
     useFocusEffect: () => undefined,
     Tabs, router: { navigate: jest.fn(), replace: jest.fn() }, useSegments: () => ['(shell)', mockRoute], useGlobalSearchParams: () => ({}) };
 });
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ reading: { author: 'Autora' } }) }));
-jest.mock('../src/screens/Branches', () => ({ SidebarBranches: () => null }));
-jest.mock('../src/screens/Cuaderno', () => ({ SidebarNotebook: () => null }));
-jest.mock('../src/screens/Roots', () => ({ SidebarRoots: () => null }));
-jest.mock('../src/shell/wide', () => {
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ reading: { author: 'Autora' } }) }));
+jest.mock('../src/features/tree/Branches', () => ({ SidebarBranches: () => null }));
+jest.mock('../src/features/notebook/Cuaderno', () => ({ SidebarNotebook: () => null }));
+jest.mock('../src/features/roots/Roots', () => ({ SidebarRoots: () => null }));
+jest.mock('../src/shell/sidebar', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Text: T } = require('react-native') as typeof import('react-native');
   return { Sidebar: ({ mode }: { mode: string }) => <T testID="sidebar">{mode}</T> };
 });
-jest.mock('../src/shell/phone', () => {
+jest.mock('../src/shell/tab-bar', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Text: T } = require('react-native') as typeof import('react-native');
   return { PhoneTabBar: () => <T testID="phone-tabs">tabs</T> };
@@ -89,6 +94,23 @@ describe('the shell across the breakpoint', () => {
     mockRoute = 'biblioteca';
     mockWidth = 1180;
     expect(shown(draw(), 'sidebar')).toBe(false);
+  });
+
+  it('goes back to the page she came from, by the tabs’ own rule', () => {
+    draw();
+    const { TabRouter } = jest.requireActual<typeof import('expo-router/build/react-navigation/routers/TabRouter')>('expo-router/build/react-navigation/routers/TabRouter');
+    const tabs = TabRouter({ backBehavior: mockWayBack });
+    const routeNames = ['ramas', 'raices', 'tipo', 'escribir', 'raiz'];
+    let state = { type: 'tab', key: 'shell', index: 0, routeKeySeq: 0, routeNames, routes: [{ key: 'ramas-0', name: 'ramas' }] } as unknown as Parameters<typeof tabs.getStateForAction>[0];
+    const go = (action: Parameters<typeof tabs.getStateForAction>[1]) => {
+      state = (tabs.getStateForAction(state, action, { routeNames, routeGetIdList: {} }) as { state: typeof state }).state;
+      return state.routes[state.index]!.name;
+    };
+    const open = (name: string) => go({ type: 'NAVIGATE', payload: { name } });
+    const back = () => go({ type: 'GO_BACK' });
+    // A root she looks up while she writes, and one of the list of its type.
+    expect([open('escribir'), open('raiz'), back()]).toEqual(['escribir', 'raiz', 'escribir']);
+    expect([open('raices'), open('tipo'), open('raiz'), back(), back()]).toEqual(['raices', 'tipo', 'raiz', 'tipo', 'raices']);
   });
 
   it('chooses the sidebar by the route', () => {

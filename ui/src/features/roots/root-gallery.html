@@ -23,11 +23,10 @@
 }
 @let doomed = removing();
 @if (doomed !== null && items()[doomed]; as item) {
-  <ki-dialog open [heading]="removeTitle(item)" (ki-close)="removing.set(null)">
+  <vv-question-dialog dress="vv-board-dlg vv-roots-dlg" [heading]="removeTitle(item)" [cancel]="copy.cancel" [confirm]="copy.removeConfirm" cautious
+    (kept)="removing.set(null)" (confirmed)="confirmRemove(doomed)">
     <p class="detail">{{ copy.removeDetail }}</p>
-    <ki-button slot="footer" variant="quaternary" size="sm" autofocus (click)="removing.set(null)">{{ copy.cancel }}</ki-button>
-    <ki-button slot="footer" variant="primary" size="sm" (click)="confirmRemove(doomed)">{{ copy.removeConfirm }}</ki-button>
-  </ki-dialog>
+  </vv-question-dialog>
 }
 
 <ng-template #tile let-item let-at="at">

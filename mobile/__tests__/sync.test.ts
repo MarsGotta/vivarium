@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { sync as words } from '../src/model/copy';
-import type { LinkState } from '../src/model/link';
+import { sync as words } from '../src/copy/copy';
+import type { LinkState } from '../src/features/phone/link';
 import {
   AFTER_SAVE_MS,
   NO_SYNC,
@@ -25,7 +25,7 @@ import {
   type Situation,
   type SyncProblem,
   type SyncStateView,
-} from '../src/model/sync';
+} from '../src/features/phone/sync';
 
 const wifi: LinkState = { kind: 'connected', route: 'wifi' };
 const offline: LinkState = { kind: 'offline' };
@@ -48,6 +48,9 @@ describe('the line Ajustes shows', () => {
 
   it('is silent without a Mac', () => {
     expect(line({ link: { kind: 'none' } })).toEqual({ kind: 'none', text: '' });
+  });
+  it('leads to the choice when what waits for her cannot be read', () => {
+    expect(line({ state: state({ choicesUnread: true }) })).toEqual({ kind: 'choose', text: 'No se puede leer lo que espera tu decisión' });
   });
   it('says Al día when nothing is left to pass', () => {
     expect(line({})).toEqual({ kind: 'upToDate', text: 'Al día' });
@@ -106,7 +109,8 @@ describe('why a sync did not finish', () => {
 
 describe('what the engine says', () => {
   it('reads the state and the progress, and shrugs at nonsense', () => {
-    expect(parseSyncState('{"files":2,"snapshots":1,"based":true,"conflicts":[]}')).toEqual({ files: 2, snapshots: 1, based: true, conflicts: [], left: [] });
+    expect(parseSyncState('{"files":2,"snapshots":1,"based":true,"conflicts":[]}')).toEqual({ files: 2, snapshots: 1, based: true, conflicts: [], left: [], choicesUnread: false });
+    expect(parseSyncState('{"choicesUnread":true}').choicesUnread).toBe(true);
     expect(parseSyncState('nope')).toEqual(NO_SYNC);
     expect(parseProgress('{"stage":"receiving","done":3,"total":40}')).toEqual({ stage: 'receiving', done: 3, total: 40 });
     expect(parseProgress(undefined)).toBeNull();
@@ -134,8 +138,8 @@ describe('what did not travel', () => {
     expect([shown.rows.length, shown.rows[0]?.why, shown.more]).toEqual([50, 'No ha podido pasar.', 'Y 3 más.']);
   });
   it('has words for every reason the engine gives', () => {
-    const engine = readFileSync(join(__dirname, '../../crates/engine/src/sync.rs'), 'utf8');
-    const reasons = [...engine.matchAll(/const [A-Z_]+: &'static str = "(\w+)";/g)].map((found) => found[1]!);
+    const engine = ['phone/rounds.rs', 'writing/landing.rs'].map((file) => readFileSync(join(__dirname, '../../crates/engine/src', file), 'utf8')).join('\n');
+    const reasons = [...engine.matchAll(/^ {4}pub\(crate\) const [A-Z_]+: &(?:'static )?str = "(\w+)";/gm)].map((found) => found[1]!);
     expect(reasons).toContain('sameName');
     expect(Object.keys(words.left.why).sort()).toEqual(reasons.sort());
   });

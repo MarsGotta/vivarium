@@ -5,7 +5,6 @@ use vivarium_engine::{Engine, EngineError, SpeechControl, SpeechVoice};
 
 #[cfg(debug_assertions)]
 mod fake;
-#[cfg(target_os = "macos")]
 mod mac;
 
 pub(crate) fn voices() -> Result<Vec<SpeechVoice>, EngineError> {
@@ -13,11 +12,7 @@ pub(crate) fn voices() -> Result<Vec<SpeechVoice>, EngineError> {
     if fake::enabled() {
         return Ok(fake::voices());
     }
-    #[cfg(target_os = "macos")]
-    return mac::voices();
-
-    #[cfg(not(target_os = "macos"))]
-    Ok(Vec::new())
+    mac::voices()
 }
 
 pub(crate) fn control(engine: &Engine, control: SpeechControl) -> Result<(), EngineError> {
@@ -25,12 +20,5 @@ pub(crate) fn control(engine: &Engine, control: SpeechControl) -> Result<(), Eng
     if fake::enabled() {
         return fake::control(engine, control);
     }
-    #[cfg(target_os = "macos")]
-    return mac::control(engine, control);
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (engine, control);
-        Err(EngineError::Io("speech requires macOS".into()))
-    }
+    mac::control(engine, control)
 }

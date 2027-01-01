@@ -8,9 +8,10 @@ use std::sync::{Mutex, PoisonError};
 use rustix::fs::{FlockOperation, Mode, OFlags, flock, mkdirat, open, openat};
 use rustix::io::Errno;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use super::SavedFile;
-use crate::comments::{CommentAuthor, CommentReason};
+use crate::base::who::CommentAuthor;
 
 static APPENDS: Mutex<()> = Mutex::new(());
 
@@ -337,7 +338,6 @@ fn put(file: &mut File, line: &[u8]) -> io::Result<()> {
 
 #[derive(Deserialize)]
 pub(super) struct CloseEntry {
-    pub(super) branch: String,
     #[serde(flatten)]
     pub(super) action: CloseAction,
 }
@@ -404,6 +404,28 @@ pub(super) fn version_bytes(
     }
     version.extend(added);
     version
+}
+
+/// A close proposal's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CloseStatus {
+    /// Waiting for the author's decision.
+    Pending,
+    /// Applied by the author.
+    Accepted,
+    /// Declined by the author.
+    Rejected,
+}
+
+/// Optional feedback on why a comment was rejected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CommentReason {
+    /// The proposal is an error.
+    Error,
+    /// The original is the author's style.
+    Estilo,
 }
 
 #[cfg(test)]

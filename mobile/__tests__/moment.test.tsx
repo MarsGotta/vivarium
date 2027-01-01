@@ -4,7 +4,7 @@ import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import renderer, { act } from 'react-test-renderer';
 
-import { MomentEditor } from '../src/root/moment';
+import { MomentEditor } from '../src/features/roots/page/moment';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const date = (month: number | null, year: number | null = null) => ({ year, beforeEra: false, month, day: null });
@@ -18,7 +18,7 @@ const mockSpace = {
         : { kind: 'date', from: date(null, 1920), to: date(null, 1920), approximate: true, era: 'a. C.', epoch: false },
     ),
 };
-jest.mock('../src/root/use-root', () => ({ usePagesSpace: () => mockSpace }));
+jest.mock('../src/features/roots/page/use-root', () => ({ usePagesSpace: () => mockSpace }));
 
 const open = { work: 'guide', root: 'roots/tomate.md', nodes: [] } as never;
 

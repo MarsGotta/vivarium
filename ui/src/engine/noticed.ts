@@ -1,5 +1,5 @@
 // The one place where a command that fails or takes long is noticed, whatever asked for it.
-import { SLOW_MS, idsOf } from '../rules/trouble';
+import { SLOW_MS, idsOf } from './trouble';
 import type { ScreenTrouble } from './bindings';
 
 /** What a refusal carries, whatever its class. */

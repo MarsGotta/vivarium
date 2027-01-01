@@ -4,16 +4,11 @@ html,
 body {
   margin: 0;
   height: 100%;
+  /* The window never scrolls as a whole (PropModelo, «Las cinco zonas no cambian de sitio»): the body and the app's root
+     clip what goes past them instead of scrolling, so not even a script can move the bar or the status bar. Each zone
+     scrolls inside itself. */
   overflow: clip;
   background: var(--vv-window);
-}
-
-/* The window never scrolls as a whole (PropModelo, «Las cinco zonas no cambian de sitio»): the body and the app's root
-   clip what goes past them instead of scrolling, so not even a script can move the bar or the status bar. Each zone
-   scrolls inside itself. */
-body,
-vv-root {
-  overflow: clip;
 }
 
 /* The page itself has no height of its own: the body is fixed to the window, so the viewport (whose overflow is never `clip`)
@@ -34,6 +29,7 @@ a:hover {
 vv-root {
   display: block;
   height: 100%;
+  overflow: clip;
 }
 
 /* The window controls are the system's: the title bar leaves the room the drawing gives them. They neither grow nor move with the
@@ -60,6 +56,9 @@ vv-root {
   font-variant-ligatures: none;
   font-feature-settings: 'liga' 0;
 }
+
+/* A text that is out of sight takes no key: WebKit goes on writing and deleting where the caret was left, whatever covers it. */
+[hidden] .vv-prose.ProseMirror { -webkit-user-modify: read-only; }
 
 .vv-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -154,17 +153,29 @@ vv-root {
 .vv-prose h5,
 .vv-prose h6 {
   margin: 1.2em 0 0.5em;
-  font-weight: 600;
-  line-height: 1.3;
   color: var(--vv-ink);
 }
 
-.vv-prose h1 { font-size: 1.6em; }
-.vv-prose h2 { font-size: 1.35em; }
-.vv-prose h3 { font-size: 1.15em; }
+/* Headings in the text are Literata's display cut at 500, as Documento draws «Temporada 2: lo que queda fijado»: a
+   document's own headings sit clearly below the 32-point title of its template (the first at 24, the next at 22). */
+.vv-prose h1,
+.vv-prose h2 {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.vv-prose h3,
 .vv-prose h4,
 .vv-prose h5,
-.vv-prose h6 { font-size: 1em; }
+.vv-prose h6 { font-weight: 600; }
+
+/* InsertarBloques «Títulos y texto»: 26, 21, 18 and 16 with the text at its usual 18. */
+.vv-prose h1 { font-size: 1.444em; line-height: 1.31; }
+.vv-prose h2 { font-size: 1.167em; line-height: 1.43; }
+.vv-prose h3 { font-size: 1em; line-height: 1.44; }
+.vv-prose h4,
+.vv-prose h5,
+.vv-prose h6 { color: var(--vv-ink-2); font-size: 0.889em; line-height: 1.5; }
 
 .vv-prose ul,
 .vv-prose ol {
@@ -174,10 +185,10 @@ vv-root {
 
 .vv-prose li > p { margin: 0 0 0.3em; }
 
-.vv-prose ul[data-type='taskList'] { list-style: none; padding-left: 0.2em; }
-
 /* A list of tasks is a tool of the author's, in the interface's own letter (InsertarBloques «Listas y tareas»). */
 .vv-prose ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.2em;
   font-family: var(--vv-font-ui);
   font-size: calc(14px * var(--vv-text-scale, 1));
   line-height: calc(22px * var(--vv-text-scale, 1));
@@ -186,15 +197,38 @@ vv-root {
 .vv-prose ul[data-type='taskList'] li {
   display: flex;
   gap: 8px;
-  align-items: baseline;
+  align-items: flex-start;
 }
 
-.vv-prose ul[data-type='taskList'] li > div > p { margin: 0 0 8px; }
+.vv-prose ul[data-type='taskList'] li > div > p { margin: 0 0 10px; }
 .vv-prose .vv-work ul[data-type='taskList'] > li:last-child > div > p:last-child { margin-bottom: 0; }
 .vv-prose ul[data-type='taskList'] li[data-checked='true'] > div > p { color: var(--vv-ink-3); }
 
-.vv-prose ul[data-type='taskList'] li > label { flex: none; }
+.vv-prose ul[data-type='taskList'] li > label { flex: none; display: flex; align-items: center; height: calc(22px * var(--vv-text-scale, 1)); }
 .vv-prose ul[data-type='taskList'] li > div { flex: 1; }
+
+/* The box of a task is the browser's own, drawn as `ki-checkbox` (InsertarBloques); done, it is moss, as every box she ticks. */
+.vv-prose ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--ki-checkbox-control-size);
+  height: var(--ki-checkbox-control-size);
+  margin: 0;
+  border: var(--ki-checkbox-border-width) solid var(--ki-checkbox-unchecked-rest-border);
+  border-radius: var(--ki-checkbox-radius);
+  background: var(--ki-checkbox-unchecked-rest-bg);
+}
+
+.vv-prose ul[data-type='taskList'] input[type='checkbox']:checked { border-color: var(--vv-moss); background: var(--vv-moss); }
+.vv-prose ul[data-type='taskList'] input[type='checkbox']:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
+
+.vv-prose ul[data-type='taskList'] input[type='checkbox']:checked::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--vv-on-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5 7.5 13 14 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 
 .vv-prose blockquote {
   margin: 0 0 1em;
@@ -259,11 +293,11 @@ vv-root {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--vv-ink-2);
+  color: var(--vv-ink-3);
   cursor: pointer;
 }
 
-.vv-prose .vv-fold-toggle ki-icon { width: 14px; height: 14px; }
+.vv-prose .vv-fold-toggle ki-icon { width: 16px; height: 16px; }
 .vv-prose .vv-fold-line { font-weight: 600; min-height: calc(22px * var(--vv-text-scale, 1)); }
 .vv-prose .vv-fold-line:empty::before,
 .vv-prose .vv-fold-line:has(> br:only-child)::before {
@@ -289,7 +323,11 @@ vv-root {
   border: 1px solid var(--vv-line);
   border-radius: 10px;
   background: var(--vv-raised);
+  color: var(--vv-ink);
 }
+
+/* A heading inside the card keeps the prose's own face, whatever face the author chose for the text. */
+.vv-prose .vv-work h2 { font-family: var(--vv-font-prose); }
 
 .vv-prose .vv-work.vv-work > * {
   grid-row: 2;
@@ -406,15 +444,15 @@ vv-root {
 .vv-ins-ai ki-button { margin-left: auto; }
 
 /* What a block does to the text, sketched: two lines, the block and a line. */
-.vv-ins-pv { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
 .vv-ins-line { height: 6px; border-radius: 3px; background: var(--vv-sunk-2); }
 .vv-ins-line:nth-of-type(2) { width: 70%; }
 .vv-ins-stars { color: var(--vv-ink-2); font-family: var(--vv-font-prose); letter-spacing: 0.5em; line-height: 18px; text-align: center; }
 .vv-ins-pv ki-icon { align-self: center; width: 20px; height: 20px; color: var(--vv-ink-2); }
 
 /* What she types to search stands apart from the text while the menu is open. */
-.vv-prose .vv-ins-query { padding: 1px 0 1px 4px; border-radius: 5px; background: var(--vv-sunk); }
-.vv-prose .vv-ins-query.vv-ins-empty { border-radius: 5px 0 0 5px; }
+.vv-prose .vv-ins-query { padding: 1px 6px 1px 4px; border-radius: 5px; background: var(--vv-sunk); }
+/* Nothing typed yet: the hint follows the «/» on the same grey. */
+.vv-prose .vv-ins-query.vv-ins-empty { padding-right: 0; border-radius: 5px 0 0 5px; }
 .vv-prose .vv-ins-hint { padding: 1px 6px 1px 4px; border-radius: 0 5px 5px 0; background: var(--vv-sunk); }
 .vv-prose .vv-ins-hint > span { color: var(--vv-ink-3); font-size: 0.9em; }
 
@@ -436,7 +474,7 @@ vv-root {
   text-align: center;
 }
 
-.vv-media-waiting ki-icon { width: 20px; height: 20px; color: var(--vv-ink-3); }
+.vv-media-waiting ki-icon { width: 22px; height: 22px; color: var(--vv-ink-3); }
 
 .slash-menu[hidden] { display: none; }
 
@@ -587,21 +625,6 @@ vv-root {
 
 /* fix pass: write */
 
-/* Headings in the text are Literata's display cut at 500, as PropDocumento draws «Temporada 2: lo que queda fijado»: a
-   document's own headings sit clearly below the 32-point title of its template (the first at 24, the next at 22). */
-.vv-prose h1,
-.vv-prose h2 {
-  font-weight: 500;
-  letter-spacing: -0.005em;
-}
-
-/* InsertarBloques «Títulos y texto»: 26, 21, 18 and 16 with the text at its usual 18. */
-.vv-prose h1 { font-size: 1.444em; line-height: 1.31; }
-.vv-prose h2 { font-size: 1.167em; line-height: 1.43; }
-.vv-prose h3 { font-size: 1em; line-height: 1.44; }
-.vv-prose h4,
-.vv-prose h5,
-.vv-prose h6 { color: var(--vv-ink-2); font-size: 0.889em; line-height: 1.5; }
 .vv-prose > :first-child { margin-top: 0; }
 
 /* A document whose text opens with the title its template already shows («# Escaleta», «# Tono de …») says it once: the
@@ -619,8 +642,8 @@ vv-root {
 
 .heading:has(> vv-document-eyebrow) ~ .prose-frame .vv-prose h2,
 vv-practice.framed .vv-prose h2 {
-  font-size: 22px;
-  line-height: 30px;
+  font-size: calc(22px * var(--vv-text-scale, 1));
+  line-height: calc(30px * var(--vv-text-scale, 1));
 }
 
 /* The lock line of an approved, scheduled or published part sits 16 under the line of its state, as PropEstados draws it. */
@@ -631,8 +654,8 @@ vv-practice.framed .vv-prose h2 {
 /* The practice guide's first heading is its title, as a document's template draws it (S41); a dated note is muted. */
 vv-practice.framed .vv-prose > h1:first-child {
   margin: 0 0 28px;
-  font-size: 32px;
-  line-height: 40px;
+  font-size: calc(32px * var(--vv-text-scale, 1));
+  line-height: calc(40px * var(--vv-text-scale, 1));
   letter-spacing: -0.01em;
 }
 
@@ -646,9 +669,18 @@ nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
   box-shadow: 0 6px 6px -6px rgba(var(--vv-shadow-rgb), 0.15);
 }
 
-/* A shadow does not read on the dark window: there the stuck heading draws a light edge under it (T17). */
+/* A shadow does not read on the dark window: there the lowest heading on top draws a light edge under it. Under one that
+   another covers, the edge would show as two dashes at the round corners of the one below. */
 .vv-dark nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
+  box-shadow: 0 6px 6px -6px rgba(var(--vv-shadow-rgb), 0.6);
+}
+
+.vv-dark nav[aria-label='Navegador del árbol'] [data-stuck='last']:not(ki-input) {
   box-shadow: 0 1px 0 var(--vv-line-2), 0 6px 6px -6px rgba(var(--vv-shadow-rgb), 0.6);
+}
+
+nav[aria-label='Navegador del árbol'] .vv-row.top[data-stuck] {
+  border-radius: 0;
 }
 
 /* The open entry's icon is moss, as its words are (PropLateral). */
@@ -789,21 +821,58 @@ nav[aria-label='Navegador del árbol'] [data-stuck]:not(ki-input) {
 .vv-prose .vv-audio { gap: 10px; height: auto; padding: 8px 12px; border: 1px solid var(--vv-line); border-radius: 10px; background: var(--vv-raised); }
 .vv-prose .vv-audio-play { border: 1px solid var(--vv-line-2); border-radius: 8px; color: var(--vv-ink); }
 
-/* The quiet mark in the margin of a sentence kept in a root (P21): it takes no room in the line. */
+/* The mark in the margin of a sentence kept in a root (P21, AnadirRaizHecho): it takes no room in the line. */
 .vv-root-mark {
+  position: relative;
   float: left;
   display: inline-flex;
-  width: 14px;
-  height: 1lh;
-  margin: 0 10px 0 -24px;
+  width: 24px;
+  height: 24px;
+  margin: 4px 10px 0 -34px;
   align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--vv-moss-tint);
   color: var(--vv-moss);
-  opacity: 0.7;
+  text-indent: 0;
 }
 
 .vv-root-mark ki-icon {
   width: 14px;
   height: 14px;
+}
+
+/* Its card: beside it in the margin, or under it where the margin has no room. */
+.vv-root-note {
+  position: absolute;
+  z-index: 5;
+  top: calc(-1 * var(--vv-s2));
+  right: calc(100% + 10px);
+  box-sizing: border-box;
+  width: 226px;
+  padding: 10px 12px;
+  color: var(--vv-ink);
+  font: 400 var(--vv-text-sm)/18px var(--vv-font-ui);
+  letter-spacing: normal;
+  text-align: left;
+  white-space: normal;
+  cursor: default;
+}
+
+.vv-root-note[data-under] {
+  top: calc(100% + 6px);
+  right: auto;
+  left: 0;
+}
+
+.vv-root-note > b {
+  display: block;
+  font-weight: 600;
+}
+
+.vv-root-note > span {
+  display: block;
+  color: var(--vv-ink-2);
 }
 
 /* What a root's page draws above or beside its text is not drawn again in it. */
@@ -832,7 +901,6 @@ vv-caps .content {
   --vv-text-sm: calc(12px * var(--vv-text-scale, 1));
   --vv-text-ui: calc(13px * var(--vv-text-scale, 1));
   --vv-text-md: calc(15px * var(--vv-text-scale, 1));
-  --vv-text-lg: calc(17px * var(--vv-text-scale, 1));
   font-size: var(--vv-text-ui);
 }
 

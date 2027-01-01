@@ -27,6 +27,7 @@ export const notes = {
   answer: 'La respuesta',
   failed: 'No se ha podido guardar. Lo escrito sigue aquí.',
   retry: 'Volver a intentarlo',
+  choiceFailed: 'No se ha podido. Lo que has escrito sigue aquí.',
   emptyTitle: 'Todavía no hay notas',
   emptyBody: 'Para lo que se te ocurre y aún no sabes dónde va. También puedes guardar aquí una conversación del chat, desde su menú.',
   loading: 'Leyendo las notas…',

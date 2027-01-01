@@ -1,74 +1,239 @@
-use crate::{
-    DraftAction, DraftCursor, DraftNote, DraftState, DraftUpdate, DraftVersion, SameModelReason,
-};
 use ts_rs::{Config, TS};
 
-use crate::ai::catalogue::{ListedModel, ModelCatalogue};
-use crate::comments::{
-    Comment, CommentAction, CommentAuthor, CommentCard, CommentEditState, CommentLabel,
-    CommentMessage, CommentPlacement, CommentRange, CommentReason, CommentReceipt, CommentStatus,
-};
-use crate::migration::{
+use crate::base::assistants::{ClaudeStatus, CodexStatus, Model};
+use crate::base::error::{ApiError, ErrorCode};
+use crate::base::trouble_log::ScreenTrouble;
+use crate::base::who::CommentAuthor;
+use crate::bring_in::migration::{
     BibleKind, ConflictChoice, ConflictKind, ConflictTexts, DraftFrom, Duplicate, FileDecision,
     GroupDecision, GroupKind, HandFile, HandReason, Inventory, ItemField, ItemFieldKind, KitBy,
     KitOption, Migration, MigrationConflict, MigrationGroup, MigrationItem, MigrationOffer,
     MigrationProblem, MigrationReport, MigrationStage, NameSource, PlaceLevel, PlanHow, PlanKind,
     PlanRow, PlannedWork, SpaceName, SpacePlan, UnreadableFile, WorkHow,
 };
-use crate::payload::{
-    AddOption, AddParent, AddedBranch, ApiError, ArchivedBranch, Block, BlockEdit, BookChange,
-    BookChoice, BookFailure, BookGroup, BookReceipt, BookSummary, BookWhy, BranchMove, BranchNode,
-    BranchStatus, BranchView, ClaudeStatus, CloseDecision, CloseKind, CloseProposal, CloseStatus,
-    CodexStatus, CommentCreated, ConsistencyProvider, CopyReceipt, CycleClose, DatePart,
-    DeletedFile, DeletedKind, DiscussionRequest, DocumentKind, ErrorCode, Follow, FoundOut,
-    GapFrequency, GapSince, Gender, InsertWords, LeftBlock, MovedBranch, NamedOutcome, NodeStatus,
-    NormKind, NormPiece, NormReport, NormSlip, NumberingMode, NumeralStyle, OutsideChange,
-    PlannedReceipt, Preparation, PreparationRoot, PublishInfo, PublishOutcome, PublishReceipt,
-    Resume, ReviewProgress, ReviewReading, ReviewSelection, ReviewStage, RichAlign, RichBlock,
-    RichItem, RichList, RootCatalogue, RootCell, RootContext, RootEdits, RootField, RootFieldEdit,
-    RootGroup, RootRecordEdit, RootReference, RootRelation, RootSummary, RootType, RootValue,
-    RootView, Run, SaveReceipt, SpaceStatus, TreeEdit, TypeInfo, TypeOrigin, Understanding,
-    VersionInfo, VersionList, VersionText, VoiceChange, VoiceGap, VoiceKindView, VoiceLog,
-    VoicePassage, VoicePending, VoiceSkillReceipt, VoiceToward, VoiceView, WhereWeAre,
-    WorkBlockKind, WorkDocument, WorkSummary, WorkType, WorkTypes, WorkView,
+use crate::documents::outline::{
+    self, OutlinePerson, OutlineReference, OutlineRow, OutlineSection, OutlineStructure,
 };
-use crate::settings::{
-    DictationSettings, Font, LayoutSettings, Model, ModelSettings, Task, TaskModel, TextSettings,
-    Width,
+use crate::documents::space_documents::{PracticeGuide, SpaceDocument, SpaceDocumentView};
+use crate::kit::CommentLabel;
+use crate::kit::choice::{KitChoice, WorkForm};
+use crate::kit::payload::{
+    Gender, InsertWords, MapStyle, NumberingMode, NumeralStyle, ReviewReading, RootField,
+    RootReference, RootType, TypeInfo, TypeOrigin, WorkType, WorkTypes,
 };
-use crate::skills::{SkillInfo, SkillKind, SkillMode, SkillSource};
-use crate::space::{Appearance, PlannedDelivery, VersionsState};
-
-use crate::payload::VoiceEvidence;
-use crate::{
-    MapStyle,
-    index::{map_declarations, timeline_declarations},
+use crate::kit::species::{SpeciesChoice, SpeciesEdit, SpeciesLevel, SpeciesView};
+use crate::kit::templates::{
+    HoldsPreview, TemplatePlace, TemplatePropertyEdit, TemplatePropertyView, TemplateSwitch,
+    TemplateView,
 };
-
+use crate::language::api::norm::NormReport;
+use crate::language::api::tools::UnknownNameCard;
+use crate::language::dictation::settings::DictationSettings;
+use crate::language::dictation::{DictationEvent, DictationFailure, DictationModel};
+use crate::language::listen::{
+    ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice,
+};
+use crate::language::word_look_up::{EditAction, LookUpIn, PasteOffer, WordEntry};
 use crate::language::{
-    SpellingCheck, SpellingEdit, SpellingParagraph, SpellingRange, SpellingResult, SpellingSettings,
+    IgnoreEdit, IgnoredWords, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingRange,
+    SpellingResult, SpellingSettings,
 };
-use crate::{
-    CraftRow, HealthFinding, IndexedCraft, MentionDraft, MentionMark, MentionParagraph, MentionRow,
-    MetricType, MetricsDraft, Presence, PreviewRoot, RelationScenes, RepeatedWord, RootMentions,
-    RootMetrics, RootPair, TogetherMember, TogetherPart, TogetherReason, TogetherScene,
-    TogetherWhy, WorkMetrics,
+use crate::library::add_tree::{ComeIn, FolderHolds, FolderOffer, FolderUse, PickedFolder};
+use crate::library::finder::{RevealTarget, SystemPane};
+use crate::library::new_tree::{CreatedTree, NewTreeOptions};
+use crate::library::payload::{Followed, SpaceStatus, WorkSummary};
+use crate::library::settings::{Font, LayoutSettings, LibraryOrder, TextSettings, Width};
+use crate::library::space::{
+    Appearance, FolderEntry, FolderEntryKind, FolderPreview, PlannedDelivery, SpaceChoice,
+    VersionsState,
 };
-
-use crate::dictation::{DictationEvent, DictationFailure, DictationModel};
-use crate::listen::{ListenSettings, SpeechControl, SpeechEvent, SpeechPhase, SpeechVoice};
+use crate::material::{self, canon};
+use crate::notebook::api::entries::{Notebook, NotebookSection};
+use crate::notebook::api::marks::MarkedEntry;
+use crate::notebook::decisions::{
+    DecisionMark, DecisionReport, PlotDecision, RetiredFinding, RetiredHit, RetiredPlace,
+};
+use crate::notebook::notes::{NoteDraft, NotePage, NotePart};
+use crate::notebook::{EntryMedia, NotebookEdit, NotebookEntry, UnreadableNote};
+use crate::phone::ai::{Flushed, FlushedOne, Queued, QueuedKind};
+use crate::phone::api::rounds::{ConflictView, SyncState};
+use crate::phone::host::ai::{
+    AiCall, AiReply, CloseStep, LineChoice, ModelChoice, SecondReadingAsk,
+};
+use crate::phone::host::bring_in::{Asking, BringInCall, BringInReply};
+use crate::phone::link::{HubView, PairedDevice, PairingConfirm, PairingOffer};
+use crate::phone::notes::NoteConflict;
+use crate::phone::records::{PhoneRecord, TreeRecord};
+use crate::phone::rounds::Hunk;
+use crate::phone::rounds::told::{LeftView, SyncProgress, SyncStage};
+use crate::publishing::deliveries::{Deliveries, Delivery, DeliveryChange, DeliveryMove};
+use crate::publishing::outputs::{OutputFormat, OutputsReceipt};
+use crate::publishing::payload::{
+    BookChange, BookChoice, BookFailure, BookGroup, BookReceipt, BookSummary, BookWhy,
+    PlannedReceipt, PublishInfo, PublishOutcome, PublishReceipt,
+};
+use crate::publishing::publication::{
+    Calendar, CalendarEntry, PublicationChange, StateReceipt, UnlockReceipt,
+};
+use crate::roots::api::links::LinkRepairText;
+use crate::roots::archived::{
+    ArchivedNote, ArchivedReceipt, ArchivedRefusal, ArchivedRefused, ArchivedRoots,
+};
+use crate::roots::page::{
+    IncomingConnection, IncomingKnowledge, IncomingLink, RemovedProperty, RootPageData,
+    RootSourceView, UsedProperty,
+};
+use crate::roots::payload::{
+    RootCatalogue, RootCell, RootContext, RootEdits, RootFieldEdit, RootGroup, RootRecordEdit,
+    RootRelation, RootSummary, RootValue, RootView, WhereWeAre,
+};
+use crate::roots::property_views::{
+    ConnectionView, LabelView, MomentView, PlannedView, PropertyChange, PropertyValueView,
+    PropertyView, RootProperties, SinceBranch,
+};
+use crate::roots::{self, RootMedia, RootMediaEdit, RootMediaItem, RootMediaKind, additions};
+use crate::search::work_search::{
+    SearchArea, SearchAreaResults, SearchContext, SearchCounts, SearchGroup, SearchPage,
+    SearchPlace, SearchRange, SearchRecheck, SearchReport, SearchResult, SearchSpeaker, SearchSpot,
+    SearchUnread, SearchWordCount,
+};
+use crate::store::decisions::{CloseStatus, CommentReason};
+use crate::store::layout::{DocumentKind, PlaceKind};
+use crate::store::payload::{NamedOutcome, VersionInfo, VersionList};
+use crate::store::undo::Undoable;
+use crate::story::api::map_pins::MapPin;
+use crate::story::api::mentions::PreviewRoot;
+use crate::story::api::where_we_are;
+use crate::story::continuity::{BrokenLink, LinkFile, LinkProblemKind};
+use crate::story::index::{
+    BoardColumn, BoardPart, BoardRow, ColumnGroup, ConnectionProblem, CraftRow, FlatStretch,
+    GroupSpan, HealthFinding, IndexedCraft, LevelStretch, MentionDraft, MentionMark, MentionRow,
+    MetricType, MetricsBoard, MetricsDraft, NamedRoot, PartParagraph, PartWord, Presence, Question,
+    QuestionKind, RelationScenes, RepeatedWord, RootMentions, RootMetrics, RootPair, SharedMention,
+    SharedName, TogetherMember, TogetherPart, TogetherReason, TogetherScene, TogetherWhy,
+    WorkMetrics, map_declarations, timeline_declarations,
+};
+use crate::story::metrics_aside::AsideChange;
+use crate::story::{
+    self, discoveries, functions, presence, setups, story_scenes, views, who_knows,
+};
+use crate::team::assistants::{ListedModel, ModelCatalogue, ModelSettings, Task, TaskModel};
+use crate::team::chat::{
+    ChatAction, ChatBranch, ChatCitation, ChatDecision, ChatPending, ChatPlace, ChatPlaceKind,
+    ChatProposal, ChatProposalKind, ChatRequest, ChatScreen, ChatStage, ChatTurn, ChatUpdate,
+    ChatWriting, Conversation, ConversationChange, UndoScope,
+};
+use crate::team::drafts::{
+    Anchor as DraftAnchor, DraftAction, DraftCursor, DraftNote, DraftState, DraftUpdate,
+    DraftVersion,
+};
+use crate::team::memory::{SkillInfo, SkillKind, SkillMode, SkillSource};
+use crate::team::payload::{
+    CloseDecision, CloseKind, CloseProposal, ConsistencyProvider, CycleClose, DiscussionRequest,
+    FoundOut, ReviewProgress, ReviewSelection, ReviewStage, SameModelReason,
+};
+use crate::team::proposals::{
+    ChangeBlock, ChangeCard, ChangeItem, NewProperty, NoteEdit, PartEdit, ProposedChange, RootEdit,
+    SceneEdit, ShownProperty, TemplateChange, TreeSetting,
+};
+use crate::team::review::{
+    LastReading, ReadingDone, ReadingRequest, SecondReadingOutcome, SecondReadingRecord,
+    SecondReadingRequest, SecondReadingRun, SecondReadingSkip, SecondReadingState,
+    SecondReadingTrigger,
+};
+use crate::text::paragraphs::MentionParagraph;
+use crate::text::payload::{
+    Block, BlockEdit, LeftBlock, MediaBlockKind, NormKind, NormPiece, NormSlip, RichAlign,
+    RichBlock, RichItem, RichList, Run, WorkBlockKind,
+};
+use crate::text::scenes;
+use crate::tree::draft::{
+    RootDecision, RootIdea, RootIdeaCard, TreeDetails, TreeDraft, TreeReply, TreeTurn, Zeed,
+    ZeedField,
+};
+use crate::tree::payload::{
+    AddOption, AddParent, AddedBranch, ArchivedBranch, BranchMove, BranchNode, BranchStatus,
+    DeletedFile, DeletedKind, MovedBranch, NodeStatus, Preparation, PreparationRoot, TreeEdit,
+    TreeState, WorkDocument, WorkView,
+};
+use crate::voice::payload::{
+    GapFrequency, GapSince, NewExample, TraitAt, VoiceAction, VoiceChange, VoiceEvidence,
+    VoiceExample, VoiceGap, VoiceKindView, VoiceLog, VoiceMoved, VoicePassage, VoicePending,
+    VoicePlace, VoiceQuote, VoiceSentence, VoiceSkillReceipt, VoiceToward, VoiceTrait,
+    VoiceVersion, VoiceView,
+};
+use crate::voice::preferences::{ExampleCard, PreferenceCard, PreferenceEdit, PreferencesView};
+use crate::writing::comments::{
+    Comment, CommentAction, CommentCard, CommentEditState, CommentMessage, CommentPlacement,
+    CommentRange, CommentReceipt, CommentStatus,
+};
+use crate::writing::outside_files::{OutsideFile, OutsideKind, OutsideNotice};
+use crate::writing::payload::{
+    BranchView, CommentCreated, CopyReceipt, Follow, OutsideChange, OutsidePassage, OutsidePiece,
+    OutsidePieceKind, PartCoverReceipt, PartCoverView, Resume, SaveReceipt, VersionText,
+};
+use crate::writing::point_of_view;
 
 const HEADER: &str = "// Generated from the Rust payload types by `cargo run -p vivarium-app --example export_bindings`.\n\
 // Do not edit by hand: change the Rust type and generate this file again.\n";
 
+/// What the phone reads of a sync with its Mac.
+fn sync_declarations(cfg: &Config) -> [String; 7] {
+    [
+        Hunk::decl(cfg),
+        NoteConflict::decl(cfg),
+        ConflictView::decl(cfg),
+        LeftView::decl(cfg),
+        SyncState::decl(cfg),
+        SyncStage::decl(cfg),
+        SyncProgress::decl(cfg),
+    ]
+}
+
 /// The hub's: the paired devices and the pairing window Ajustes › Conexiones shows.
 fn hub_declarations(cfg: &Config) -> [String; 4] {
     [
-        crate::PairingConfirm::decl(cfg),
-        crate::PairedDevice::decl(cfg),
-        crate::PairingOffer::decl(cfg),
-        crate::HubView::decl(cfg),
+        PairingConfirm::decl(cfg),
+        PairedDevice::decl(cfg),
+        PairingOffer::decl(cfg),
+        HubView::decl(cfg),
     ]
+}
+
+/// What the phone says to its Mac's team and hears from it, and what waits on the phone for the Mac to take it.
+fn phone_ai_declarations(cfg: &Config) -> [String; 13] {
+    [
+        DraftAnchor::decl(cfg),
+        SecondReadingAsk::decl(cfg),
+        CloseStep::decl(cfg),
+        ModelChoice::decl(cfg),
+        LineChoice::decl(cfg),
+        TreeRecord::decl(cfg),
+        PhoneRecord::decl(cfg),
+        AiCall::decl(cfg),
+        AiReply::decl(cfg),
+        QueuedKind::decl(cfg),
+        Queued::decl(cfg),
+        FlushedOne::decl(cfg),
+        Flushed::decl(cfg),
+    ]
+}
+
+/// What the phone says to its Mac to bring a folder in, and hears back.
+fn phone_bring_in_declarations(cfg: &Config) -> [String; 3] {
+    [
+        BringInCall::decl(cfg),
+        Asking::decl(cfg),
+        BringInReply::decl(cfg),
+    ]
+}
+
+/// What the phone and its Mac say to each other: the pairing, the team and a folder brought in.
+fn phone_declarations(cfg: &Config) -> impl Iterator<Item = String> {
+    hub_declarations(cfg)
+        .into_iter()
+        .chain(phone_ai_declarations(cfg))
+        .chain(phone_bring_in_declarations(cfg))
 }
 
 fn declarations(cfg: &Config) -> Vec<String> {
@@ -85,7 +250,7 @@ fn declarations(cfg: &Config) -> Vec<String> {
         NodeStatus::decl(cfg),
         BranchStatus::decl(cfg),
         WorkSummary::decl(cfg),
-        crate::Followed::decl(cfg),
+        Followed::decl(cfg),
         SpaceStatus::decl(cfg),
         BranchNode::decl(cfg),
         DocumentKind::decl(cfg),
@@ -93,15 +258,15 @@ fn declarations(cfg: &Config) -> Vec<String> {
         WorkView::decl(cfg),
         Run::decl(cfg),
         Block::decl(cfg),
-        crate::payload::MediaBlockKind::decl(cfg),
-        crate::engine::PartCoverView::decl(cfg),
-        crate::engine::PartCoverReceipt::decl(cfg),
-        crate::engine::MapPin::decl(cfg),
-        crate::ArchivedNote::decl(cfg),
-        crate::ArchivedRoots::decl(cfg),
-        crate::ArchivedRefusal::decl(cfg),
-        crate::ArchivedReceipt::decl(cfg),
-        crate::ArchivedRefused::decl(cfg),
+        MediaBlockKind::decl(cfg),
+        PartCoverView::decl(cfg),
+        PartCoverReceipt::decl(cfg),
+        MapPin::decl(cfg),
+        ArchivedNote::decl(cfg),
+        ArchivedRoots::decl(cfg),
+        ArchivedRefusal::decl(cfg),
+        ArchivedReceipt::decl(cfg),
+        ArchivedRefused::decl(cfg),
     ]
     .into_iter()
     .chain(tree_declarations(cfg))
@@ -118,8 +283,8 @@ fn declarations(cfg: &Config) -> Vec<String> {
     .chain(metrics_declarations(cfg))
     .chain(language_declarations(cfg))
     .chain(style_declarations(cfg))
-    .chain(crate::engine::where_we_are_declarations(cfg))
-    .chain(hub_declarations(cfg))
+    .chain(where_we_are::declarations(cfg))
+    .chain(phone_declarations(cfg))
     .chain(page_declarations(cfg))
     .collect()
 }
@@ -128,104 +293,101 @@ fn declarations(cfg: &Config) -> Vec<String> {
 fn page_declarations(cfg: &Config) -> impl Iterator<Item = String> {
     search_declarations(cfg)
         .into_iter()
-        .chain(crate::views::declarations(cfg))
+        .chain(views::declarations(cfg))
 }
 
 /// «Buscar en toda la obra».
 fn search_declarations(cfg: &Config) -> [String; 15] {
     [
-        crate::SearchArea::decl(cfg),
-        crate::SearchCounts::decl(cfg),
-        crate::SearchReport::decl(cfg),
-        crate::SearchAreaResults::decl(cfg),
-        crate::SearchGroup::decl(cfg),
-        crate::SearchPage::decl(cfg),
-        crate::SearchResult::decl(cfg),
-        crate::SearchRange::decl(cfg),
-        crate::SearchContext::decl(cfg),
-        crate::SearchPlace::decl(cfg),
-        crate::SearchSpeaker::decl(cfg),
-        crate::SearchSpot::decl(cfg),
-        crate::SearchWordCount::decl(cfg),
-        crate::SearchUnread::decl(cfg),
-        crate::SearchRecheck::decl(cfg),
+        SearchArea::decl(cfg),
+        SearchCounts::decl(cfg),
+        SearchReport::decl(cfg),
+        SearchAreaResults::decl(cfg),
+        SearchGroup::decl(cfg),
+        SearchPage::decl(cfg),
+        SearchResult::decl(cfg),
+        SearchRange::decl(cfg),
+        SearchContext::decl(cfg),
+        SearchPlace::decl(cfg),
+        SearchSpeaker::decl(cfg),
+        SearchSpot::decl(cfg),
+        SearchWordCount::decl(cfg),
+        SearchUnread::decl(cfg),
+        SearchRecheck::decl(cfg),
     ]
 }
 
 /// What the author does with whole trees in the library, and the folders that can come into it.
 fn tree_declarations(cfg: &Config) -> [String; 7] {
     [
-        crate::payload::TreeState::decl(cfg),
-        crate::settings::LibraryOrder::decl(cfg),
-        crate::FolderUse::decl(cfg),
-        crate::FolderHolds::decl(cfg),
-        crate::FolderOffer::decl(cfg),
-        crate::PickedFolder::decl(cfg),
-        crate::ComeIn::decl(cfg),
+        TreeState::decl(cfg),
+        LibraryOrder::decl(cfg),
+        FolderUse::decl(cfg),
+        FolderHolds::decl(cfg),
+        FolderOffer::decl(cfg),
+        PickedFolder::decl(cfg),
+        ComeIn::decl(cfg),
     ]
 }
 
 /// Entregas and the notebook's actions that can be taken back.
 fn delivery_declarations(cfg: &Config) -> [String; 7] {
     [
-        crate::Delivery::decl(cfg),
-        crate::Deliveries::decl(cfg),
-        crate::DeliveryChange::decl(cfg),
-        crate::DeliveryMove::decl(cfg),
-        crate::Undoable::decl(cfg),
-        crate::DecisionMark::decl(cfg),
-        crate::MarkedEntry::decl(cfg),
+        Delivery::decl(cfg),
+        Deliveries::decl(cfg),
+        DeliveryChange::decl(cfg),
+        DeliveryMove::decl(cfg),
+        Undoable::decl(cfg),
+        DecisionMark::decl(cfg),
+        MarkedEntry::decl(cfg),
     ]
 }
 
 /// The language and craft types: ignored words, suggestions' companions and the unknown-name card.
-fn language_declarations(cfg: &Config) -> [String; 31] {
+fn language_declarations(cfg: &Config) -> [String; 28] {
     [
-        crate::UnknownNameCard::decl(cfg),
-        crate::PlotDecision::decl(cfg),
-        crate::Notebook::decl(cfg),
-        crate::NotebookSection::decl(cfg),
-        crate::NotebookEntry::decl(cfg),
-        crate::notebook::EntryMedia::decl(cfg),
-        crate::NotebookEdit::decl(cfg),
-        crate::UnreadableNote::decl(cfg),
-        crate::NotePart::decl(cfg),
-        crate::NotePage::decl(cfg),
-        crate::NoteDraft::decl(cfg),
-        crate::LedgerRow::decl(cfg),
-        crate::KnowledgeView::decl(cfg),
-        crate::LedgerKnows::decl(cfg),
-        crate::OutlineStructure::decl(cfg),
-        crate::OutlineSection::decl(cfg),
-        crate::OutlineRow::decl(cfg),
-        crate::OutlineReference::decl(cfg),
-        crate::OutlinePerson::decl(cfg),
-        crate::PlaceKind::decl(cfg),
-        crate::LinkProblemKind::decl(cfg),
-        crate::BrokenLink::decl(cfg),
-        crate::LinkFile::decl(cfg),
-        crate::LinkRepairText::decl(cfg),
-        crate::RetiredHit::decl(cfg),
-        crate::RetiredPlace::decl(cfg),
-        crate::DecisionReport::decl(cfg),
-        crate::RetiredFinding::decl(cfg),
-        crate::FlatStretch::decl(cfg),
-        crate::IgnoredWords::decl(cfg),
-        crate::IgnoreEdit::decl(cfg),
+        UnknownNameCard::decl(cfg),
+        PlotDecision::decl(cfg),
+        Notebook::decl(cfg),
+        NotebookSection::decl(cfg),
+        NotebookEntry::decl(cfg),
+        EntryMedia::decl(cfg),
+        NotebookEdit::decl(cfg),
+        UnreadableNote::decl(cfg),
+        NotePart::decl(cfg),
+        NotePage::decl(cfg),
+        NoteDraft::decl(cfg),
+        OutlineStructure::decl(cfg),
+        OutlineSection::decl(cfg),
+        OutlineRow::decl(cfg),
+        OutlineReference::decl(cfg),
+        OutlinePerson::decl(cfg),
+        PlaceKind::decl(cfg),
+        LinkProblemKind::decl(cfg),
+        BrokenLink::decl(cfg),
+        LinkFile::decl(cfg),
+        LinkRepairText::decl(cfg),
+        RetiredHit::decl(cfg),
+        RetiredPlace::decl(cfg),
+        DecisionReport::decl(cfg),
+        RetiredFinding::decl(cfg),
+        FlatStretch::decl(cfg),
+        IgnoredWords::decl(cfg),
+        IgnoreEdit::decl(cfg),
     ]
 }
 
 /// The style and preference types: the caps, what a part says against them and the author's rules; and the menu on the text.
 fn style_declarations(cfg: &Config) -> [String; 16] {
-    use crate::{
-        DialectCard, ExampleCard, PreferenceCard, PreferenceEdit, PreferencesView, ResourceCard,
-        ResourceHolder, ResourcePart, StyleCapsView, StyleCard, StyleReport, StyleWork,
+    use crate::voice::style::{
+        DialectCard, ResourceCard, ResourceHolder, ResourcePart, StyleCapsView, StyleCard,
+        StyleReport, StyleWork,
     };
     [
-        crate::WordEntry::decl(cfg),
-        crate::LookUpIn::decl(cfg),
-        crate::EditAction::decl(cfg),
-        crate::PasteOffer::decl(cfg),
+        WordEntry::decl(cfg),
+        LookUpIn::decl(cfg),
+        EditAction::decl(cfg),
+        PasteOffer::decl(cfg),
         StyleWork::decl(cfg),
         StyleCapsView::decl(cfg),
         StyleCard::decl(cfg),
@@ -241,7 +403,7 @@ fn style_declarations(cfg: &Config) -> [String; 16] {
     ]
 }
 
-fn branch_declarations(cfg: &Config) -> [String; 48] {
+fn branch_declarations(cfg: &Config) -> [String; 46] {
     [
         RichList::decl(cfg),
         RichAlign::decl(cfg),
@@ -262,8 +424,6 @@ fn branch_declarations(cfg: &Config) -> [String; 48] {
         BookFailure::decl(cfg),
         BookGroup::decl(cfg),
         BookReceipt::decl(cfg),
-        DatePart::decl(cfg),
-        Understanding::decl(cfg),
         BookSummary::decl(cfg),
         BookChange::decl(cfg),
         BookWhy::decl(cfg),
@@ -275,12 +435,12 @@ fn branch_declarations(cfg: &Config) -> [String; 48] {
         Preparation::decl(cfg),
         PreparationRoot::decl(cfg),
         OutsideChange::decl(cfg),
-        crate::OutsideKind::decl(cfg),
-        crate::OutsideFile::decl(cfg),
-        crate::OutsideNotice::decl(cfg),
-        crate::OutsidePieceKind::decl(cfg),
-        crate::OutsidePiece::decl(cfg),
-        crate::OutsidePassage::decl(cfg),
+        OutsideKind::decl(cfg),
+        OutsideFile::decl(cfg),
+        OutsideNotice::decl(cfg),
+        OutsidePieceKind::decl(cfg),
+        OutsidePiece::decl(cfg),
+        OutsidePassage::decl(cfg),
         NormKind::decl(cfg),
         NormPiece::decl(cfg),
         NormSlip::decl(cfg),
@@ -296,7 +456,6 @@ fn branch_declarations(cfg: &Config) -> [String; 48] {
 
 /// The shapes of the workspace shell: archived branches, edits to the tree, named versions.
 fn shell_declarations(cfg: &Config) -> [String; 8] {
-    use crate::engine::{PracticeGuide, SpaceDocument, SpaceDocumentView};
     [
         SpaceDocument::decl(cfg),
         SpaceDocumentView::decl(cfg),
@@ -334,23 +493,23 @@ fn voice_declarations(cfg: &Config) -> [String; 22] {
         VoiceLog::decl(cfg),
         VoiceView::decl(cfg),
         VoiceSkillReceipt::decl(cfg),
-        crate::payload::VoiceQuote::decl(cfg),
-        crate::payload::VoicePlace::decl(cfg),
-        crate::payload::VoiceMoved::decl(cfg),
-        crate::payload::VoiceExample::decl(cfg),
-        crate::payload::VoiceTrait::decl(cfg),
-        crate::payload::TraitAt::decl(cfg),
-        crate::payload::NewExample::decl(cfg),
-        crate::payload::VoiceAction::decl(cfg),
-        crate::payload::VoiceVersion::decl(cfg),
-        crate::payload::VoiceSentence::decl(cfg),
+        VoiceQuote::decl(cfg),
+        VoicePlace::decl(cfg),
+        VoiceMoved::decl(cfg),
+        VoiceExample::decl(cfg),
+        VoiceTrait::decl(cfg),
+        TraitAt::decl(cfg),
+        NewExample::decl(cfg),
+        VoiceAction::decl(cfg),
+        VoiceVersion::decl(cfg),
+        VoiceSentence::decl(cfg),
     ]
 }
 
 fn metrics_declarations(cfg: &Config) -> [String; 26] {
     [
         HealthFinding::decl(cfg),
-        crate::ConnectionProblem::decl(cfg),
+        ConnectionProblem::decl(cfg),
         Presence::decl(cfg),
         RepeatedWord::decl(cfg),
         IndexedCraft::decl(cfg),
@@ -358,32 +517,27 @@ fn metrics_declarations(cfg: &Config) -> [String; 26] {
         RootMetrics::decl(cfg),
         RootPair::decl(cfg),
         MetricType::decl(cfg),
-        crate::GroupSpan::decl(cfg),
+        GroupSpan::decl(cfg),
         WorkMetrics::decl(cfg),
         MetricsDraft::decl(cfg),
-        crate::MetricsBoard::decl(cfg),
-        crate::BoardPart::decl(cfg),
-        crate::BoardColumn::decl(cfg),
-        crate::LevelStretch::decl(cfg),
-        crate::ColumnGroup::decl(cfg),
-        crate::BoardRow::decl(cfg),
-        crate::QuestionKind::decl(cfg),
-        crate::NamedRoot::decl(cfg),
-        crate::Question::decl(cfg),
-        crate::SharedMention::decl(cfg),
-        crate::SharedName::decl(cfg),
-        crate::PartParagraph::decl(cfg),
-        crate::PartWord::decl(cfg),
-        crate::AsideChange::decl(cfg),
+        MetricsBoard::decl(cfg),
+        BoardPart::decl(cfg),
+        BoardColumn::decl(cfg),
+        LevelStretch::decl(cfg),
+        ColumnGroup::decl(cfg),
+        BoardRow::decl(cfg),
+        QuestionKind::decl(cfg),
+        NamedRoot::decl(cfg),
+        Question::decl(cfg),
+        SharedMention::decl(cfg),
+        SharedName::decl(cfg),
+        PartParagraph::decl(cfg),
+        PartWord::decl(cfg),
+        AsideChange::decl(cfg),
     ]
 }
 
 fn space_declarations(cfg: &Config) -> [String; 18] {
-    use crate::{
-        CreatedTree, FolderEntry, FolderEntryKind, FolderPreview, KitChoice, NewTreeOptions,
-        RevealTarget, RootDecision, RootIdea, RootIdeaCard, SpaceChoice, SystemPane, TreeDetails,
-        TreeDraft, TreeReply, TreeTurn, WorkForm, Zeed,
-    };
     [
         FolderEntryKind::decl(cfg),
         FolderEntry::decl(cfg),
@@ -442,35 +596,36 @@ fn root_declarations(cfg: &Config) -> Vec<String> {
         RootValue::decl(cfg),
         RootView::decl(cfg),
         RootContext::decl(cfg),
-        crate::TemplatePropertyView::decl(cfg),
-        crate::TemplateView::decl(cfg),
-        crate::RootSourceView::decl(cfg),
-        crate::IncomingConnection::decl(cfg),
-        crate::IncomingLink::decl(cfg),
-        crate::IncomingKnowledge::decl(cfg),
-        crate::RootPageData::decl(cfg),
-        crate::UsedProperty::decl(cfg),
-        crate::RemovedProperty::decl(cfg),
-        crate::TemplatePlace::decl(cfg),
-        crate::HoldsPreview::decl(cfg),
-        crate::TemplateSwitch::decl(cfg),
-        crate::SpeciesLevel::decl(cfg),
-        crate::SpeciesView::decl(cfg),
-        crate::PropertyValueView::decl(cfg),
-        crate::PropertyView::decl(cfg),
-        crate::LabelView::decl(cfg),
-        crate::ConnectionView::decl(cfg),
-        crate::RootProperties::decl(cfg),
-        crate::PropertyChange::decl(cfg),
-        crate::MomentView::decl(cfg),
-        crate::PlannedView::decl(cfg),
-        crate::SinceBranch::decl(cfg),
-        crate::TemplatePropertyEdit::decl(cfg),
-        crate::SpeciesEdit::decl(cfg),
-        crate::RootMedia::decl(cfg),
-        crate::RootMediaItem::decl(cfg),
-        crate::RootMediaKind::decl(cfg),
-        crate::RootMediaEdit::decl(cfg),
+        TemplatePropertyView::decl(cfg),
+        TemplateView::decl(cfg),
+        RootSourceView::decl(cfg),
+        IncomingConnection::decl(cfg),
+        IncomingLink::decl(cfg),
+        IncomingKnowledge::decl(cfg),
+        RootPageData::decl(cfg),
+        UsedProperty::decl(cfg),
+        RemovedProperty::decl(cfg),
+        TemplatePlace::decl(cfg),
+        HoldsPreview::decl(cfg),
+        TemplateSwitch::decl(cfg),
+        SpeciesChoice::decl(cfg),
+        SpeciesLevel::decl(cfg),
+        SpeciesView::decl(cfg),
+        PropertyValueView::decl(cfg),
+        PropertyView::decl(cfg),
+        LabelView::decl(cfg),
+        ConnectionView::decl(cfg),
+        RootProperties::decl(cfg),
+        PropertyChange::decl(cfg),
+        MomentView::decl(cfg),
+        PlannedView::decl(cfg),
+        SinceBranch::decl(cfg),
+        TemplatePropertyEdit::decl(cfg),
+        SpeciesEdit::decl(cfg),
+        RootMedia::decl(cfg),
+        RootMediaItem::decl(cfg),
+        RootMediaKind::decl(cfg),
+        RootMediaEdit::decl(cfg),
     ]
 }
 
@@ -502,21 +657,20 @@ fn review_declarations(cfg: &Config) -> [String; 19] {
         ReviewSelection::decl(cfg),
         ReviewProgress::decl(cfg),
         DiscussionRequest::decl(cfg),
-        crate::SecondReadingTrigger::decl(cfg),
-        crate::SecondReadingSkip::decl(cfg),
-        crate::SecondReadingOutcome::decl(cfg),
-        crate::SecondReadingRecord::decl(cfg),
-        crate::SecondReadingState::decl(cfg),
-        crate::SecondReadingRequest::decl(cfg),
-        crate::SecondReadingRun::decl(cfg),
-        crate::ReadingRequest::decl(cfg),
-        crate::ReadingDone::decl(cfg),
-        crate::LastReading::decl(cfg),
+        SecondReadingTrigger::decl(cfg),
+        SecondReadingSkip::decl(cfg),
+        SecondReadingOutcome::decl(cfg),
+        SecondReadingRecord::decl(cfg),
+        SecondReadingState::decl(cfg),
+        SecondReadingRequest::decl(cfg),
+        SecondReadingRun::decl(cfg),
+        ReadingRequest::decl(cfg),
+        ReadingDone::decl(cfg),
+        LastReading::decl(cfg),
     ]
 }
 
 fn chat_declarations(cfg: &Config) -> [String; 30] {
-    use crate::ai::chat::*;
     [
         ConversationChange::decl(cfg),
         ChatBranch::decl(cfg),
@@ -524,19 +678,18 @@ fn chat_declarations(cfg: &Config) -> [String; 30] {
         ChatDecision::decl(cfg),
         ChatPending::decl(cfg),
         ChatProposalKind::decl(cfg),
-        crate::proposed_changes::ProposedChange::decl(cfg),
-        crate::proposed_changes::NewProperty::decl(cfg),
-        crate::proposed_changes::RootEdit::decl(cfg),
-        crate::proposed_changes::PartEdit::decl(cfg),
-        crate::proposed_changes::SceneEdit::decl(cfg),
-        crate::proposed_changes::NoteEdit::decl(cfg),
-        crate::proposed_changes::Moved::decl(cfg),
-        crate::proposed_changes::ShownProperty::decl(cfg),
-        crate::proposed_changes::TemplateChange::decl(cfg),
-        crate::proposed_changes::TreeSetting::decl(cfg),
-        crate::proposed_changes::ChangeBlock::decl(cfg),
-        crate::proposed_changes::ChangeItem::decl(cfg),
-        crate::proposed_changes::ChangeCard::decl(cfg),
+        ProposedChange::decl(cfg),
+        NewProperty::decl(cfg),
+        RootEdit::decl(cfg),
+        PartEdit::decl(cfg),
+        SceneEdit::decl(cfg),
+        NoteEdit::decl(cfg),
+        ShownProperty::decl(cfg),
+        TemplateChange::decl(cfg),
+        TreeSetting::decl(cfg),
+        ChangeBlock::decl(cfg),
+        ChangeItem::decl(cfg),
+        ChangeCard::decl(cfg),
         ChatProposal::decl(cfg),
         ChatPlaceKind::decl(cfg),
         ChatPlace::decl(cfg),
@@ -548,22 +701,23 @@ fn chat_declarations(cfg: &Config) -> [String; 30] {
         ChatAction::decl(cfg),
         UndoScope::decl(cfg),
         ChatUpdate::decl(cfg),
+        ChatWriting::decl(cfg),
     ]
 }
 
 /// The library's own types: versions, planned deliveries
 fn library_declarations(cfg: &Config) -> Vec<String> {
     vec![
-        crate::ZeedField::decl(cfg),
+        ZeedField::decl(cfg),
         PlannedDelivery::decl(cfg),
         VersionsState::decl(cfg),
-        crate::PublicationChange::decl(cfg),
-        crate::StateReceipt::decl(cfg),
-        crate::UnlockReceipt::decl(cfg),
-        crate::CalendarEntry::decl(cfg),
-        crate::Calendar::decl(cfg),
-        crate::OutputFormat::decl(cfg),
-        crate::OutputsReceipt::decl(cfg),
+        PublicationChange::decl(cfg),
+        StateReceipt::decl(cfg),
+        UnlockReceipt::decl(cfg),
+        CalendarEntry::decl(cfg),
+        Calendar::decl(cfg),
+        OutputFormat::decl(cfg),
+        OutputsReceipt::decl(cfg),
     ]
 }
 
@@ -655,24 +809,26 @@ fn model_declarations(cfg: &Config) -> [String; 6] {
 
 /// The declarations of the types of the story: its scenes, canon, character functions and setups, and the roots.
 fn story_declarations(cfg: &Config) -> Vec<String> {
-    crate::scenes::declarations(cfg)
+    scenes::declarations(cfg)
         .into_iter()
-        .chain(crate::canon::declarations(cfg))
-        .chain(crate::material::declarations(cfg))
-        .chain(crate::story_scenes::declarations(cfg))
-        .chain(crate::functions::declarations(cfg))
-        .chain(crate::setups::declarations(cfg))
-        .chain(crate::additions::declarations(cfg))
-        .chain(crate::who_knows::declarations(cfg))
-        .chain(crate::discoveries::declarations(cfg))
-        .chain(crate::roots::declarations(cfg))
-        .chain(crate::point_of_view::declarations(cfg))
-        .chain(crate::document_views::declarations(cfg))
-        .chain(crate::outline_view::declarations(cfg))
-        .chain(crate::presence::declarations(cfg))
-        .chain(crate::paragraph_proposals::declarations(cfg))
-        .chain(crate::agent::declarations(cfg))
-        .chain(crate::engine::cloud_declarations(cfg))
+        .chain(canon::declarations(cfg))
+        .chain(material::declarations(cfg))
+        .chain(story_scenes::declarations(cfg))
+        .chain(story::payload::declarations(cfg))
+        .chain(functions::declarations(cfg))
+        .chain(setups::declarations(cfg))
+        .chain(additions::declarations(cfg))
+        .chain(who_knows::declarations(cfg))
+        .chain(discoveries::declarations(cfg))
+        .chain(roots::declarations(cfg))
+        .chain(crate::team::closing::declarations(cfg))
+        .chain(point_of_view::declarations(cfg))
+        .chain(crate::documents::views::declarations(cfg))
+        .chain(outline::declarations(cfg))
+        .chain(presence::declarations(cfg))
+        .chain(crate::team::proposals::declarations(cfg))
+        .chain(crate::team::memory::declarations(cfg))
+        .chain(crate::cloud::api::declarations(cfg))
         .collect()
 }
 
@@ -688,6 +844,7 @@ pub fn bindings() -> String {
         .chain(timeline_declarations(&cfg))
         .chain(story_declarations(&cfg))
         .chain(model_declarations(&cfg))
+        .chain(sync_declarations(&cfg))
         .chain([
             Appearance::decl(&cfg),
             Font::decl(&cfg),
@@ -707,7 +864,7 @@ pub fn bindings() -> String {
             SpellingCheck::decl(&cfg),
             ListenSettings::decl(&cfg),
             SpeechVoice::decl(&cfg),
-            crate::trouble_log::ScreenTrouble::decl(&cfg),
+            ScreenTrouble::decl(&cfg),
             SpeechControl::decl(&cfg),
             SpeechPhase::decl(&cfg),
             SpeechEvent::decl(&cfg),

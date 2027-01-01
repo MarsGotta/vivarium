@@ -2,11 +2,11 @@
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/blocks';
-import { drawnTemplate } from '../rules/drawn';
+import { BLOCK_ID, FIXED, PARAGRAPH } from '../rules/writing/blocks';
+import { drawnTemplate } from '../rules/documents/drawn';
 import { newBlockId } from '../rules/ids';
-import type { InsertId } from '../rules/insert';
-import { DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY, DRAWN, VERSE } from '../rules/rich';
+import type { InsertId } from '../rules/writing/insert';
+import { DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY, DRAWN, VERSE } from '../rules/writing/rich';
 import { askDate, askLink } from './asks';
 import { pickFile, pickMedia } from './media-files';
 import { waitForPicture } from './media-waiting';

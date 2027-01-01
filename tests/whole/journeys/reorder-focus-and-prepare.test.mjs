@@ -1,4 +1,4 @@
-// gdd:order-1, order-2, order-3, order-4, order-5, order-6, order-8, order-11
+// gdd:order-1, order-2, order-3, order-4, order-5, order-6, order-8, order-11, E15
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -13,6 +13,8 @@ import { eventually, expandAll, openBranch, openWork, page, pressSpaceCrumb, row
 const PART_1 = `${CHAPTER_5}/part-1.md`;
 const PART_3 = `${CHAPTER_5}/part-3.md`;
 const partInSix = `${CHAPTER_6}/part-2.md`;
+const DRAFT_CHAPTER = 'tidewater/branches/ep3-harvest-festival/ch-06-draft';
+const EPISODE_4 = 'tidewater/branches/ep4-direct-part';
 
 function reorderSpace(third = false) {
   const space = makeSpace({ additions: [
@@ -72,6 +74,19 @@ function focused(browser, file) {
     (id) => id === file.slice('tidewater/'.length), { message: 'keyboard focus follows the moved part' });
 }
 
+/** The text of `file` is the one in the editor, as its row says. */
+function inEditor(browser, file) {
+  return eventually(() => browser.execute(() => document.querySelector('[data-branch][aria-current="page"]')?.getAttribute('data-branch')),
+    (id) => id === file.slice('tidewater/'.length), { message: `${file} in the editor` });
+}
+
+/** What the author writes on in the text of the editor, which nobody opened again, is saved in `file`. */
+async function goesOnIn(browser, space, file) {
+  await inEditor(browser, file);
+  await typeAtEnd(browser, -1, ' Y subía la marea.');
+  await eventually(() => readFileSync(path.join(space, file), 'utf8'), (source) => source.includes('Y subía la marea.'), { message: `what she writes saved in ${file}` });
+}
+
 test('order-1 · drag into chapter 6, renumber both chapters, and preserve the prose on disk', async () => {
   const space = reorderSpace(true);
   const old = [PART_1, PART_2, PART_3].map((file) => bytes(space, file));
@@ -110,6 +125,31 @@ test('order-1 · a part dropped on an episode goes into it (a branch can go anyw
     const moved = 'tidewater/branches/ep3-harvest-festival/part-2.md';
     assert.equal(existsSync(path.join(space, PART_2)), false);
     assert.equal(splitBranch(bytes(space, moved)).body, splitBranch(old).body);
+  });
+});
+
+test('order-1, E15 · the text in the editor goes with the chapter that holds it, and what she writes on is saved at its new place', async () => {
+  const space = makeSpace({ additions: [['space-additions/ch-06-draft', DRAFT_CHAPTER], ['space-additions/ep4-direct-part', EPISODE_4]] });
+  await withWork(space, async (browser) => {
+    const open = `${DRAFT_CHAPTER}/part-2.md`;
+    await browser.execute((id) => document.querySelector(`[data-branch="${id}"] .vv-row-open`).click(), open.slice('tidewater/'.length));
+    await inEditor(browser, open);
+    await drag(browser, `${DRAFT_CHAPTER}/branch.md`, `${EPISODE_4}/branch.md`);
+    await focused(browser, `${EPISODE_4}/ch-06-draft/branch.md`);
+    await goesOnIn(browser, space, `${EPISODE_4}/ch-06-draft/part-2.md`);
+    assert.equal(existsSync(path.join(space, DRAFT_CHAPTER)), false);
+  });
+});
+
+test('order-1, E15 · a part dropped into the one in the editor goes inside it, and what she writes on is saved there', async () => {
+  const space = reorderSpace(true);
+  await withWork(space, async (browser) => {
+    await openBranch(browser, 'Parte (II)');
+    await drag(browser, PART_3, PART_2);
+    await focused(browser, `${CHAPTER_5}/part-2/part-3.md`);
+    await goesOnIn(browser, space, `${CHAPTER_5}/part-2/branch.md`);
+    assert.ok(existsSync(path.join(space, CHAPTER_5, 'part-2/part-3.md')), 'the other part is inside it');
+    assert.equal(existsSync(path.join(space, PART_2)), false);
   });
 });
 

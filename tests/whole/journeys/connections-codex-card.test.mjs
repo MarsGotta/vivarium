@@ -13,10 +13,10 @@ import { makeSpace, removeSpace, snapshot } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 import { openConnectionsScreen } from '../support/settings.mjs';
 
-async function withConnections(run) {
+async function withConnections(run, claude = 'connected') {
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'vivarium-codex-card-')));
   const space = makeSpace({ root: home });
-  const fake = fakeClaude();
+  const fake = fakeClaude({ state: claude });
   const env = { ...fake.env, HOME: home, ...openerEnv(home) };
   let app;
   try {
@@ -55,3 +55,11 @@ test('codex-card-2 · «Instalar Codex» opens the instructions and «Ya lo teng
     await page(browser, 'click', 'Ya lo tengo');
     await eventually(() => card(browser), (text) => text.includes('Sin conectar') && text.includes('Conectar'), { message: 'the card as it is now' });
   }));
+
+test('«Instalar Claude Code» asks the Mac for Anthropic’s instructions, the way Codex’s card does', () =>
+  withConnections(async ({ browser, env }) => {
+    await eventually(() => browser.execute(() => document.querySelector('vv-claude-card')?.innerText ?? ''), (text) => text.includes('Instalar Claude Code'), { message: 'the missing card' });
+    await page(browser, 'click', 'Instalar Claude Code');
+    const requests = await eventually(() => openerRequests(env), (list) => list.length > 0, { message: 'the request to the Mac' });
+    assert.deepEqual(requests, [{ kind: 'url', target: 'https://code.claude.com/docs/en/setup' }]);
+  }, 'missing'));

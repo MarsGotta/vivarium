@@ -1,5 +1,5 @@
 // The states of recording an interview, as plain rules.
-import { BARS, clockWords, linesToKeep, lineTime, type Recording, recordingAfter, type RecordingEvent } from '../src/model/recording';
+import { BARS, clockWords, linesToKeep, lineTime, type Recording, recordingAfter, type RecordingEvent } from '../src/features/material/recording';
 
 const after = (...events: RecordingEvent[]) => events.reduce<Recording>(recordingAfter, { at: 'idle' });
 const heard = (seconds: number, recording = true): RecordingEvent => ({ type: 'heard', seconds, level: 0.1, recording });

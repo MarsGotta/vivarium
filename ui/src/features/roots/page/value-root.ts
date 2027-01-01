@@ -3,11 +3,11 @@ import { RootPick } from './root-pick';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { TemplatePropertyView } from '../../../engine/bindings';
-import { referenceTo } from '../../../rules/properties';
-import { type Linked, linksOf } from '../../../rules/root-page';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { WorkStore } from '../../../state/work.store';
+import { referenceTo } from '../../../rules/roots/properties';
+import { type Linked, linksOf } from '../../../rules/roots/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { WorkStore } from '../../../state/writing/work.store';
 
 /** One root or several (P6): chosen from those the property accepts, made here in draft when it is not there. */
 @Component({

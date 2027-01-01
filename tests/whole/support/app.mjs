@@ -28,6 +28,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { remote } from '../../../gdd/checks/lib/drivers.mjs';
 import { ROOT } from './paths.mjs';
+import { endsWithTheTest } from './running.mjs';
 
 let resolvedBinary;
 
@@ -130,10 +131,10 @@ export async function launchApp(folder, { appearance, env: extra = {}, sandbox }
   const args = sandbox
     ? ['-p', sandbox, '/usr/bin/env', ...Object.entries(extra).map(([name, value]) => `${name}=${value}`), binary, ...launchArgs]
     : launchArgs;
-  const child = spawn(command, args, {
+  const child = endsWithTheTest(spawn(command, args, {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  }));
   child.stdout.on('data', (chunk) => output.push(String(chunk)));
   child.stderr.on('data', (chunk) => output.push(String(chunk)));
   const stop = async () => {

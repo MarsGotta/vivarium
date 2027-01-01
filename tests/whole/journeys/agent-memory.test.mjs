@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { waitForText } from '../support/claude-review.mjs';
 import { sendChat } from '../support/chat.mjs';
 import {
@@ -15,7 +16,8 @@ import { launchApp } from '../support/app.mjs';
 import { inRootActions } from '../support/root-actions.mjs';
 import { goToSection, openSection } from '../support/settings.mjs';
 import { makeSpace, removeSpace, snapshot } from '../support/space.mjs';
-import { chooseFromSpaceMenu, eventually, page, waitForLibrary } from '../support/ui.mjs';
+import { chooseFromSpaceMenu, closeWork, eventually, openBranch, openWork, page, waitForLibrary } from '../support/ui.mjs';
+import { late, seen, slow, watch } from '../support/waits.mjs';
 
 const MEMORY = `${WORK_AGENT}/memory/cierre-con-gesto.md`;
 
@@ -23,8 +25,7 @@ test('agent-memory-1, agent-memory-2, agent-memory-3 · «Preparar el equipo» r
   withTeam({ review: 'chat-prepare', seed: (space) => put(space, 'AGENTS.md', '# Cómo trabajo\n\nPregunta antes de corregir.\n') }, async (browser, space, claude) => {
     await openMemory(browser);
     await clickIn(browser, 'vv-memory-team ki-button', 'Preparar el equipo');
-    await eventually(() => claude.saw('author-notes'), Boolean, { message: 'the team read her notes' });
-    assert.match(claude.read('author-notes'), /Pregunta antes de corregir/, 'through the tool, never a file of its own');
+    await eventually(() => claude.saw('author-notes') && claude.read('author-notes'), (notes) => /Pregunta antes de corregir/.test(notes), { message: 'the team read her notes, through the tool and never a file of its own' });
     assert.match(claude.read('chat-message'), /read_author_notes/);
     await eventually(() => browser.execute(() => document.querySelector('vv-memory-team')?.textContent ?? ''), (text) => text.includes('Nada cambia hasta que las aceptes.'), { message: 'the finished line' });
     assert.equal(existsSync(path.join(space, `${AGENT}/identity.md`)), false, 'proposing writes nothing');
@@ -56,6 +57,31 @@ test('agent-memory-11 · «Preparar el equipo» whose launch Vivarium stops says
     assert.ok(!said.includes('no ha dejado propuestas'), 'it never claims the team answered with nothing');
     assert.ok(!said.includes('Preparando'), 'nothing keeps running');
     assert.equal(existsSync(path.join(space, `${AGENT}/identity.md`)), false, 'nothing is written');
+  }));
+
+test('agent-memory-11 · «Parar» stops the preparing of the team and leaves its row as it was', () =>
+  withTeam({ review: 'chat-prepare-hold', seed: (space) => put(space, 'AGENTS.md', '# Cómo trabajo\n\nPregunta antes de corregir.\n') }, async (browser, space) => {
+    await openMemory(browser);
+    await clickIn(browser, 'vv-memory-team ki-button', 'Preparar el equipo');
+    const row = () => browser.execute(() => document.querySelector('vv-memory-team')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+    await eventually(row, (text) => text.includes('Parar'), { message: '«Parar» beside the line of the wait' });
+    await clickIn(browser, 'vv-memory-team ki-button', 'Parar');
+    const rest = await eventually(row, (text) => !text.includes('Preparando'), { message: 'the row at rest' });
+    assert.doesNotMatch(rest, /Parar|no ha podido|no ha dejado/);
+    assert.equal(existsSync(path.join(space, `${AGENT}/identity.md`)), false, 'nothing is written');
+  }));
+
+test('agent-memory-1 · «Preparar el equipo» never says that it failed while its conversation, already under way, is not on the page yet', () =>
+  withTeam({ review: 'chat-prepare', seed: (space) => put(space, 'AGENTS.md', '# Cómo trabajo\n\nPregunta antes de corregir.\n') }, async (browser) => {
+    await openMemory(browser);
+    await slow(browser, 'conversations', 200);
+    await late(browser, 'chat-updated', 400);
+    await watch(browser, () => (document.querySelector('vv-memory-team')?.textContent ?? '').match(/no ha podido prepararse|Preparando|Nada cambia hasta que las aceptes/)?.[0] ?? null);
+    await clickIn(browser, 'vv-memory-team ki-button', 'Preparar el equipo');
+    await eventually(() => browser.execute(() => document.querySelector('vv-memory-team')?.textContent ?? ''), (text) => /no ha podido prepararse|Nada cambia hasta que las aceptes/.test(text), { message: 'how it ended', timeout: 30_000 });
+    const said = (await seen(browser)).map(({ saw }) => saw).filter(Boolean);
+    assert.ok(!said.includes('no ha podido prepararse'), `the row said: ${said.join(', ')}`);
+    assert.equal(said.at(-1), 'Nada cambia hasta que las aceptes');
   }));
 
 test('agent-memory-1, agent-memory-4 · a memory proposed in a chat waits in the tray without the invisible characters; accepting it writes its file, the index line and the records of the turn', () =>
@@ -148,6 +174,36 @@ test('agent-memory-7b · a conversation whose live process goes quiet is a natur
     assert.ok(journal.includes(`- Conversation: ${conversationId(space)}\n`));
   }));
 
+test('agent-memory-12 · the memory she opens as soon as the work is on screen stays open when its conversations are read', () =>
+  withTeam({}, async (browser) => {
+    await closeWork(browser);
+    await slow(browser, 'serve_work', 4000);
+    await openWork(browser);
+    await openBranch(browser, 'Parte (II)');
+    await openMemory(browser);
+    await sleep(4500);
+    assert.ok(await browser.execute(() => document.querySelector('vv-memory-panel vv-memory-overview') !== null), 'it does not close by itself');
+  }));
+
+test('E60 · while Claude is still being looked for, a work that opens shows its chat, and nothing says that she writes without AI', () =>
+  withTeam({}, async (browser) => {
+    await slow(browser, 'claude_status', 8000);
+    await closeWork(browser);
+    await openWork(browser);
+    const panel = () => browser.execute(() => ['vv-chat', '.without-ai'].filter((selector) => document.querySelector(`vv-panel ${selector}`)));
+    assert.deepEqual(await eventually(panel, (shown) => shown.length > 0, { message: 'the panel of the work' }), ['vv-chat']);
+  }));
+
+test('agent-memory-13 · a work she left on the memory opens with the conversation in the panel', () =>
+  withTeam({}, async (browser) => {
+    await openMemory(browser);
+    await closeWork(browser);
+    await openWork(browser);
+    await openBranch(browser, 'Parte (II)');
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-chat-composer'))), Boolean, { message: 'the conversation in the panel' });
+    assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-memory-panel'))), false, 'the memory is not in its place');
+  }));
+
 test('agent-memory-diff · a change to a memory is drawn line by line in the tray, beside its exact new text', () => {
   const held = '---\ntype: preference\nstatus: accepted\n---\nCierra con un gesto.\nNunca con una idea.\n';
   const proposed = 'Cierra con un gesto.\nO con una pregunta.';
@@ -200,7 +256,7 @@ test('agent-memory-9 · the settings of the events change what «dónde estás»
     assert.doesNotMatch(where, /Roots this part names/);
   }));
 
-const openRootMenu = (browser, name) => browser.execute((word) => [...document.querySelectorAll('.root-row')].find((row) => row.textContent.trim() === word)
+const openRootMenu = (browser, name) => browser.execute((word) => [...document.querySelectorAll('.root-row')].find((row) => row.querySelector('.root-row-name').textContent.trim() === word)
   .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), name);
 const contextItems = (browser) => browser.execute(() => [...document.querySelectorAll('.root-context [role="menuitemradio"]')]
   .map((item) => [item.textContent.trim(), item.getAttribute('aria-checked')]));

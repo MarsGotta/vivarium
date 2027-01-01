@@ -1,12 +1,13 @@
 //! Publish newly created directories with an exclusive rename so an existing folder cannot be replaced.
 
-use std::{
-    fs, io,
-    os::fd::AsFd,
-    path::{Path, PathBuf},
-};
+use std::fs;
+use std::io;
+use std::os::fd::AsFd;
+use std::path::{Path, PathBuf};
 
-use super::{Directory, SavedFile, Store, git::Git, move_if_absent};
+use super::git::Git;
+use super::{Directory, SavedFile, Store, move_if_absent};
+use crate::store::device;
 
 pub(crate) fn new_space(parent: &Path, name: &str, versions: bool) -> io::Result<PathBuf> {
     let directory = Directory::open(parent)?;
@@ -56,7 +57,7 @@ pub(crate) fn begin_space(root: &Path) -> io::Result<()> {
 fn owed_versions(root: &Path) -> io::Result<bool> {
     Ok(super::git::PHONE_GIT
         && entry_exists(&root.join("vivarium.yml"))?
-        && !super::cloud::half_filled(root))
+        && !device::half_filled(root))
 }
 
 /// Gives a phone's space its repository, with a first version of everything it holds, before anything changes. The snapshots
@@ -188,9 +189,12 @@ impl Store {
         Ok(saved)
     }
 
+    /// What was just created is in its version: only those bytes stop waiting, what was saved since still waits.
     pub(crate) fn finish_creation(&mut self, files: &[SavedFile]) {
         for file in files {
-            self.forget(&file.path);
+            if let Some(bytes) = file.held() {
+                self.versioned_as(&file.path, bytes);
+            }
         }
     }
 }

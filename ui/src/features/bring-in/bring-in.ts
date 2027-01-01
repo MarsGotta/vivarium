@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { es } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { BringInFooter } from './footer';
 import { BringInPage } from './page';
 import { ProposalStep } from './proposal-step';

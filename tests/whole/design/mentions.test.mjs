@@ -9,7 +9,7 @@ import { sizeViewport } from '../support/design-page.mjs';
 import { checkContrast } from '../support/contrast.mjs';
 import { marks, mentionSpace, openMentionApp, showMentions, useMark } from '../support/mentions.mjs';
 import { ROOTS, openRoot } from '../support/roots.mjs';
-import { boards } from '../support/same-words.mjs';
+import { boards, piece } from '../support/same-words.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -58,7 +58,8 @@ boards('mentions-7 · the preview and the Menciones of a root', mentions, [
     // A relationship with no mention draws no section of them (Relacion), so the empty one is looked for on another root.
     await openRoot(browser, 'La brújula');
     await eventually(() => browser.execute(() => document.querySelector('.mention-empty p')?.textContent), (copy) => copy?.includes('aún no aparece en ninguna rama'));
-  }, board: 'EstadosRaiz', cell: 'Raíz sin menciones', within: '.mention-empty', least: 2 },
+  }, board: 'EstadosRaiz', cell: 'Raíz sin menciones', within: '.mention-empty', least: 2,
+    pieces: [piece('the lines of an empty Menciones', '.mention-empty p', '[data-chosen] span[style*="ink-2"]', ['font-size', 'line-height'])] },
   { go: async ({ browser }) => {
     // EstadosRaiz, «Cargando datos del motor», is drawn since with the wait every screen shares, which says nothing for a
     // moment (EstadosCarga): what is left to hold is that the section waits with it.

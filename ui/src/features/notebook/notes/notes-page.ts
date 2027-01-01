@@ -3,14 +3,17 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { notes as copy } from '../../../copy/notes';
 import type { NotebookEntry, NotebookSection } from '../../../engine/bindings';
 import { Engine } from '../../../engine/engine.service';
-import { type NoteFilter, type NoteRow, draftRow, filtered, keptOrder, noteFilters, noteRow, todayIso } from '../../../rules/notes';
+import { listenTo } from '../../../rules/listen-to';
+import { type NoteFilter, type NoteRow, draftRow, filtered, keptOrder, noteFilters, noteRow, todayIso } from '../../../rules/notebook/notes';
 import { Wait } from '../../../shared/wait';
-import { type OpenNote, isDirty, saysNothingYet, wordsOf } from '../../../state/note-writing';
-import { NotebookStore } from '../../../state/notebook.store';
-import { NotesStore } from '../../../state/notes.store';
+import { type OpenNote, isDirty, saysNothingYet, wordsOf } from '../../../rules/notebook/note-writing';
+import { NotebookStore } from '../../../state/notebook/notebook.store';
+import { NotesStore } from '../../../state/notebook/notes.store';
+import { NoticeColumn } from '../../base';
 import { NoteConflict } from './note-conflict';
 import { NoteQuestion } from './note-question';
 import { NoteView } from './note-view';
+import { showHealth } from '../../../shared/health-popover';
 
 /** A note that could not be read has a line with no day. */
 const unreadableRow = (key: string, title: string): NoteRow => ({ key, title, day: '', line: copy.unreadableRow, talk: false });
@@ -28,7 +31,7 @@ function newRows(held: readonly OpenNote[], listed: ReadonlySet<string>): NoteRo
 @Component({
   selector: 'vv-notes-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, NoteConflict, NoteQuestion, NoteView, Wait],
+  imports: [KiButton, KiIcon, NoteConflict, NoteQuestion, NoteView, NoticeColumn, Wait],
   templateUrl: './notes-page.html',
   styleUrl: './notes-page.css',
 })
@@ -85,7 +88,7 @@ export class NotesPage {
       const [id, loaded] = [this.store.selected(), this.store.loaded()];
       if (!id || !loaded) return;
       untracked(() => {
-        this.store.selected.set(null);
+        this.store.select(null);
         this.notes.show(this.notes.keyOf(id));
       });
     });
@@ -93,22 +96,10 @@ export class NotesPage {
       const entries: NotebookEntry[] = this.section()?.entries ?? [];
       untracked(() => entries.forEach((entry) => this.notes.follows(entry)));
     });
-    this.watch(inject(DestroyRef));
-  }
-
-  private watch(destroyed: DestroyRef): void {
-    let stop: (() => void) | null = null;
-    let gone = false;
-    void this.engine.onOutsideFiles(() => this.store.reload()).then((unlisten) => {
-      if (gone) unlisten();
-      else stop = unlisten;
-    }).catch(() => undefined);
-    destroyed.onDestroy(() => {
-      gone = true;
-      stop?.();
-      // Leaving the page is leaving the note.
-      this.notes.show(null);
-    });
+    const destroy = inject(DestroyRef);
+    void listenTo(destroy, this.engine.onOutsideFiles, () => this.store.reload());
+    // Leaving the page is leaving the note.
+    destroy.onDestroy(() => this.notes.show(null));
   }
 
   protected choose(filter: NoteFilter): void {
@@ -155,6 +146,6 @@ export class NotesPage {
   }
 
   protected openHealth(): void {
-    (document.getElementById('project-health-details') as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
+    showHealth();
   }
 }

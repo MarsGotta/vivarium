@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { KiButton, KiDialog, KiIcon, KiIconButton } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { VoiceVersion } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
-import { logText, voiceDay } from '../../rules/voice';
+import { logText, voiceDay } from '../../rules/voice/voice';
+import { QuestionDialog } from '../../shared/question-dialog';
 
 /** The only window of the voice, asking before a trait is removed, and the versions of a trait, on its page. */
 @Component({
   selector: 'vv-voice-trait-dialogs',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KiIcon, KiIconButton],
+  imports: [KiButton, KiIcon, KiIconButton, QuestionDialog],
   templateUrl: './voice-trait-dialogs.html',
   styleUrls: ['./voice-common.css', './voice-trait-dialogs.css'],
 })

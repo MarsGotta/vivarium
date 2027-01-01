@@ -4,10 +4,10 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Fragment, type Node as ProseNode, Slice } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { ReplaceAroundStep } from '@tiptap/pm/transform';
-import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
+import { BLOCK_ID, PARAGRAPH } from '../rules/writing/blocks';
 import { newBlockId } from '../rules/ids';
-import type { InsertId } from '../rules/insert';
-import { BULLET_LIST, DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY, HEADING, LIST_ITEM, ORDERED_LIST, QUOTE, TASK_ITEM, TASK_LIST } from '../rules/rich';
+import type { InsertId } from '../rules/writing/insert';
+import { BULLET_LIST, DETAILS, DETAILS_CONTENT, DETAILS_SUMMARY, HEADING, LIST_ITEM, ORDERED_LIST, QUOTE, TASK_ITEM, TASK_LIST } from '../rules/writing/rich';
 import { NOTICE } from './insert-run';
 
 /** The kinds a block can be turned into, in the order of the menu. */

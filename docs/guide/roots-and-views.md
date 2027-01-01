@@ -15,7 +15,7 @@ The «+» offers your most used templates, more under another entry, and «En bl
 
 A root is «Firme» (settled), «Borrador» (draft) or «Obsoleta» (obsolete). «Marcar como obsoleta…» retires one and «Volver a activar» brings it back. A deleted root goes to «Borrados».
 
-«Pedir a la IA que la rellene» (ask the AI to fill it in) proposes the contents. Nothing is saved until you press «Crear».
+«Pedir a la IA que la rellene» (ask the AI to fill it in) proposes the contents. A new root is not saved until you press ↵ in its name.
 
 ### Values that change along the work
 
@@ -46,6 +46,17 @@ These sit under «Árbol» in the sidebar.
 
 Some offer two faces, «Vista» (a laid-out view) and «Texto» (the plain Markdown). The outline has a «Recorrido» (route) and a «Tablero» (board).
 
+In «Vista», press a paragraph, or the pencil that shows over it, to write it where it is; «Añadir» opens a new one.
+
+| Key | What it does |
+|---|---|
+| ↵ | Ends: the paragraph is saved and closes. In a list or a table it starts the next line. |
+| ⌘↵ | Ends from anywhere, lists included. |
+| ⇧↵ | Outside a list, starts a new paragraph. |
+| Esc | Leaves the paragraph as it was before you opened it, even if a pause had already saved part of what you typed. |
+
+A press outside saves and closes too. After Esc, a notice says «El texto se queda como estaba.» and its «Deshacer» puts back what you had typed. If the paragraph has changed since, or its document is no longer on screen, nothing is written over, and the notice offers «Copiar lo escrito» instead.
+
 ## Views
 
 «Vistas» in the sidebar gathers these. Each appears only when it has something to show.
@@ -59,11 +70,11 @@ Some offer two faces, «Vista» (a laid-out view) and «Texto» (the plain Markd
 
 Dates can be written in words. Under the field, Vivarium says «Se entiende: …» with what it understood, or that the text is kept but does not appear in the timeline.
 
-For «Material», use «Añadir material…», drag a file or paste a link. It takes text, subtitles, PDF, images and web pages. Keeping a web page asks that site for it. Material is not published.
+For «Material», use «Añadir material…», drag a file or paste a link. It takes text, subtitles, PDF and images, of up to 500 MB each, and web pages. Keeping a web page asks that site for it. Material is not published.
 
 ## Map
 
-«Mapa», in the title bar, draws the roots and how they connect. Choose «Alrededor de» (around one root), «Todo» (everything) or «Una rama» (one branch). Point at a node to see its detail, click to redraw around it, double-click to open it. Drag with Option to move one. «Reordenar» lays the map out again.
+«Mapa», in the title bar, draws the roots and how they connect. Choose «Alrededor de» (around one root), «Todo» (everything) or «Una rama» (one branch, around whoever tells it). Point at a node to see its detail, click to redraw around it, double-click to open it. In «Todo» and «Una rama», drag with Option to move one. «Reordenar» lays the map out again.
 
 ## Metrics
 

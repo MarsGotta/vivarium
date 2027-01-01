@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { KiBadge } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { RootStore } from '../../state/root.store';
+import type { RootContext } from '../../engine/bindings';
 
 /** The label of a root the team gets in every turn or never; the usual way shows nothing. */
 @Component({
@@ -11,9 +11,9 @@ import { RootStore } from '../../state/root.store';
   template: `@if (chip(); as text) { <ki-badge size="xs">{{ text }}</ki-badge> }`,
 })
 export class RootContextChip {
-  private readonly roots = inject(RootStore);
+  readonly context = input.required<RootContext | undefined>();
   protected readonly chip = computed(() => {
-    const context = this.roots.view()?.context;
+    const context = this.context();
     return context === 'always' || context === 'never' ? es.rootContext.chip[context] : null;
   });
 }

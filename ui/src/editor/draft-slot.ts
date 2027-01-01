@@ -4,7 +4,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { DraftCursor } from '../engine/bindings';
 import { textPosition } from '../engine/offsets';
-import { BLOCK_ID } from '../rules/blocks';
+import { BLOCK_ID, PARAGRAPH } from '../rules/writing/blocks';
 import { onceWhole } from './half-written';
 
 export const DRAFT_SLOT = new PluginKey<DecorationSet>('vivariumDraft');
@@ -31,8 +31,9 @@ export function draftWidget(doc: Node, element: HTMLElement | null, cursor: Draf
     doc.forEach((node, at) => {
       if (node.attrs[BLOCK_ID] !== cursor.blockId) return;
       if (cursor.offset === 0) position = at;
-      else if (cursor.offset === node.content.size || node.isAtom) position = at + node.nodeSize;
-      else if (cursor.offset < node.content.size) position = textPosition(at, cursor.offset);
+      // As the engine writes it: only a paragraph is cut; next to any other block, or at a paragraph's end, the draft goes after it.
+      else if (node.type.name !== PARAGRAPH || cursor.offset >= node.content.size) position = at + node.nodeSize;
+      else position = textPosition(at, cursor.offset);
     });
   }
   return DecorationSet.create(doc, [Decoration.widget(position, element, {

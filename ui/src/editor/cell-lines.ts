@@ -2,8 +2,8 @@
 // one line at once, so that what the author sees is what is kept.
 import { Fragment, type Node as ProseNode } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from '@tiptap/pm/state';
-import { PARAGRAPH } from '../rules/blocks';
-import { TABLE_CELL, TABLE_HEADER } from '../rules/rich';
+import { PARAGRAPH } from '../rules/writing/blocks';
+import { TABLE_CELL, TABLE_HEADER } from '../rules/writing/rich';
 
 /** The marks that turn a line into another block once a space follows them: in a cell they are words. */
 const OPENS_BLOCK = /^(?:[-+*]|\d+[.)]|#{1,6}|>|\[[ xX]?\]|```\S*)$/;

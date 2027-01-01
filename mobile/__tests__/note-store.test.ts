@@ -1,9 +1,9 @@
 // What the phone does with what she types in a note (E99, E100, E105): saved by itself after a pause, never lost, and both
 // texts kept when the file changed too.
-import { AGAIN, NoteStore, PAUSE, type NoteBridge } from '../src/lib/note-store';
+import { AGAIN, NoteStore, PAUSE, type NoteBridge } from '../src/features/notebook/note-store';
 
 let mockHeld: unknown[] = [];
-jest.mock('../src/lib/held-notes', () => ({
+jest.mock('../src/space/held-notes', () => ({
   readHeldNotes: () => mockHeld,
   writeHeldNotes: (notes: unknown[]) => (mockHeld = JSON.parse(JSON.stringify(notes)) as unknown[]),
 }));
@@ -114,7 +114,7 @@ it('takes a note out only after what she typed is in it', () => {
 });
 
 /** A note of the space `a` that could not be written, as the device holds it when the app closes. */
-const leftIn = (space: string) => {
+const leftIn = (space: string | null) => {
   const store = new NoteStore();
   store.bind(of(space));
   store.open(WORK, ID);
@@ -162,6 +162,13 @@ it('forgets the notes of a space she took off the device', () => {
 
 it('writes, in the same space, what was held when the app was closed', () => {
   leftIn('a');
+  new NoteStore().bind(of('a'));
+  expect(calls).toEqual(['save r1']);
+  expect(mockHeld).toEqual([]);
+});
+
+it('writes, once the space has an id, what was held before the device met a Mac', () => {
+  leftIn(null);
   new NoteStore().bind(of('a'));
   expect(calls).toEqual(['save r1']);
   expect(mockHeld).toEqual([]);

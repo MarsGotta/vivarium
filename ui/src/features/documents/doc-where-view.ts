@@ -13,9 +13,7 @@ import { WhereWeAreView } from './where/where-we-are-view';
   imports: [WhereWeAreView],
   // Its «Sin clasificar» are the shared ones, inside the view, with «Preparar para la vista» right above them as in every view.
   template: `<vv-where-we-are-view [workId]="workId()" />`,
-  // DocDonde's view is 1040 points of text with 32 on each side: in the editor's 1040-point column it takes those 32 from the
-  // pane's own padding, so it stands where the board draws it, across the main area.
-  styles: `:host { display: block; margin: 0 -32px; }`,
+  styles: `:host { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }`,
 })
 export class DocWhereView {
   readonly workId = input.required<string>();

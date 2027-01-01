@@ -11,7 +11,6 @@ const MOST_PAGES: usize = 2000;
 const DRAWN: f64 = 960.0;
 
 /// The text of each page, or `None` when the file is no PDF that can be read or it asks for a password.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub(crate) fn pages(bytes: &[u8]) -> Option<Vec<String>> {
     use objc2::AnyThread;
@@ -39,7 +38,6 @@ pub(crate) fn pages(bytes: &[u8]) -> Option<Vec<String>> {
 }
 
 /// One page, counted from 1, as a `data:` address of a PNG.
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub(crate) fn drawn(bytes: &[u8], page: usize) -> Option<String> {
     use objc2::AnyThread;
@@ -66,14 +64,4 @@ pub(crate) fn drawn(bytes: &[u8], page: usize) -> Option<String> {
             Some(format!("data:image/png;base64,{text}"))
         }
     })
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn pages(_bytes: &[u8]) -> Option<Vec<String>> {
-    None
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn drawn(_bytes: &[u8], _page: usize) -> Option<String> {
-    None
 }

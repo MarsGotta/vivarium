@@ -1,6 +1,7 @@
-//! «Copia en la nube»: connecting, the state the screens draw, the questions, the list of changes and bringing a space.
+//! The copy in the cloud.
 
-use super::{Reply, blocking};
+use super::{Reply, blocking, off_thread};
+use crate::mac::device;
 use tauri::State;
 use vivarium_engine::{
     CloudAnswer, CloudChangeDetail, CloudConnect, CloudDay, CloudDeletedTree, CloudFile,
@@ -32,36 +33,10 @@ area! {
     github_copies,
 }
 
-/// What this device is called, as the others show it: the computer's name, or «Mac» when it cannot be read. A debug build takes
-/// `VIVARIUM_DEBUG_DEVICE`, so that two checks on one computer are two devices.
+/// What this device is called, as the others show it.
 #[tauri::command]
-async fn cloud_device_name(engine: State<'_, Engine>) -> Reply<String> {
-    blocking(&engine, |_| Ok(device_name())).await
-}
-
-fn device_name() -> String {
-    #[cfg(debug_assertions)]
-    if let Ok(name) = std::env::var("VIVARIUM_DEBUG_DEVICE") {
-        return named(&name);
-    }
-    let told = std::process::Command::new("/usr/sbin/scutil")
-        .args(["--get", "ComputerName"])
-        .output();
-    named(&told.map_or_else(
-        |_| String::new(),
-        |told| String::from_utf8_lossy(&told.stdout).into_owned(),
-    ))
-}
-
-/// One line without control characters, never empty.
-fn named(told: &str) -> String {
-    let name: String = told.chars().filter(|ch| !ch.is_control()).collect();
-    let name = name.trim();
-    if name.is_empty() {
-        "Mac".to_owned()
-    } else {
-        name.to_owned()
-    }
+async fn cloud_device_name() -> Reply<String> {
+    off_thread(|| Ok(device::name())).await
 }
 
 #[tauri::command]
@@ -93,15 +68,22 @@ async fn bring_cloud_space(
 
 /// «Parar»: the download of a space ends and waits.
 #[tauri::command]
-fn stop_bringing(engine: State<'_, Engine>) {
-    engine.stop_bringing();
+async fn stop_bringing(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.stop_bringing();
+        Ok(())
+    })
+    .await
 }
 
 /// «Poner al día». It goes on in the background.
 #[tauri::command]
-fn catch_up_cloud(engine: State<'_, Engine>) {
-    engine.resume_bringing();
-    engine.cloud_come_back();
+async fn catch_up_cloud(engine: State<'_, Engine>) -> Reply<()> {
+    blocking(&engine, |engine| {
+        engine.catch_up_cloud();
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -183,11 +165,12 @@ fn cancel_github_sign_in(engine: State<'_, Engine>) -> GithubSignIn {
 
 /// Opens one of GitHub's pages in the browser. The address is the engine's, never the window's.
 #[tauri::command]
-fn open_github_page(engine: State<'_, Engine>, page: GithubPage) -> Reply<()> {
-    match engine.github_page(page) {
-        Some(address) => crate::finder::url(&address).map_err(|error| error.to_api()),
+async fn open_github_page(engine: State<'_, Engine>, page: GithubPage) -> Reply<()> {
+    blocking(&engine, move |engine| match engine.github_page(page) {
+        Some(address) => crate::mac::finder::url(&address),
         None => Ok(()),
-    }
+    })
+    .await
 }
 
 #[tauri::command]
@@ -201,15 +184,4 @@ async fn create_github_copy(
 #[tauri::command]
 async fn github_copies(engine: State<'_, Engine>) -> Reply<GithubCopies> {
     blocking(&engine, |engine| Ok(engine.github_copies())).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::named;
-
-    #[test]
-    fn e126_a_device_has_one_line_as_its_name() {
-        assert_eq!(named("Mac de Nora\n"), "Mac de Nora");
-        assert_eq!(named(" \n"), "Mac");
-    }
 }

@@ -6,7 +6,7 @@ import { ActionSheetIOS } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import type { Queued, Standing } from '../src/model/ai';
+import type { Queued, Standing } from '../src/features/team/ai';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import canonDocs from './payloads/roots/canon-documents.json';
 import canonViews from './payloads/roots/canon-documents-view.json';
@@ -55,27 +55,27 @@ const mockSpace = {
 jest.mock('expo-file-system', () => require('../jest/files-fake').files);
 jest.mock('react-native-webview', () => ({ WebView: (props: Record<string, unknown>) => require('react').createElement('WebViewShown', props) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }));
-jest.mock('../src/lib/ai-context', () => ({
+jest.mock('../src/features/team/ai-context', () => ({
   useAi: () => ({ standing: mockStanding, queue: mockQueue, client: mockClient, refresh: jest.fn(), flush: jest.fn(), onSent: () => () => undefined }),
 }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockSpace }));
-jest.mock('../src/lib/use-work', () => ({ useWork: () => ({ space: mockReads, work: { id: 'tidewater', title: 'Tidewater' } }) }));
-jest.mock('../src/lib/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockSpace }));
+jest.mock('../src/space/use-work', () => ({ useWork: () => ({ space: mockReads, work: { id: 'tidewater', title: 'Tidewater' } }) }));
+jest.mock('../src/space/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: mockWidth > 900 ? 820 : 852, scale: 2, fontScale: 1 }),
 }));
-jest.mock('../src/screens/RootChat', () => ({ RootChat: (props: Record<string, unknown>) => require('react').createElement('RootChatShown', props) }));
+jest.mock('../src/features/roots/RootChat', () => ({ RootChat: (props: Record<string, unknown>) => require('react').createElement('RootChatShown', props) }));
 
 // Ajustes also holds the pairing sheet, whose camera these tests never open.
-jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
+jest.mock('../src/features/phone/PairingSheet', () => ({ PairingSheet: () => null }));
 
 // The screens are required after the mocks.
-const { TheAi } = require('../src/screens/Settings') as typeof import('../src/screens/Settings');
-const { CanonScreen } = require('../src/screens/Canon') as typeof import('../src/screens/Canon');
-const { RootPage } = require('../src/screens/RootPage') as typeof import('../src/screens/RootPage');
+const { TheAi } = require('../src/features/settings/Settings') as typeof import('../src/features/settings/Settings');
+const { CanonScreen } = require('../src/features/material/Canon') as typeof import('../src/features/material/Canon');
+const { RootPage } = require('../src/features/roots/RootPage') as typeof import('../src/features/roots/RootPage');
 
 function draw(screen: ReactElement): renderer.ReactTestRenderer {
   let tree!: renderer.ReactTestRenderer;
@@ -97,7 +97,7 @@ const texts = (tree: renderer.ReactTestRenderer) => tree.root.findAll((node) => 
 const disabled = (node: renderer.ReactTestInstance | undefined): boolean => Boolean(node?.props.dimmed ?? node?.props.disabled ?? node?.props.accessibilityState?.disabled);
 const flush = () => act(async () => undefined);
 
-const waitingPolish: Queued = { id: 'q1', at: 'x', workId: '', branchId: '', kind: 'polish', text: '', state: 'waiting', reason: null, call: { type: 'polish', polish: true } };
+const waitingPolish: Queued = { id: 'q1', at: 'x', workId: '', branchId: '', kind: 'polish', text: '', state: 'waiting', reason: null, call: { type: 'polish', id: '', polish: true } };
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -172,9 +172,17 @@ describe('Canon · «Atribuir con la IA»', () => {
     expect(JSON.parse(mockClient.submit.mock.calls[0]?.[0] as string)).toEqual({ type: 'attribute', id: '', workId: 'tidewater', document: 't1e6.md' });
   });
 
+  it('says that the attribution could not be asked', async () => {
+    mockStanding = 'away';
+    const tree = draw(<CanonScreen />);
+    mockClient.submit.mockImplementationOnce(() => { throw new Error('full'); });
+    await act(async () => byId(tree, 'canon-attribute')[0]?.props.onPress());
+    expect(texts(tree)).toContain('No se pudo enviar el mensaje.');
+  });
+
   it('says what waits for the Mac, with the way to take it back, and is not asked twice', async () => {
     mockStanding = 'away';
-    mockQueue = [{ ...waitingPolish, id: 'c1', kind: 'canon', workId: 'tidewater', call: { type: 'attribute', workId: 'tidewater', document: 't1e6.md' } }];
+    mockQueue = [{ ...waitingPolish, id: 'c1', kind: 'canon', workId: 'tidewater', call: { type: 'attribute', id: '', workId: 'tidewater', document: 't1e6.md' } }];
     const tree = draw(<CanonScreen />);
     expect(texts(tree)).toContain('Esperando a tu Mac');
     expect(disabled(byId(tree, 'canon-attribute')[0])).toBe(true);

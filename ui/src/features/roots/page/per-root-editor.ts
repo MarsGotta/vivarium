@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { KiButton, KiIcon, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../../copy/es';
-import { joinedBy, latest, referenceTo, resolvePath } from '../../../rules/properties';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
+import { joinedBy, latest, referenceTo, resolvePath } from '../../../rules/roots/properties';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
 import { SinceMenu } from './since-menu';
 import { ValueText } from './value-text';
 

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 import { Waits } from '../../shared/waits';
 
 /** The bar under the inventory and the plan: the way back, and the request to the AI. */

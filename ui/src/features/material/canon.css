@@ -1,0 +1,55 @@
+:host {
+  display: flex;
+  /* A view takes the room of the writing, as the other views of Raíces do: the lateral keeps its width beside it. */
+  flex: 999 1 560px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.canon {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--vv-paper);
+}
+
+/* The episodes on the left, about 200 px, on the window's tone (Canon). */
+.documents {
+  flex: 0 0 220px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  border-right: 1px solid var(--vv-line);
+  background: var(--vv-window);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.canon.material .documents { flex-basis: 240px; }
+
+/* The one field of a thing stands as tall as its board draws it. */
+.canon.material vv-canon-finder { --ki-control-size-md: 36px; }
+
+/* The transcript takes the rest of the centre and wraps its words inside it. */
+.reading {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--vv-s6) var(--vv-s8) 0;
+}
+
+.message {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  text-align: center;
+}
+
+.picture { flex: 1 1 0; min-height: 0; overflow: auto; margin-top: var(--vv-s4); }
+.picture img { display: block; max-width: 100%; height: auto; margin-bottom: var(--vv-s3); }
+.note { margin: var(--vv-s3) 0 0; }

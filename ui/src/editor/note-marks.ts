@@ -5,7 +5,7 @@ import { Extension } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { PARAGRAPH } from '../rules/blocks';
+import { PARAGRAPH } from '../rules/writing/blocks';
 
 const KEY = new PluginKey<DecorationSet>('vivarium-notes');
 

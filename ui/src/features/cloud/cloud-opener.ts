@@ -1,15 +1,19 @@
 import { Injectable, inject } from '@angular/core';
-import { type ChangeRow, destinationOf } from '../../rules/cloud';
-import { AuthorPages } from '../../state/author-pages';
-import { CommentsStore } from '../../state/comments.store';
-import { WorkStore } from '../../state/work.store';
+import { type ChangeRow, destinationOf } from '../../rules/cloud/cloud';
+import { AuthorPages } from '../../state/shell/author-pages';
+import { CommentsStore } from '../../state/review/comments.store';
+import { WorkspaceStore } from '../../state/shell/workspace.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { EditorSessionStore } from '../../state/writing/editor-session.store';
 
 /** «Abrir» and «Ver versiones» of a change: the page gives way to the place the file is. */
 @Injectable({ providedIn: 'root' })
 export class CloudOpener {
   private readonly pages = inject(AuthorPages);
   private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
   private readonly comments = inject(CommentsStore);
+  private readonly workspace = inject(WorkspaceStore);
 
   async open(row: ChangeRow): Promise<void> {
     const to = destinationOf(row.path);
@@ -24,9 +28,8 @@ export class CloudOpener {
   /** The versions of a text, in the panel beside it. */
   async versions(row: ChangeRow): Promise<void> {
     await this.open(row);
-    if (this.work.current() && destinationOf(row.path)?.kind !== 'root') {
-      this.work.panelShown.set(true);
-      this.comments.tab.set('versiones');
-    }
+    if (!this.session.current() || destinationOf(row.path)?.kind === 'root') return;
+    this.comments.showVersions();
+    this.workspace.showPanel(true);
   }
 }

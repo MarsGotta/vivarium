@@ -104,8 +104,7 @@ export function viewHelpers() {
   const toggle = () => {
     const seg = [...document.querySelectorAll('vv-view-toggle .vv-seg')].find(shown);
     if (!seg) return null;
-    const buttons = [...seg.querySelectorAll('button')];
-    return Object.fromEntries(buttons.map((b) => [norm(b.textContent), b.getAttribute('aria-pressed') === 'true']));
+    return Object.fromEntries([...seg.querySelectorAll('ki-segment')].map((b) => [norm(b.textContent), b.classList.contains('chosen')]));
   };
   const proseShown = () => [...document.querySelectorAll('.prose-host')].some((host) => shown(host) && host.querySelector('[contenteditable="true"]'));
   return {
@@ -142,13 +141,16 @@ export function viewHelpers() {
         prepareCard: [...document.querySelectorAll('vv-prepare-bar')].some(shown),
       };
     },
-    // A double click on the card that reads `title`, as the author opens its paragraph in place.
-    dblclickCard(title) {
+    // A press on the card that reads `title`, as the author opens its paragraph in place.
+    pressCard(title) {
       const card = cardOf(title);
       card.scrollIntoView({ block: 'center' });
       const r = card.getBoundingClientRect();
-      const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + 12, clientY: r.top + 12, view: window, detail: 2 };
-      card.dispatchEvent(new MouseEvent('dblclick', at));
+      const at = { bubbles: true, cancelable: true, composed: true, clientX: r.left + 12, clientY: r.top + 12, button: 0, view: window, detail: 1 };
+      const pointer = { ...at, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+      card.dispatchEvent(new PointerEvent('pointerdown', pointer));
+      card.dispatchEvent(new PointerEvent('pointerup', pointer));
+      card.dispatchEvent(new MouseEvent('click', at));
       return true;
     },
     // Presses the button that reads `label` on the card that reads `title`.
@@ -181,10 +183,11 @@ export function viewHelpers() {
       getSelection().addRange(range);
       return true;
     },
-    pressEscapeInPlace() {
+    // A key in the paragraph edited in place: 'Enter' ends it, 'Escape' leaves it as it was.
+    pressInPlace(key, held = {}) {
       const editor = [...document.querySelectorAll('.vv-in-place-editor [contenteditable="true"]')].find(shown);
       if (!editor) throw new Error('no paragraph is open in place');
-      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true, composed: true }));
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, composed: true, ...held }));
       return true;
     },
   };
@@ -203,10 +206,10 @@ export const inView = (browser, name, ...args) => browser.execute(`${FINISH} con
 export async function showText(browser) {
   const pressed = () => browser.execute(() => {
     const toggles = [...document.querySelectorAll('vv-view-toggle')].filter((el) => el.getClientRects().length);
-    const button = toggles.map((toggle) => [...toggle.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Texto')).find(Boolean);
-    if (!button) return false;
-    if (button.getAttribute('aria-pressed') !== 'true') button.click();
-    return button.getAttribute('aria-pressed') === 'true';
+    const segment = toggles.map((toggle) => [...toggle.querySelectorAll('ki-segment')].find((b) => b.textContent.trim() === 'Texto')).find(Boolean);
+    if (!segment) return false;
+    if (!segment.classList.contains('chosen')) segment.shadowRoot.querySelector('button').click();
+    return segment.classList.contains('chosen');
   });
   await eventually(pressed, Boolean, { timeout: 15_000, message: 'the document showing its text after «Texto»' });
 }

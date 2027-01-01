@@ -8,6 +8,7 @@ import { makeChatSpace } from '../support/chat.mjs';
 import { fakeClaude, waitForText } from '../support/claude-review.mjs';
 import { dictationApp, modelFolder, serveModel } from '../support/dictation.mjs';
 import { openComments } from '../support/review-comments.mjs';
+import { matchesBoard } from '../support/same-words.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
@@ -66,5 +67,15 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     const actual = await browser.execute(`return (${measureListening.toString()})()`);
     // The drawn bars are at fixed heights; ours follow the level, so only what stays the same is compared.
     assert.deepEqual(actual, listening, 'the listening state');
+    // What becomes of what she says, under the field: its own margin parts it from it, and the board's frame its cells.
+    await matchesBoard(browser, renderer, `${prefix}MenusEscribir`, {
+      cell: 'Dictado activo en el chat', within: 'vv-panel vv-chat-composer', least: 2,
+      must: ['La transcripción queda en el campo para revisarla antes de enviar. El audio no sale de tu Mac.'],
+      measures: {
+        app: { field: '.composer', note: '.private' },
+        drawn: { field: '.st-frame > div', note: '.vv-meta' },
+        read: ({ field, note }, { box }) => ({ 'from the field to the sentence': box(note).top - box(field).bottom, 'the sentence starts with the field': box(note).left - box(field).left }),
+      },
+    });
   });
 }

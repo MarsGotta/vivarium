@@ -1,0 +1,7 @@
+@if (session.locked() && text(); as sentence) {
+  <div class="lock" role="status" [attr.aria-label]="copy.region">
+    <ki-icon name="lock" aria-hidden="true" />
+    <span class="lock-text">{{ failed() ? copy.failed : sentence }}</span>
+    <button type="button" class="link" [disabled]="busy()" (click)="unlock()">{{ copy.unlock }}</button>
+  </div>
+}

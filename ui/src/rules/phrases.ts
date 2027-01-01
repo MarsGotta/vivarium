@@ -1,6 +1,6 @@
 // Plain TypeScript, no framework: sentences built from the copy catalog and the kit's levels.
 import { agree, es, fill } from '../copy/es';
-import type { AddOption, BranchNode, BranchStatus, BranchView, CopyReceipt, Follow, TypeInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
+import type { AddOption, BranchNode, BranchStatus, CopyReceipt, Follow, TypeInfo, NodeStatus, WhereWeAre } from '../engine/bindings';
 import { calendarOf, clockOf, daysBefore } from './time';
 
 /** The word with its first letter in capitals. */
@@ -10,6 +10,11 @@ export function capitalize(text: string): string {
 
 export function lowerFirst(text: string): string {
   return text.charAt(0).toLocaleLowerCase('es') + text.slice(1);
+}
+
+/** «una», «dos»… for a small count; a bigger one is written in digits. */
+export function countWord(count: number): string {
+  return es.countWords[count] ?? String(count);
 }
 
 /** «Tu voz, Preferencias y el chat»: the words one after another, with `last` before the last one. */
@@ -61,6 +66,11 @@ export function approvedWord(node: Pick<BranchNode, 'firm' | 'status' | 'level'>
   return node?.firm && node.status !== 'published' ? agree(es.state.approved, node.level.gender) : null;
 }
 
+/** The word beside a firm text, as its level says it: «aprobada» as above, or else «publicada» or «publicado». */
+export function firmWord(node: Pick<BranchNode, 'firm' | 'status' | 'level'> | undefined): string {
+  return approvedWord(node) ?? agree(es.status.published, node?.level.gender ?? 'feminine');
+}
+
 /** "Añadir un episodio, un capítulo o una parte": the types the work has. */
 export function addTip(types: readonly TypeInfo[]): string {
   const withArticle = counted(types).map((kind) => `${kind.gender === 'feminine' ? 'una' : 'un'} ${kind.noun}`);
@@ -103,12 +113,19 @@ export function badgeWord(status: BranchStatus | null, level: Pick<TypeInfo, 'ge
   return null;
 }
 
+/** A branch as a sentence names it. */
+export interface NamedBranch {
+  readonly label: string;
+  readonly level: Pick<TypeInfo, 'gender' | 'noun'>;
+}
+
 /** The title of the question about a branch that changed outside: "La parte (II) cambió fuera de Vivarium". */
 export function outsideTitle(label: string): string {
   return fill(es.outside.title, { label });
 }
 
-export function publishWords(branch: BranchView, template: string): string {
+/** What a sentence about publishing needs of a branch: what it is called and the gender of its level's noun. */
+export function publishWords(branch: { readonly label: string; readonly level: Pick<TypeInfo, 'gender'> }, template: string): string {
   const { gender } = branch.level;
   const article = agree(es.outside.article, gender);
   return fill(template, {
@@ -144,7 +161,7 @@ export function leftWords(left: CopyReceipt['left'], header = false): string {
   return words.length > 1 ? `${words.slice(0, -1).join(', ')}${es.insert.and}${last}` : last;
 }
 
-export function copyNotice(branch: BranchView, result: CopyReceipt | 'outside' | 'failed', header = false): string {
+export function copyNotice(branch: NamedBranch, result: CopyReceipt | 'outside' | 'failed', header = false): string {
   const { level, label } = branch;
   const copy = es.cycle;
   if (result === 'failed') return copy.failed;
@@ -185,6 +202,14 @@ export function dayWords(then: number, now: number): string {
   if (before === 1) return es.when.yesterday;
   if (before <= NAMED_DAYS) return fill(es.when.daysAgo, { days: String(before) });
   return dateWords(then, now);
+}
+
+/** The day at the end of a row, where few words fit: as `dayWords`, and further back the date said short, "9 dic". */
+export function rowDayWords(then: number, now: number): string {
+  if (daysBefore(then, now) <= NAMED_DAYS) return dayWords(then, now);
+  const { year, month, day } = calendarOf(then);
+  const date = `${day} ${es.versions.shortMonths[month] ?? ''}`;
+  return year === calendarOf(now).year ? date : `${date} ${year}`;
 }
 
 /** The day and the time: "hoy a las 19:40", "ayer a las 22:10", "el jueves a las 23:40" within the last six days, then the date. */

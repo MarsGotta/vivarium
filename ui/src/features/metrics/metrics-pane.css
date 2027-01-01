@@ -1,6 +1,0 @@
-:host { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; border-top: 1px solid var(--vv-line); background: var(--vv-paper); }
-.waiting { flex: 1; min-width: 0; padding: 26px 28px 24px 32px; overflow: auto; }
-.nothing { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 32px; }
-.nothing ki-icon { width: 36px; height: 36px; color: var(--vv-moss-3); }
-.nothing h1 { margin: 0; font-size: 15px; line-height: 21px; font-weight: 600; }
-.nothing p { margin: 0 0 6px; max-width: 340px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }

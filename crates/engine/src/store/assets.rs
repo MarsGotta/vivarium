@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use vivarium_core::assets_folder;
 
 use super::{Change, Directory, remove_empty_dir};
-use crate::error::EngineError;
+use crate::base::error::EngineError;
 
 /// How deep a folder of pictures may go, and how many files it may hold, for a move to carry it.
 const DEPTH_LIMIT: usize = 4;

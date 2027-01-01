@@ -95,13 +95,33 @@ const veilAndRed = async ({ browser }) => {
   assert.ok(found.contrast >= 4.5, `the label of «Eliminar» reads at ${found.contrast.toFixed(2)}:1`);
 };
 
+/** «Guardado» and «Salud: revisar», alone at the left of the foot: with no copy in the cloud nothing stands between them. */
+const foot = {
+  app: { saved: 'vv-save-state', health: 'vv-project-health .health' },
+  drawn: { saved: 'span', health: 'button' },
+  read: ({ saved, health }, { box }) => ({ 'from «Guardado» to «Salud: revisar»': box(health).left - box(saved).right }),
+};
+
+/** The box of the dialog that deletes and what stands between its pieces. */
+const deleteBox = ({ one }) => {
+  const [dialog, title, body, button] = ['[role="dialog"]', '[role="dialog"] h2, [role="dialog"] h3', '[role="dialog"] p, .body', 'ki-button'].map(one);
+  const css = getComputedStyle(dialog);
+  return {
+    width: dialog.getBoundingClientRect().width, corners: css.borderTopLeftRadius, padding: `${css.paddingTop} ${css.paddingLeft}`, shadow: css.boxShadow,
+    'the title': getComputedStyle(title).fontSize,
+    'from the title to the words': body.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+    'from the words to the buttons': button.getBoundingClientRect().top - body.getBoundingClientRect().bottom,
+  };
+};
+
 boards('shell-2 … shell-5 · the states of the shell', withPart, [
   { board: 'PropEstados', cell: 'Sin IA es un modo, no un error', within: 'aside[aria-label="Panel"]', least: 4 },
   { go: noRedInThePanel },
   { go: published, board: 'PropEstados', cell: 'Parte publicada, aviso de una línea', within: 'main', least: 3 },
   { go: oneLine },
+  { board: 'PropEstado', props: { salud: 'aviso' }, within: 'footer', without: 'vv-project-health', drawnWithin: 'footer', least: 1, measures: foot },
   { go: health, board: 'PropEstados', cell: 'Salud se abre hacia arriba y en lenguaje llano', within: '#project-health-details, footer', least: 5 },
   { go: upwardAndPlain },
-  { go: deleting, board: 'PropEstados', cell: 'Eliminar sin perder la ventana', within: 'dialog[data-branch-dialog]', least: 2 },
+  { go: deleting, board: 'PropEstados', cell: 'Eliminar sin perder la ventana', within: 'vv-branch-dialog', least: 2, measure: deleteBox },
   { go: veilAndRed },
 ]);

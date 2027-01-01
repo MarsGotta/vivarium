@@ -1,6 +1,7 @@
 /* The Semilla's Vista, as DocSemilla draws it: every measure below is the board's. */
 vv-doc-zeed-view {
   display: block;
+  container: view / inline-size;
 }
 
 vv-doc-zeed-view .bar {
@@ -131,6 +132,7 @@ vv-doc-zeed-view .ds-pj[data-h="3"] .vv-ini { background: var(--vv-hilo-3-bg); c
 vv-doc-zeed-view .ds-pj[data-h="4"] .vv-ini { background: var(--vv-hilo-4-bg); color: var(--vv-hilo-4); }
 
 vv-doc-zeed-view .pj-text {
+  flex: 1;
   min-width: 0;
 }
 
@@ -140,8 +142,9 @@ vv-doc-zeed-view .ds-pj h3 {
   line-height: calc(20px * var(--vv-text-scale, 1));
   font-weight: 600;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 0 8px;
 }
 
 vv-doc-zeed-view .ds-pj h3 span {
@@ -241,6 +244,10 @@ vv-doc-zeed-view .ds-card footer {
 vv-doc-zeed-view .ds-card[data-prop] {
   background: transparent;
   border: 1.5px dashed var(--vv-line-2);
+}
+
+vv-doc-zeed-view .ds-card[data-prop] footer {
+  flex-wrap: wrap;
 }
 
 vv-doc-zeed-view .ds-card[data-end] {
@@ -347,4 +354,19 @@ vv-doc-zeed-view .leads .watches {
 vv-doc-zeed-view .ds-duo:not(.pair) .ds-pj:not([data-h]) {
   border-top-width: 1px;
   border-top-color: var(--vv-line);
+}
+
+/* With large words, or little room for them, one thing under the other: the measure is in the words' own size. */
+@container view (max-width: 40em) {
+  vv-doc-zeed-view :is(.ds-hero, .ds-duo, .ds-duo.pair, .ds-dec) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  vv-doc-zeed-view .ds-swap {
+    padding: 8px;
+  }
+
+  vv-doc-zeed-view .ds-swap ki-icon {
+    transform: rotate(90deg);
+  }
 }

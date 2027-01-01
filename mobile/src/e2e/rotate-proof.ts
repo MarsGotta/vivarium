@@ -10,9 +10,9 @@ import { Dimensions } from 'react-native';
 import type { Space } from 'vivarium-bridge';
 
 import type { EditorHandle } from '../editor/EditorView';
-import { shellFor } from '../model/layout';
-import { chunkText, differingChunks } from '../model/proof';
-import type { PartSaver } from '../model/saver';
+import { shellFor } from '../platform/layout';
+import { chunkText, differingChunks } from './proof';
+import type { PartSaver } from '../features/writing/saver';
 import { note } from './note';
 import { buildOrientation, hold, type HeldOrientation } from './orientation';
 import { sameHeld, typedOnce, type Held } from './rotation';

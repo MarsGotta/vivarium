@@ -5,9 +5,9 @@ import { useEffect } from 'react';
 import { Dimensions, Keyboard } from 'react-native';
 import type { SearchArea, SearchResult } from '@engine/bindings';
 
-import { useSearchSession } from '../lib/search-context';
-import { useSpace } from '../lib/space-context';
-import type { SearchSession } from '../model/search';
+import { useSearchSession } from '../features/search/search-context';
+import { useSpace } from '../space/space-context';
+import type { SearchSession } from '../features/search/search-model';
 
 export interface SearchSteps {
   /** The last searches to have, oldest first. */

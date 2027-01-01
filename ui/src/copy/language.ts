@@ -1,4 +1,5 @@
 // Language, craft and publishing: spelling, listening, norm, metrics and the publish dialog. Re-exported by `es.ts`: every string is still read as `es.<namespace>.<key>`.
+import type { ByGender } from './gender';
 import { say } from './words';
 
 
@@ -105,7 +106,7 @@ export const languageCopy = {
       cancel: 'Cancelar',
       failed: 'No se pudo guardar el cambio. Prueba de nuevo.',
     },
-    mark: 'Marcar como publicada',
+    mark: { masculine: 'Marcar como publicado', feminine: 'Marcar como publicada' } satisfies ByGender,
   },
   publish: {
     title: '¿Marcar {article} {label} como {published}?',
@@ -125,29 +126,14 @@ export const languageCopy = {
     notBlocking: 'No impide publicar.',
     review: 'Revisar',
     cancel: 'Cancelar',
-    confirm: 'Marcar como publicada',
     failed: 'No se ha podido guardar {article} {label}. No se ha marcado como {published}.',
     outside: '{Article} {label} ha cambiado fuera de Vivarium. No se ha marcado como {published}.',
+    unread: 'No se ha podido leer {article} {label}. No se ha marcado como {published}.',
   },
   metrics: {
     title: 'Métricas',
-    roots: 'Raíces',
-    craft: 'Oficio',
-    filter: 'Tipo de raíz',
-    all: 'Todas',
-    since: 'desde',
-    table: 'Menciones por raíz',
     noun: 'rama',
-    latest: 'Última',
-    absent: 'Sin menciones',
-    published: 'Aparece en publicado',
-    draft: 'Solo en borrador',
-    reading: 'Lectura',
     repetition: '«{word}» ×{count}',
-    flatStart: 'Un tramo plano al principio',
-    flatMiddle: 'Un tramo plano en medio',
-    flatEnd: 'Un tramo plano al final',
-    flatMany: 'Varios tramos planos',
     crutch: 'Tus muletillas',
     get crutchNote() { return say('Las eliges tú. Se cuentan en cada {=unit} y en Revisar.'); },
     crutchNone: 'Aún no has elegido ninguna.',
@@ -158,9 +144,7 @@ export const languageCopy = {
     crutchAdd: 'Añadir',
     crutchRemove: 'Quitar {word}',
     crutchFailed: 'No se pudo guardar tu lista. Prueba de nuevo.',
-    together: 'Quién coincide con quién',
     unavailable: 'No se pudieron leer las métricas.',
-    loading: 'Calculando métricas…',
   },
   statusBar: {
     saved: 'Guardado',

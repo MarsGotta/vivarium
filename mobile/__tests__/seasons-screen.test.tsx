@@ -3,18 +3,18 @@ import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import renderer, { act } from 'react-test-renderer';
 
-import type { Seasons } from '@ui/rules/seasons';
+import type { Seasons } from '@ui/rules/story/seasons';
 
-import { SeasonsBody } from '../src/screens/chronology-seasons';
+import { SeasonsBody } from '../src/features/story/chronology-seasons';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const mockPush = jest.fn();
-const mockMentions: Record<string, object[]> = { higos: [{ branchId: 'a', paragraph: 2 }], centeno: [{ branchId: 'a', paragraph: 1 }] };
+const mockMentions = [{ rootId: 'higos', branchId: 'a', paragraph: 2 }, { rootId: 'centeno', branchId: 'a', paragraph: 1 }];
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { push: (...args: unknown[]) => mockPush(...args) } }));
-jest.mock('../src/model/clock', () => ({ today: () => '2026-11-15' }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: {}, reading: { views: { pan: { nodes: [{ id: 'a' }] } } } }) }));
-jest.mock('../src/lib/use-roots', () => ({
-  useReads: () => ({ rootMentions: (_work: string, root: string) => JSON.stringify({ rows: mockMentions[root] ?? [] }) }),
+jest.mock('../src/platform/clock', () => ({ today: () => '2026-11-15' }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: {}, reading: { views: { pan: { nodes: [{ id: 'a' }] } } } }) }));
+jest.mock('../src/space/use-reads', () => ({
+  useReads: () => ({ firstMentions: () => JSON.stringify(mockMentions) }),
 }));
 
 const span = (property: string, from: number, to: number) => ({ property, colour: 0, from, to, dated: null, written: '', soft: false });
@@ -56,5 +56,5 @@ test('E162 · «Ponerle fecha» opens the root on the property that would hold i
   const tree = draw(false);
   const row = tree.root.findAll((node) => node.props.testID === 'date-Pasas' && typeof node.props.onPress === 'function')[0]!;
   act(() => row.props.onPress());
-  expect(mockPush).toHaveBeenCalledWith({ pathname: '/raiz', params: { work: 'pan', root: 'pasas', property: 'Siega' } });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/raiz', params: expect.objectContaining({ work: 'pan', root: 'pasas', property: 'Siega' }) });
 });

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { RelationScenes, TogetherPart, TogetherScene } from '../../engine/bindings';
-import { asideOf, saidIdOf, sceneLabelOf, sceneNameOf, whysOf } from '../../rules/together';
+import { asideOf, saidIdOf, sceneLabelOf, sceneNameOf, whysOf } from '../../rules/roots/together';
 import { type SaidChoice, SceneDetail } from './root-scene-detail';
 
 /** Every scene where the two are together, part by part, each with its detail to say who is in it: the full list behind the page. */

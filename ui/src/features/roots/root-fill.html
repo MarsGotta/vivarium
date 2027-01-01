@@ -2,7 +2,7 @@
   <div class="root-path vv-meta">
     <span>{{ saved }}</span>
     @if (step() === 'running') {
-      <vv-thinking line stoppable [says]="copy.fill.running" (stopped)="roots.stopFill()" />
+      <vv-thinking line stoppable [says]="copy.fill.running" (stopped)="form.stopFill()" />
     } @else {
       @if (step() === 'failed') {
         <span role="status">{{ copy.fill.failed }}</span>

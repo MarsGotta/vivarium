@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import { touched } from '../model/copy';
-import { shellFor } from '../model/layout';
-import { SidePanel } from '../review/frame';
-import { LowSheet } from '../shell/touch-detail';
+import { touched } from '../copy/copy';
+import { shellFor } from '../platform/layout';
+import { SidePanel } from './frame';
+import { LowSheet } from './touch-detail';
 import { usePalette, withAlpha } from '../theme/palette';
 import { Icon } from './Icon';
 import { IconButton, prose } from './kit';

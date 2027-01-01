@@ -1,4 +1,5 @@
 /* Vivarium — tokens propios (v1, macOS). Claro en :root; oscuro en .vv-dark, al final del archivo.
+   This sheet is the app's own, not a copy of design/canvas/vivarium.css: it holds only what the app reads.
    Capa 1: tokens --vv-*.  Capa 2: re-asignación de la capa temática y semántica de Kimen (--ki-*),
    así los componentes ki-* se pintan con Vivarium sin tocar su CSS. */
 
@@ -21,7 +22,6 @@
   --vv-ink-3: #646860;
   --vv-ink-4: #898C83;       /* solo trazos y líneas del mapa, nunca texto */
   --vv-ink-soft: #2A2D27;    /* prosa propuesta por la IA */
-  --vv-ink-inverse: #FAFAF7;
   --vv-inverse: #22241F;     /* avisos flotantes, pasos activos: fondo */
   --vv-inverse-ink: #FAFAF7; /* …y su texto */
   --vv-on-accent: #FFFFFF;   /* texto sobre musgo lleno */
@@ -51,15 +51,12 @@
   --vv-ink-rgb: 30, 32, 28;
   --vv-shadow-rgb: 30, 32, 28;
   --vv-moss-rgb: 62, 106, 79;
-  --vv-paper-rgb: 253, 253, 251;
   --vv-scrim-rgb: 30, 32, 28;  /* velo bajo un diálogo */
   --vv-warn: #A86A14;        /* aviso que pide atención (salud): solo el punto, nunca un fondo */
   /* Logo (Copa): icono de la app y símbolo. La parte clara es la palabra que se está escribiendo. */
   --vv-copa-a: #3E6A4F; --vv-copa-b: #6E9A7D; --vv-copa-ia: #A0BEAA;
   --vv-logo-suelo: #1E201C; --vv-logo-copa: #FAFAF7; --vv-logo-palabra: #A0BEAA; --vv-logo-filo: transparent;
-  --vv-dim: #EAE9E3;         /* fondo atenuado detrás de una hoja o diálogo */
   --vv-veil: rgba(var(--vv-scrim-rgb), 0.22); /* velo traslúcido detrás de un diálogo: se sigue viendo la ventana */
-  --vv-light-off: #DCDBD5;   /* semáforo de ventana inactiva */
 
   /* Tipo */
   --vv-font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
@@ -69,10 +66,8 @@
   --vv-text-sm: 12px;
   --vv-text-ui: 13px;
   --vv-text-md: 15px;
-  --vv-text-lg: 17px;
   --vv-text-section: 22px;
   --vv-text-xl: 22px;
-  --vv-text-2xl: 30px;
   --vv-prose-size: 18px;
   --vv-prose-leading: 1.7;
   --vv-prose-measure: 640px;
@@ -86,15 +81,13 @@
   /* Espacio (rejilla de 4) y forma */
   --vv-s1: 4px; --vv-s2: 8px; --vv-s3: 12px; --vv-s4: 16px; --vv-s5: 20px; --vv-s6: 24px; --vv-s8: 32px; --vv-s10: 40px; --vv-s12: 48px;
   --vv-canon-measure: 1120px;
-  --vv-calendar-measure: 900px;
   --vv-r-sm: 6px;
   --vv-r-md: 8px;
   --vv-r-lg: 12px;
-  --vv-r-window: 12px;
   --vv-shadow-pop: 0 0 0 1px rgba(30,32,28,0.08), 0 8px 24px -6px rgba(30,32,28,0.18);
 
   --vv-chat-list: 176px;
-  --vv-chat-bubble: 300px;
+  --vv-chat-bubble: 324px;
   --vv-chat-inset: 10px;
   --vv-chat-gap: 14px;
   --vv-chat-diff-leading: 25px;
@@ -103,11 +96,10 @@
   --vv-mention-offset-x: 46px;
   --vv-mention-offset-y: 44px;
   --vv-mention-pending-height: 128px;
-  --vv-mention-menu-width: 250px;
   --vv-mention-location: 120px;
   --vv-mention-gap: 10px;
-  --vv-mention-title: 20px;
-  --vv-mention-title-leading: 26px;
+  --vv-mention-title: 18px;
+  --vv-mention-title-leading: 24px;
   --vv-mention-sentence: 14px;
   --vv-mention-sentence-leading: 22px;
   --vv-review-line: 1px;
@@ -180,20 +172,15 @@
 /* ——— Piezas propias de Vivarium (lo que Kimen aún no tiene) ——— */
 
 .vv-window { font-family: var(--vv-font-ui); font-size: var(--vv-text-ui); color: var(--vv-ink); background: var(--vv-window); -webkit-font-smoothing: antialiased; }
-.vv-lights { display: flex; gap: 8px; }
-.vv-lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--vv-light-off); box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12); }
-.vv-lights span:nth-child(1) { background: #EC6A5E; }
-.vv-lights span:nth-child(2) { background: #F4BF4F; }
-.vv-lights span:nth-child(3) { background: #61C554; }
 
 .vv-eyebrow { font-size: var(--vv-text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-3); margin: 0; }
 .vv-meta { font-size: var(--vv-text-sm); color: var(--vv-ink-3); }
 
 /* Árbol del navegador */
-.vv-row { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; border-radius: var(--vv-r-sm); color: var(--vv-ink); font-size: var(--vv-text-ui); text-decoration: none; }
+.vv-row { position: relative; display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 8px; border-radius: var(--vv-r-sm); color: var(--vv-ink); font-size: var(--vv-text-ui); text-decoration: none; }
 .vv-row:hover { background: var(--vv-sunk); }
 .vv-row[aria-current="page"] { background: var(--vv-moss-tint); color: var(--vv-moss-ink); font-weight: 600; }
-.vv-row .vv-row-meta { margin-inline-start: auto; font-size: var(--vv-text-xs); color: var(--vv-ink-3); font-weight: 500; }
+.vv-row .vv-row-meta { margin-inline-start: auto; font-size: var(--vv-text-xs); color: var(--vv-ink-3); font-weight: 500; white-space: nowrap; }
 
 /* Prosa */
 .vv-prose { font-family: var(--vv-text-font, var(--vv-font-prose)); font-size: var(--vv-prose-size); line-height: var(--vv-prose-leading); color: var(--vv-ink); font-optical-sizing: auto; }
@@ -222,21 +209,11 @@
 .vv-sep { height: 1px; background: var(--vv-line); margin: 4px 6px; }
 .vv-menu-label { font-size: 11px; font-weight: 600; color: var(--vv-ink-3); padding: 6px 8px 2px; }
 
-/* Ayuda del vocabulario: «?» con la definición de cada término de Vivarium */
-.vv-help { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--vv-ink-3); cursor: help; vertical-align: middle; flex: none; }
-.vv-help:hover, .vv-help:focus-visible { color: var(--vv-moss); }
-.vv-help:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; }
-.vv-help::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; background: var(--vv-inverse); color: var(--vv-inverse-ink); font: 400 12px/18px var(--vv-font-ui); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; opacity: 0; pointer-events: none; z-index: 30; }
-.vv-help[data-below]::after { bottom: auto; top: calc(100% + 8px); }
-.vv-help[data-start]::after { left: -8px; transform: none; }
-.vv-help:hover::after, .vv-help:focus-visible::after, .vv-help[data-open]::after { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) { .vv-help::after { transition: opacity 150ms cubic-bezier(0.25, 0.1, 0.25, 1); } }
 
 /* Teclas */
 .vv-kbd { font-family: var(--vv-font-ui); font-size: var(--vv-text-xs); color: var(--vv-ink-3); border: 1px solid var(--vv-line-2); border-radius: 4px; padding: 0 4px; line-height: 16px; }
 
 /* Navegador: arrastrar para reordenar y «+» al pasar el ratón */
-.vv-row { position: relative; }
 .vv-grip { position: absolute; left: -7px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--vv-ink-3); opacity: 0; cursor: grab; }
 .vv-row:hover .vv-grip, .vv-row[data-hover] .vv-grip { opacity: 1; }
 .vv-row-add { display: none; margin-left: auto; width: 20px; height: 20px; border-radius: 5px; align-items: center; justify-content: center; color: var(--vv-ink-2); }
@@ -251,6 +228,12 @@
 .vv-drop-line::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--vv-moss); background: var(--vv-window); box-sizing: border-box; }
 .vv-dragging { background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); cursor: grabbing; transform: rotate(-1deg); }
 .vv-drag-origin { opacity: 0.35; }
+/* The slip that follows the pointer (shared/drag-slip) waits out of sight, with room for its shadow and its turn, while the system takes its picture. */
+.vv-drag-slip { position: fixed; top: -200px; left: 0; padding: var(--vv-s8); font-family: var(--vv-font-ui); pointer-events: none; }
+.vv-drag-slip .vv-dragging { padding-left: 10px; }
+.vv-drag-slip .vv-dragging :is(svg, img) { flex: none; width: 16px; height: 16px; color: var(--vv-ink-2); stroke-width: var(--ki-icon-stroke-width); }
+.vv-drag-slip .vv-dragging > :first-child { color: var(--vv-ink-3); }
+.vv-drag-slip .vv-dragging > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vv-drop-target { background: var(--vv-moss-wash); box-shadow: inset 0 0 0 1.5px var(--vv-moss); border-radius: 8px; }
 
 /* ═════════════════════════ Modo oscuro ═════════════════════════
@@ -525,7 +508,6 @@
   --vv-ink-3: #9A9C91;
   --vv-ink-4: #6E7068;
   --vv-ink-soft: #D6D5CD;
-  --vv-ink-inverse: #1B1C19;
   --vv-inverse: #E6E5DD;
   --vv-inverse-ink: #1B1C19;
   --vv-on-accent: #10190F;
@@ -552,13 +534,10 @@
   --vv-ink-rgb: 232, 231, 224;
   --vv-shadow-rgb: 0, 0, 0;
   --vv-moss-rgb: 136, 184, 151;
-  --vv-paper-rgb: 22, 23, 20;
   --vv-scrim-rgb: 0, 0, 0;
   --vv-warn: #D9A441;
   --vv-copa-a: #74A585; --vv-copa-b: #C4E2CD; --vv-copa-ia: #DCEFE2;
   --vv-logo-suelo: #161714; --vv-logo-copa: #E6E5DD; --vv-logo-palabra: #88B897; --vv-logo-filo: rgba(232, 231, 224, 0.17);
-  --vv-dim: #10110E;
-  --vv-light-off: #3A3B36;
   --vv-shadow-pop: 0 0 0 1px rgba(232, 231, 224, 0.12), 0 12px 32px -6px rgba(0, 0, 0, 0.55);
 
   /* 3 · Kimen re-pintado en oscuro */
@@ -607,7 +586,8 @@
   --ki-outline-secondary-button-bottom: rgba(232, 231, 224, 0.08);
   --ki-outline-primary-base-em-alpha: rgba(136, 184, 151, 0.28);
   --ki-focus-ring-color: #88B897;
-  --ki-surface-danger-high-em: #E58C80;
+  /* «Eliminar» in the dark: the red of deleting under a white label at 5.4:1 (Diseño, «Todo el texto cumple 4,5:1»). */
+  --ki-surface-danger-high-em: #B4473B;
 
   /* Avisos (ki-alert, insignias de estado): el filo de color baja a la mitad para no gritar sobre fondo oscuro */
   --ki-outline-info-low-em: color-mix(in srgb, var(--ki-color-info-700) 50%, transparent);
@@ -623,16 +603,11 @@
    Lateral con tres modos (Ramas · Raíces · Cuaderno), control segmentado,
    cabeceras de grupo fijas, fichas y conexiones de raíces. */
 
-/* Control segmentado (macOS): la opción elegida se eleva, nunca se rellena de tinta */
-.vv-seg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--vv-sunk); }
-.vv-seg > a, .vv-seg > button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12px; font-weight: 500; color: var(--vv-ink-2); text-decoration: none; white-space: nowrap; cursor: default; }
-.vv-seg > [aria-current="page"], .vv-seg > [aria-pressed="true"], .vv-seg > [aria-selected="true"] { background: var(--vv-raised); color: var(--vv-ink); box-shadow: 0 0 0 0.5px rgba(var(--vv-ink-rgb), 0.14), 0 1px 2px rgba(var(--vv-shadow-rgb), 0.10); }
-.vv-seg ki-icon { width: 14px; height: 14px; }
-
-/* Cabecera de grupo del lateral: se queda fija al desplazar */
-.vv-side-h { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 8px 8px 2px; background: var(--vv-window); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-3); }
-/* The drawing sets this header's height with the padding outside it: the app's own reset is not applied to it. */
-.vv-side-h { box-sizing: content-box; }
+/* Cabecera de grupo del lateral: se queda fija al desplazar. The drawing sets this header's height with the padding outside it:
+   the app's own reset is not applied to it. */
+.vv-side-h { box-sizing: content-box; position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 8px 8px 2px; background: var(--vv-window); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--vv-ink-3); }
+/* What the «?» and the «+» of a heading say is a sentence, not the heading: it wraps in its bubble, as written. */
+.vv-side-h ki-tooltip { white-space: normal; text-transform: none; letter-spacing: normal; }
 .vv-count { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--vv-ink-3); font-variant-numeric: tabular-nums; }
 .vv-row ki-icon { width: 16px; height: 16px; color: var(--vv-ink-2); flex: none; }
 .vv-row[aria-current="page"] ki-icon { color: var(--vv-moss); }
@@ -650,15 +625,10 @@
 .vv-tab-line { display: flex; gap: 20px; border-bottom: 1px solid var(--vv-line); }
 .vv-tab-line > a { display: inline-flex; align-items: center; min-height: 36px; font-size: 13px; font-weight: 500; color: var(--vv-ink-3); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .vv-tab-line > a[aria-current="page"] { color: var(--vv-ink); border-bottom-color: var(--vv-ink); }
-/* Biblioteca (PropBiblioteca): the card of a tree, large for the one in progress, and its quiet footer. */
-.vv-work { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: var(--vv-raised); border: 1px solid var(--vv-line); text-decoration: none; color: var(--vv-ink); }
-.vv-work:hover { border-color: var(--vv-line-2); }
-.vv-work h2 { margin: 0; font-family: var(--vv-font-prose); font-size: 22px; line-height: 28px; font-weight: 500; }
-.vv-work-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--vv-ink-3); margin-top: auto; }
 
 /* A root's data sheet (a table or a list at the top of its text) is folded away while its card shows the values. Display only. */
-.root-prose.hide-sheet .ProseMirror > :is(table, .tableWrapper, ul, ol):first-child,
-.root-prose.hide-sheet .ProseMirror > :is(h1, h2, h3, h4):first-child + :is(table, .tableWrapper, ul, ol) {
+.root-prose.hide-sheet .ProseMirror > :is(table, .tableWrapper, .vv-table, ul, ol):first-child,
+.root-prose.hide-sheet .ProseMirror > :is(h1, h2, h3, h4):first-child + :is(table, .tableWrapper, .vv-table, ul, ol) {
   display: none;
 }
 /* Las secciones de «Revisar» (Revisar, EstadosRevision): su título, y las filas que dicen cómo va cada lectura. */
@@ -668,13 +638,15 @@
 .vv-review-line.first, .vv-review-h + .vv-review-line { border-top: 0; }
 .vv-review-line.last { padding: 10px 0 0; }
 .vv-review-line strong { font-weight: 600; }
-.vv-review-line strong + .vv-meta { margin-left: 4px; }
 .vv-review-line .grow { flex: 1 1 auto; min-width: 0; }
 .vv-review-line > button, .vv-review-line > ki-button, .vv-review-line > .grow + .vv-meta { flex: none; white-space: nowrap; }
 .vv-review-line .done { flex: none; width: 14px; height: 14px; color: var(--vv-moss); }
-.vv-bars { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
-.vv-bars > span { flex: 1; background: var(--vv-moss-3); border-radius: 1px; }
-/* Página de un documento de la obra (PropDocumento): lo que va sobre el título y bajo él. */
+/* A view with nothing to draw (EstadosRaiz): its icon bare, its title in the face of the prose, its words, and what to do. */
+.vv-empty { --ki-empty-state-gap: 10px; --ki-empty-state-padding: 0; --ki-empty-state-max-width: 340px; --ki-empty-state-heading-font-family: var(--vv-font-prose); --ki-empty-state-heading-size: 22px; --ki-empty-state-heading-line-height: 30px; --ki-empty-state-heading-weight: 500; --ki-empty-state-description-fg: var(--vv-ink-2); }
+.vv-empty::part(heading) { margin-bottom: 10px; }
+.vv-empty::part(description) { font-weight: 400; }
+.vv-empty > ki-icon { width: 24px; height: 24px; color: var(--vv-ink-3); }
+/* Página de un documento de la obra (Documento): lo que va sobre el título y bajo él. */
 .vv-doc-eyebrow { display: flex; align-items: center; gap: 6px; margin: 0; font-size: calc(12px * var(--vv-page-scale, 1)); color: var(--vv-ink-3); }
 .vv-doc-eyebrow > ki-icon { width: 14px; height: 14px; color: var(--vv-moss); }
 
@@ -711,53 +683,35 @@
 .vv-settings ki-select::part(label) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ajustes: a line of help or of description never ends with one word alone. */
 .vv-settings .vv-meta, .vv-settings ki-switch::part(help) { text-wrap: pretty; }
-/* fix pass: notebook */
-/* Entregas (PropEntregas): one fill per state of a part, told apart in both appearances. Published is moss, approved is
-   sunk, scheduled (approved with its day) is a moss wash with a moss line; in dark the fills step apart in lightness. */
-:root {
-  --vv-cal-published: var(--vv-moss-tint);
-  --vv-cal-approved: var(--vv-sunk);
-  --vv-cal-scheduled: var(--vv-moss-wash);
-  --vv-cal-scheduled-line: var(--vv-moss-line);
-}
-.vv-dark {
-  --vv-cal-published: #2F4A38;
-  --vv-cal-approved: #3A3C35;
-  --vv-cal-scheduled: var(--vv-moss-wash);
-  --vv-cal-scheduled-line: var(--vv-moss-line);
-}
 /* fix pass: roots */
 /* A run of links to the canon's scenes in a root's text shows as one line that opens Canon; the paragraph stays as written. */
 .root-prose .vv-canon-run-source { display: none; }
 .root-prose .vv-canon-run { margin: 0 0 1em; font-family: var(--vv-font-ui); font-size: var(--vv-text-ui); line-height: 20px; }
 .root-prose .vv-canon-run-link { border: 0; background: transparent; padding: 0; font: inherit; color: var(--vv-moss); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .root-prose .vv-canon-run-link:hover { color: var(--vv-moss-ink); }
-/* A relationship's page (PropRelacion): its first paragraph is the one-line summary, its headings are the page's labels, and its first
+/* A relationship's page (Relacion): its first paragraph is the one-line summary, its headings are the page's labels, and its first
    table is «El dibujo», a card in the interface's face with a grey label column and horizontal rules only. */
-.relation-page .root-prose .ProseMirror > p:first-child { font-size: 16px; line-height: 26px; color: var(--vv-ink-2); }
+/* The summary keeps the 680 px measure and never ends on one word alone (U25, V13). */
+.relation-page .root-prose .ProseMirror > p:first-child { max-width: 680px; font-size: 16px; line-height: 26px; color: var(--vv-ink-2); text-wrap: pretty; }
 .relation-page .root-prose .ProseMirror > :is(h1, h2, h3, h4) { margin: 28px 0 10px; font-family: var(--vv-font-ui); font-size: var(--vv-text-ui); line-height: 20px; font-weight: 600; letter-spacing: 0; }
 .relation-page .root-prose table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; margin: 0 0 1em; border: 1px solid var(--vv-line); border-radius: 12px; overflow: hidden; background: var(--vv-raised); font-family: var(--vv-font-ui); font-size: var(--vv-text-ui); line-height: 20px; }
 .relation-page .root-prose :is(th, td) { padding: 10px 14px; border: 0; border-top: 1px solid var(--vv-line); text-align: left; vertical-align: top; }
 .relation-page .root-prose tr:first-child > :is(th, td) { border-top: 0; }
 .relation-page .root-prose th { background: var(--vv-panel); font-weight: 600; font-size: var(--vv-text-ui); color: var(--vv-ink); }
-.relation-page .root-prose :is(th, td):first-child { width: 150px; }
+.relation-page .root-prose :is(th, td):first-child { box-sizing: border-box; width: 150px; }
 .relation-page .root-prose td:first-child { color: var(--vv-ink-3); }
 .relation-page .root-prose colgroup { display: none; }
-/* fix pass: shell */
-/* «Eliminar» in the dark: the red of deleting under a white label at 5.4:1 (Diseño, «Todo el texto cumple 4,5:1»). */
-.vv-dark { --ki-surface-danger-high-em: #B4473B; }
+/* The scenes together stand 28 under what comes before them (Relacion), whose own room under it would add to their heading's. */
+.relation-page .root-prose .ProseMirror > :has(+ vv-root-together),
+.relation-page .root-prose .ProseMirror > :has(+ vv-root-together) table { margin-bottom: 0; }
 /* A relationship's text keeps the prose measure; only its drawing and its scenes together run the whole 820 px. */
-.relation-page .root-prose .ProseMirror > :not(table, .tableWrapper, vv-root-together, .vv-canon-run) { max-width: 640px; }
+.relation-page .root-prose .ProseMirror > :not(table, .tableWrapper, .vv-table, vv-root-together, .vv-canon-run) { max-width: 640px; }
 .root-prose .ProseMirror > :last-child { margin-bottom: 0; }
-.relation-page .root-prose .ProseMirror > p:first-child { max-width: 680px; text-wrap: pretty; }
-
-/* polish 5b: roots */
-/* The summary keeps the 680 px measure and never ends on one word alone (U25, V13). */
-.relation-page .root-prose .ProseMirror > p:first-child { text-wrap: pretty; }
 
 /* polish 5: write */
-/* The slip «Uno a uno» is on: an outline as well as the stronger leaf, so that a one-character slip is found at once (V11). */
-.vv-norm-current { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; padding: 1px 2px; }
+/* The slip «Uno a uno» is on: an outline as well as the stronger leaf, so that a one-character slip is found at once (V11).
+   The outline takes no room: the words of its line stay where they were (Revisar). */
+.vv-norm-current { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; padding: 1px 0; }
 
 /* polish 5c: shell */
 /* The tag an AI action carries while no AI is connected, as the menus' «Sin IA» does: the words say it, not only the grey (E05). */
@@ -765,8 +719,8 @@
 .vv-ai-tag:empty { display: none; }
 
 /* round 6: media */
-/* A picture, a sound or a film on its own line: the file, then the line that says what it is. The description is quiet until the pointer or the keyboard is on the block. */
-.vv-media { display: block; margin: 18px 0; padding: 0; border-radius: var(--vv-r-lg); }
+/* A picture, a sound or a film on its own line, as wide as the text column and no wider: the file, then the line that says what it is. The description is quiet until the pointer or the keyboard is on the block. */
+.vv-media { display: block; max-width: 640px; margin: 18px 0; padding: 0; border-radius: var(--vv-r-lg); }
 .vv-media-stage { display: block; }
 .vv-media-picture { display: flex; justify-content: center; }
 .vv-media-open { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--vv-r-md); background: transparent; cursor: zoom-in; }
@@ -778,6 +732,8 @@
 .vv-media-caption:focus-visible { outline: 1.5px solid var(--vv-moss); outline-offset: 1px; }
 .vv-media.ProseMirror-selectednode { outline: 2px solid var(--vv-moss); outline-offset: 4px; }
 .vv-media-missing { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border: 1px dashed var(--vv-line-2); border-radius: var(--vv-r-lg); background: var(--vv-panel); color: var(--vv-ink-3); font: 13px/20px var(--vv-font-ui); }
+/* A picture that is not there keeps the width of the text (EstadosMedia). */
+.vv-media-picture > .vv-media-missing { flex: 1; }
 /* Where a drop from Finder will land: a moss line between two blocks. */
 .vv-media-drop { height: 2px; margin: -1px 0; border-radius: 1px; background: var(--vv-moss); pointer-events: none; }
 /* Why a file was not added: one quiet line at the foot of the window, which goes by itself. */
@@ -785,11 +741,10 @@
 /* An entry of the Cuaderno: its pictures, sounds and films stand under its text, with their description as a quiet line. */
 .entry-media { display: block; }
 .entry-media:empty { display: none; }
-.entry-media .vv-media { margin: 12px 0; }
+.entry-media .vv-media { position: relative; margin: 12px 0; }
 
 /* round 6b: media */
-/* Every media block is as wide as the text column and no wider; a film takes the shape of its own frame, not a panel's. */
-.vv-media { max-width: 640px; }
+/* A film takes the shape of its own frame, not a panel's. */
 .vv-media-film { display: block; width: auto; max-width: 100%; max-height: 420px; margin: 0 auto; border-radius: var(--vv-r-md); }
 /* The quiet row of a sound: play, a thin moss track that is clicked to seek, and the times in the second ink, on the panel. */
 .vv-audio { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 44px; padding: 0 16px 0 6px; border-radius: var(--vv-r-lg); background: var(--vv-panel); }
@@ -801,19 +756,23 @@
 .vv-audio-track::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--vv-moss); }
 .vv-audio-time { flex: none; color: var(--vv-ink-2); font: 12px/16px var(--vv-font-ui); font-variant-numeric: tabular-nums; }
 /* The viewer: the picture as wide as the dialog, arrows beside it when there are several, a quiet close, a footer of ordinary height. */
-.vv-media-viewer { --ki-dialog-body-padding-inline: 0; --ki-dialog-body-padding-block-start: 0; --ki-dialog-body-padding-block-end: 0; --ki-dialog-footer-padding-block-start: 6px; --ki-dialog-footer-padding-block-end: 6px; --ki-dialog-max-width: min(960px, calc(100vw - 64px)); }
+.vv-media-viewer { --ki-dialog-heading-padding-block-start: 18px; --ki-dialog-heading-padding-block-end: 18px; --ki-dialog-heading-padding-inline: 20px; --ki-dialog-body-padding-inline: 0; --ki-dialog-body-padding-block-start: 0; --ki-dialog-body-padding-block-end: 0; --ki-dialog-footer-padding-block-start: 2px; --ki-dialog-footer-padding-block-end: 2px; --ki-dialog-footer-padding-inline: 12px; --ki-dialog-border: none; --ki-dialog-shadow: var(--vv-shadow-pop); --ki-dialog-max-width: min(960px, calc(100vw - 64px)); }
 .vv-viewer-stage { position: relative; display: block; }
 .vv-media-viewer-image { display: block; width: 100%; height: auto; max-height: calc(100vh - 200px); object-fit: contain; }
 .vv-viewer-previous, .vv-viewer-next { position: absolute; top: 50%; transform: translateY(-50%); }
 .vv-viewer-previous { left: 12px; }
 .vv-viewer-next { right: 12px; }
-.vv-viewer-close { color: var(--vv-ink-2); }
+.vv-viewer-previous::part(button), .vv-viewer-next::part(button) { border: 0; border-radius: 50%; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); color: var(--vv-ink-2); }
+/* Words at the end of the foot, with no room of a button around them. It keeps 24 to be pressed, so the foot gives it 2 and
+   not the drawn 6 around its line of 16. */
+.vv-viewer-close { color: var(--vv-ink-2); --ki-button-sm-height: 24px; }
+.vv-viewer-close::part(button) { padding-inline: 0; font-weight: 500; }
+.vv-viewer-close::part(label) { padding-inline: 0; }
 /* The line under an entry's text that adds a picture, a sound or a film: moss on the leaf wash reads at 4.5:1 only in its darker ink. */
 .vv-dark vv-notebook-entry .entry-media-add ki-button::part(button) { color: var(--vv-moss-ink); }
 /* OscuroEstadosMedia: over the entry's leaf the quiet ink of a description is one step stronger. */
 .vv-dark vv-notebook-entry .entry-media { --vv-ink-3: var(--vv-ink-2); }
 /* «Quitar» belongs to its item: a small button at the corner of the picture or the sound it takes away. */
-.entry-media .vv-media { position: relative; }
 .vv-media-remove { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); color: var(--vv-ink-2); cursor: pointer; }
 /* An audio row has no corner to spare: its × stands on the caption line under the player, so it hides nothing of it. */
 .entry-media .vv-media[data-kind='audio'] .vv-media-remove { top: auto; bottom: 3px; right: 0; width: 24px; height: 24px; }
@@ -905,7 +864,7 @@
 .vv-ins-f { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-top: 1px solid var(--vv-line); font-size: 11px; color: var(--vv-ink-3); }
 .vv-ins-f .vv-kbd { margin-right: 4px; }
 .vv-ins-p { width: 220px; background: var(--vv-raised); border-radius: 12px; box-shadow: var(--vv-shadow-pop); padding: 10px; font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-2); box-sizing: border-box; }
-.vv-ins-pv { height: 104px; margin-bottom: 10px; border-radius: 8px; background: var(--vv-panel); padding: 12px; box-sizing: border-box; overflow: hidden; }
+.vv-ins-pv { display: flex; flex-direction: column; justify-content: center; gap: 8px; height: 104px; margin-bottom: 10px; border-radius: 8px; background: var(--vv-panel); padding: 12px; box-sizing: border-box; overflow: hidden; }
 
 /* ── Añadir a una raíz: tarjeta junto a la selección ─────────────────────── */
 .vv-ar { width: 372px; background: var(--vv-raised); border-radius: 14px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
@@ -925,23 +884,17 @@
 .vv-ar-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--vv-line); background: var(--vv-panel); }
 .vv-ar-lab { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--vv-ink-2); }
 .vv-ar-inp { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); }
+.vv-ar-inp::placeholder { color: var(--vv-ink-3); opacity: 1; }
 .vv-ar-inp ki-icon { width: 14px; height: 14px; margin-left: auto; color: var(--vv-ink-3); }
 .vv-ar-r { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
 .vv-ar-r > i { width: 16px; height: 16px; margin-top: 2px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--vv-ink-3); }
 .vv-ar-r[data-on] > i { border: 5px solid var(--vv-moss); }
 .vv-ar-r small { display: block; font-size: 12px; line-height: 17px; color: var(--vv-ink-3); }
-.vv-ar-pv { padding: 10px 12px; border-radius: 8px; background: var(--vv-moss-wash); }
-.vv-toast { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px 0 14px; border-radius: 10px; background: var(--vv-inverse); color: var(--vv-inverse-ink); font-family: var(--vv-font-ui); font-size: 13px; }
-.vv-toast > ki-icon { width: 14px; height: 14px; color: var(--vv-moss-3); }
-.vv-toast button { min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-weight: 600; color: inherit; }
 /* Quién sabe qué: la forma dice el estado */
 .vv-sabe { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--vv-moss); }
 .vv-sabe[data-s="si"] { background: var(--vv-moss); }
 .vv-sabe[data-s="medio"] { background: linear-gradient(90deg, var(--vv-moss) 50%, transparent 50%); }
 .vv-sabe[data-s="no"] { border-color: var(--vv-line-2); }
-
-/* Dibujo de muestra de una imagen: es una foto, así que no cambia en modo oscuro */
-:root { --vv-foto-cielo: #4E6378; --vv-foto-suelo: #2F5540; --vv-foto-casa: #22241F; --vv-foto-luz: #EED9A0; }
 
 /* What other programs changed (CambiosFuera): a card with its title, a line for each file and the words that changed in one. */
 .vv-cf { box-sizing: border-box; border-radius: 14px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); font-size: 13px; line-height: 20px; overflow: hidden; }
@@ -959,25 +912,6 @@
 .vv-outside-new { background: var(--vv-moss-tint); animation: vv-outside-out 1.6s ease-out 12s forwards; }
 @keyframes vv-outside-out { to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .vv-outside-new { animation: none; } }
-
-/* ── Modo foco: el asistente a un lado ───────────────────────────────────── */
-.vv-foco-b { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; opacity: 0.6; }
-.vv-foco-b:hover, .vv-foco-b[data-e="hover"] { background: var(--vv-moss-tint); opacity: 1; }
-.vv-foco-b[data-e="on"] { background: var(--vv-moss-tint); opacity: 1; }
-.vv-foco-b[data-e="lista"] { opacity: 1; }
-.vv-foco-b[data-e="lista"]::after { content: ""; position: absolute; right: 7px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--vv-moss); box-shadow: 0 0 0 2px var(--vv-paper); }
-.vv-foco-b[data-e="quieto"] { opacity: 0.25; }
-.vv-foco-b:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 2px; opacity: 1; }
-@media (prefers-reduced-motion: no-preference) { .vv-foco-b { transition: opacity 200ms ease-out, background-color 150ms ease-out; } }
-.vv-foco-c { box-sizing: border-box; display: flex; flex-direction: column; background: var(--vv-raised); border-radius: 16px; box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 13px; line-height: 20px; color: var(--vv-ink); overflow: hidden; }
-.vv-foco-c > header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; }
-.vv-foco-c > header button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: inherit; }
-.vv-foco-m { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px 16px 12px; }
-.vv-foco-m p { margin: 0 0 10px; }
-.vv-foco-yo { width: fit-content; max-width: 86%; margin: 0 0 12px auto; padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--vv-sunk); box-sizing: border-box; }
-.vv-foco-i { display: flex; align-items: center; gap: 4px; margin: 0 10px 10px; padding: 5px 5px 5px 12px; border: 1px solid var(--vv-line-2); border-radius: 12px; }
-.vv-foco-i > span { flex: 1; color: var(--vv-ink-3); }
-.vv-foco-q { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--vv-panel); font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; color: var(--vv-ink-2); }
 
 /* ── Vistas que se tocan: pista al pasar, selección y detalle ────────────── */
 .vv-tip { position: absolute; z-index: 20; box-sizing: border-box; width: 264px; padding: 12px 14px; border-radius: 12px; background: var(--vv-raised); box-shadow: var(--vv-shadow-pop); font-family: var(--vv-font-ui); font-size: 12px; line-height: 18px; color: var(--vv-ink-2); text-align: left; pointer-events: none; }
@@ -1000,6 +934,7 @@
 .vv-sk[data-t="box"] { border-radius: 12px; }
 .vv-sk[data-t="dot"] { border-radius: 50%; }
 .vv-side .vv-sk { background: var(--vv-line); }
+.vv-dark .vv-sk { background: var(--vv-line-2); }
 @media (prefers-reduced-motion: no-preference) { .vv-sk { animation: vv-respira 2.4s ease-in-out infinite; } }
 @keyframes vv-respira { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
 
@@ -1021,19 +956,46 @@ ki-menu {
   --ki-menu-meta-bg: transparent;
   /* A group's heading sits on the menu's own surface, not on Kimen's grey band. */
   --ki-menu-group-bg: var(--vv-raised);
+  --ki-menu-group-fg: var(--vv-ink-3);
+  --ki-menu-group-label-padding-block-start: 6px;
+  --ki-menu-group-label-padding-block-end: 2px;
   --ki-menu-item-bg: transparent;
+  /* Kimen's line of 24 and the padding of a row would make it 30. */
+  --ki-menu-line-height: 20px;
   --ki-menu-item-height: 26px;
   --ki-menu-item-radius: 6px;
   --ki-menu-item-padding: 3px;
   --ki-menu-item-danger-bg: transparent;
   --ki-menu-item-danger-fg: var(--vv-del);
   --ki-menu-item-danger-hover-fg: var(--vv-del);
+  /* The row under the pointer is moss, with its icon; the shortcut keeps its quiet ink on the same surface (`.vv-mi:hover`). */
+  --ki-menu-item-hover-bg: var(--vv-moss-tint);
+  --ki-menu-item-hover-fg: var(--vv-moss-ink);
+  --ki-menu-meta-hover-bg: transparent;
+  --ki-menu-meta-hover-fg: var(--vv-moss-ink);
+  --ki-menu-item-danger-hover-bg: var(--vv-moss-tint);
   --ki-divider-color: var(--vv-line);
+  /* A menu opened from inside a heading keeps its own letters, not the heading's (EstadosNavegador). */
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+/* A group's heading is the boards' `.vv-menu-label`, right over its first row. */
+ki-menu-group::part(label) {
+  font-size: var(--vv-text-xs);
+  line-height: 13px;
+  margin-block-end: 0;
 }
 
 /* A shortcut is in the quiet ink of the boards' `.vv-mi-key`. */
 ki-menu-item::part(shortcut) {
   color: var(--vv-ink-3);
+}
+
+/* What is chosen of a list is marked in moss, as all that is chosen (Versiones). */
+ki-list {
+  --ki-list-item-checkbox-selected-bg: var(--vv-moss-ink);
 }
 
 /* The alert windows of the library's boards: 24 points of room, a serif title at the start, and no rules between the parts. */
@@ -1063,10 +1025,51 @@ ki-dialog.vv-dlg {
   --ki-dialog-fg: var(--vv-ink);
   font-family: var(--vv-font-ui);
 }
-ki-dialog.vv-dlg::part(heading), ki-dialog.vv-dlg::part(body) { text-align: start; font-weight: 400; }
-ki-dialog.vv-dlg::part(heading) { font-weight: 500; }
+ki-dialog.vv-dlg::part(heading) { text-align: start; font-weight: 500; }
+ki-dialog.vv-dlg::part(body) { text-align: start; font-weight: 400; }
 ki-dialog.vv-dlg > .vv-dlg-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
 ki-dialog.vv-dlg > .vv-dlg-f > .start { margin-inline-end: auto; }
+
+/* The windows that have a board of their own: what they all share. Radius, shadow, title and room are each board's. */
+ki-dialog.vv-board-dlg {
+  --ki-dialog-bg: var(--vv-raised);
+  --ki-dialog-bg-image: none;
+  --ki-dialog-border: none;
+  --ki-dialog-backdrop-bg: var(--vv-veil);
+  --ki-dialog-backdrop-filter: none;
+  --ki-dialog-divider-width: 0;
+}
+
+/* The windows of a root's pictures: a serif title of 20. */
+ki-dialog.vv-board-dlg.vv-roots-dlg {
+  --ki-dialog-radius: 18px;
+  --ki-dialog-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
+  --ki-dialog-heading-font-family: var(--vv-font-prose);
+  --ki-dialog-heading-font-size: 20px;
+  --ki-dialog-heading-line-height: 28px;
+  --ki-dialog-heading-font-weight: 500;
+}
+
+/* Publicar.dc.html, and the windows drawn after it: a serif title of 24 over 24 of room. */
+ki-dialog.vv-board-dlg.vv-publish-dlg {
+  --ki-dialog-radius: 18px;
+  --ki-dialog-shadow: 0 24px 64px -16px rgba(var(--vv-shadow-rgb), 0.4);
+  --ki-dialog-heading-font-family: var(--vv-font-prose);
+  --ki-dialog-heading-font-size: 24px;
+  --ki-dialog-heading-line-height: 32px;
+  --ki-dialog-heading-font-weight: 500;
+  --ki-dialog-heading-padding-block-start: 24px;
+  --ki-dialog-heading-padding-block-end: 16px;
+  --ki-dialog-heading-padding-inline: 24px;
+  --ki-dialog-body-padding-block-start: 0;
+  --ki-dialog-body-padding-inline: 24px;
+  --ki-dialog-footer-padding-block-start: 4px;
+  --ki-dialog-footer-padding-block-end: 24px;
+  --ki-dialog-footer-padding-inline: 24px;
+  --ki-dialog-gap: 8px;
+  --ki-dialog-fg: var(--vv-ink);
+  font-family: var(--vv-font-ui);
+}
 
 /* Buscar en toda la obra (P24): the field, a found word and the strip that leads back. */
 .vv-hit { background: rgba(var(--vv-moss-rgb), 0.2); border-radius: 3px; color: inherit; font-weight: 600; }

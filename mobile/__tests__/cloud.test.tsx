@@ -3,7 +3,7 @@
 import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { AppState, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
@@ -22,6 +22,7 @@ const mockKept = new Map<string, string>();
 const mockSpace = {
   startCloud: jest.fn(),
   catchUpCloud: jest.fn(),
+  recordVersion: jest.fn(),
   cloudStatus: jest.fn(async () => JSON.stringify(mockStatus)),
   githubSignIn: jest.fn(() => JSON.stringify(mockGithub)),
   githubPage: jest.fn(() => undefined),
@@ -45,7 +46,7 @@ const mockSpace = {
   }),
   arrivals: () => mockArrivals,
   cloudChanges: jest.fn(async () => JSON.stringify([])),
-  cloudChange: jest.fn(async () => JSON.stringify({ before: 'El faro estaba apagado.', after: 'El faro seguía encendido.', joined: [] })),
+  cloudChange: jest.fn(async () => JSON.stringify({ before: 'Llovía.\n\nEl *faro* estaba apagado.', after: 'Llovía.\n\nEl *faro* seguía encendido.', data: [], joined: [] })),
   cloudDeletedTrees: jest.fn(async () => JSON.stringify([])),
   cloudWouldLose: jest.fn(async () => JSON.stringify([])),
   recoverTree: jest.fn(async () => undefined),
@@ -54,32 +55,48 @@ const mockSpace = {
 };
 const mockContext = { space: mockSpace, reading: { works: [] as unknown[], views: {} }, current: { id: 'tidewater', title: 'Tidewater' }, reload: jest.fn(), arrivals: 0 };
 
-jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn() }, useLocalSearchParams: () => ({}) }));
+/** What the screens in front asked to be run each time they come to the front. */
+const mockFront = new Set<() => unknown>();
+jest.mock('expo-router', () => ({ useFocusEffect: (run: () => (() => void) | undefined) => {
+  const { useEffect } = jest.requireActual('react') as typeof import('react');
+  // As the router does for the screen in front: at once, again when what it runs changes, and each time the screen is back.
+  useEffect(() => {
+    mockFront.add(run);
+    const left = run();
+    return () => {
+      mockFront.delete(run);
+      left?.();
+    };
+  }, [run]);
+}, router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn() }, useLocalSearchParams: () => ({}) }));
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'after-first-unlock',
   getItem: (name: string) => mockKept.get(name) ?? null,
   setItem: (name: string, value: string) => void mockKept.set(name, value),
 }));
 const mockCopied = jest.fn();
-jest.mock('../src/lib/device', () => ({ deviceModule: () => ({ copy: mockCopied }) }));
-jest.mock('../src/lib/space', () => ({ prepareDeviceFolder: () => '/device' }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockContext }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] } }) }));
+jest.mock('../src/platform/device', () => ({ deviceModule: () => ({ copy: mockCopied }) }));
+jest.mock('../src/space/space', () => ({ prepareDeviceFolder: () => '/device' }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockContext }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] } }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: mockWidth > 900 ? 820 : 852, scale: 2, fontScale: 1 }),
 }));
 
-const { CloudProvider } = require('../src/lib/cloud-provider') as typeof import('../src/lib/cloud-provider');
-const { keyName, phoneKeys } = require('../src/lib/cloud-keys') as typeof import('../src/lib/cloud-keys');
-const { noteTyping } = require('../src/lib/typing') as typeof import('../src/lib/typing');
-const { rowWord, askedBranches, NO_COPY } = require('../src/model/cloud') as typeof import('../src/model/cloud');
-const { CloudScreen } = require('../src/screens/Cloud') as typeof import('../src/screens/Cloud');
-const { BringSpace } = require('../src/screens/BringSpace') as typeof import('../src/screens/BringSpace');
-const { WriteCloud, VersionsAsked } = require('../src/screens/write-cloud') as typeof import('../src/screens/write-cloud');
-const { useTwoVersions } = require('../src/screens/use-two-versions') as typeof import('../src/screens/use-two-versions');
-type VersionsControl = import('../src/screens/use-two-versions').VersionsControl;
-const { LibraryOverlay } = require('../src/screens/library-actions') as typeof import('../src/screens/library-actions');
+const { CloudProvider } = require('../src/features/cloud/cloud-provider') as typeof import('../src/features/cloud/cloud-provider');
+const { LeavingKeeper } = require('../src/space/leaving') as typeof import('../src/space/leaving');
+const { keyName, phoneKeys } = require('../src/features/cloud/cloud-keys') as typeof import('../src/features/cloud/cloud-keys');
+const { noteTyping } = require('../src/platform/typing') as typeof import('../src/platform/typing');
+const { useCloud } = require('../src/features/cloud/cloud-context') as typeof import('../src/features/cloud/cloud-context');
+const { rowWord, askedBranches, NO_COPY } = require('../src/features/cloud/cloud-model') as typeof import('../src/features/cloud/cloud-model');
+const { CloudScreen } = require('../src/features/cloud/Cloud') as typeof import('../src/features/cloud/Cloud');
+const { BringSpace } = require('../src/features/library/BringSpace') as typeof import('../src/features/library/BringSpace');
+const { WriteCloud, VersionsAsked } = require('../src/features/writing/write-cloud') as typeof import('../src/features/writing/write-cloud');
+const { useTwoVersions } = require('../src/features/writing/use-two-versions') as typeof import('../src/features/writing/use-two-versions');
+type VersionsControl = import('../src/features/writing/use-two-versions').VersionsControl;
+const { wantVersions } = require('../src/features/review/versions-wanted') as typeof import('../src/features/review/versions-wanted');
+const { LibraryOverlay } = require('../src/features/library/library-actions') as typeof import('../src/features/library/library-actions');
 
 const connected = (state: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   state,
@@ -125,6 +142,10 @@ async function press(tree: renderer.ReactTestRenderer, id: string) {
   await flush();
 }
 const type = async (tree: renderer.ReactTestRenderer, id: string, text: string) => act(async () => byId(tree, id).find((node) => typeof node.props.onChangeText === 'function')?.props.onChangeText(text));
+const cameToFront = async () => {
+  await act(async () => mockFront.forEach((run) => void run()));
+  await flush();
+};
 const later = async (ms: number) => {
   await act(async () => void jest.advanceTimersByTime(ms));
   await flush();
@@ -243,11 +264,16 @@ describe('connecting', () => {
 describe('the turns', () => {
   it('E132 · the copy starts when the space opens, and catches up when the app leaves and comes back', async () => {
     const listen = jest.mocked(AppState.addEventListener);
-    await draw(<CloudScreen />);
+    await draw(<><LeavingKeeper /><CloudScreen /></>);
     expect(mockSpace.startCloud).toHaveBeenCalledWith('/device', phoneKeys);
-    const changed = listen.mock.calls.at(-1)?.[1] as (next: string) => void;
-    await act(async () => changed('inactive'));
-    await act(async () => changed('active'));
+    const app = async (next: string) => {
+      await act(async () => listen.mock.calls.forEach(([, changed]) => (changed as (state: string) => void)(next)));
+      await flush();
+    };
+    await app('inactive');
+    expect(mockSpace.recordVersion).toHaveBeenCalledTimes(1);
+    expect(mockSpace.catchUpCloud).toHaveBeenCalledTimes(1);
+    await app('active');
     expect(mockSpace.catchUpCloud).toHaveBeenCalledTimes(2);
   });
 
@@ -270,6 +296,42 @@ describe('the turns', () => {
     expect(said(tree)).toContain('Esta parte ha cambiado en tu iPad');
     await later(8_100);
     expect(byId(tree, 'write-arrived')).toHaveLength(0);
+  });
+});
+
+describe('looking at the copy', () => {
+  /** How many times a screen that reads the copy has been drawn. */
+  let drawn = 0;
+  function Reader() {
+    useCloud();
+    drawn += 1;
+    return null;
+  }
+
+  it('E120 · a look that finds nothing new draws no screen again, and «Hace …» goes on', async () => {
+    jest.setSystemTime(Date.parse('2026-12-14T18:40:00Z'));
+    mockStatus = connected({ type: 'upToDate' }, { caughtUpAt: Date.now() / 1000 - 130 });
+    mockGithub = { type: 'signedIn', login: 'nora' };
+    const tree = await draw(<><Reader /><CloudScreen /></>);
+    expect(said(tree)).toContain('Hace 2 minutos');
+    drawn = 0;
+    for (let at = 0; at < 60; at += 5) await later(5_000);
+    expect(said(tree)).toContain('Hace 3 minutos');
+    expect(drawn).toBe(0);
+    mockStatus = connected({ type: 'waiting' }, { pending: 2 });
+    await later(5_000);
+    expect(drawn).toBe(1);
+  });
+
+  it('E124 · the two versions stay in the text as they were drawn', async () => {
+    mockStatus = connected({ type: 'upToDate' }, { questions: [placed()] });
+    const tree = await draw(<OpenPart />);
+    await press(tree, 'answer-differences');
+    const { versions } = asked;
+    expect(versions).not.toBeNull();
+    await later(5_000);
+    await later(5_000);
+    expect(asked.versions).toBe(versions);
   });
 });
 
@@ -368,8 +430,10 @@ const placed = () => question({ places: [{ from: 0, to: 1, first: passage('El fa
 
 /** The part she has open, with what the copy puts over it. */
 let asked: VersionsControl;
-function OpenPart() {
-  asked = useTwoVersions({ work: 'tidewater', part: PART, saver: { current: null }, reread: () => undefined });
+// As the screen holds it: one ref for as long as it stands.
+const SAVER = { current: null };
+function OpenPart({ part = PART }: { part?: string }) {
+  asked = useTwoVersions({ work: 'tidewater', part, saver: SAVER, reread: () => undefined });
   return (
     <>
       <WriteCloud versions={asked} part={`tidewater/${PART}`} noun="parte" gender="feminine" />
@@ -394,6 +458,26 @@ describe('two versions', () => {
     await press(tree, 'answer-differences');
     expect(byId(tree, 'question-q1')).toHaveLength(0);
     expect(asked.versions?.places[0]?.boxes.map((box) => box.name)).toEqual(['Este iPhone', 'iPad']);
+  });
+
+  it('E124 · «Ver diferencias» pressed on the page of the copy opens the two in the part the screen already holds', async () => {
+    mockStatus = connected({ type: 'upToDate' }, { questions: [placed()] });
+    await draw(<OpenPart />);
+    expect(asked.versions).toBeNull();
+    wantVersions('q1');
+    await cameToFront();
+    expect(asked.versions).not.toBeNull();
+  });
+
+  it('E124 · what was asked for there is taken once: coming back again after «Decidirlo después» opens nothing', async () => {
+    mockStatus = connected({ type: 'upToDate' }, { questions: [placed()] });
+    await draw(<OpenPart />);
+    wantVersions('q1');
+    await cameToFront();
+    expect(asked.versions).not.toBeNull();
+    await act(async () => asked.choose('later'));
+    await cameToFront();
+    expect(asked.versions).toBeNull();
   });
 
   it('E124 · each answer under the two is given once, and «Deshacer» brings the question back', async () => {
@@ -432,6 +516,30 @@ describe('two versions', () => {
     expect(mockSpace.answerCloudQuestion).toHaveBeenCalledWith('q1', '"both"');
   });
 
+  it('E124 · the question of the next part says nothing of an answer that failed in the last one, nor stands open as that one did', async () => {
+    const other = PART.replace('part-1', 'part-2');
+    const mine = question({ id: 'q2', branchId: other, passages: [{ here: 'La marea bajaba.', there: 'La marea subía.' }] });
+    mockStatus = connected({ type: 'upToDate' }, { questions: [question({}), mine] });
+    mockSpace.answerCloudQuestion.mockRejectedValueOnce(new Error('away'));
+    function Moving() {
+      const [part, setPart] = useState(PART);
+      move = setPart;
+      return <OpenPart part={part} />;
+    }
+    let move: (part: string) => void = () => undefined;
+    const tree = await draw(<Moving />);
+    await press(tree, 'answer-differences');
+    await press(tree, 'answer-both');
+    expect(said(tree)).toContain('No se ha podido hacer.');
+    expect(said(tree)).toContain('El faro seguía encendido.');
+    await act(async () => move(other));
+    expect(byId(tree, 'question-q2').length).toBeGreaterThan(0);
+    expect(said(tree)).not.toContain('No se ha podido hacer.');
+    expect(said(tree)).not.toContain('La marea subía.');
+    await act(async () => move(PART));
+    expect(said(tree)).toContain('No se ha podido hacer.');
+  });
+
   it('E125 · deleted on one device and changed on another waits for her answer', async () => {
     mockStatus = connected({ type: 'upToDate' }, { questions: [question({ kind: 'deleted', passages: [] })] });
     const tree = await draw(<CloudScreen />);
@@ -459,7 +567,7 @@ describe('two versions', () => {
   });
 });
 
-const file = (path: string, kind: string, title: string) => ({ path, kind, title, tree: 'Tidewater', summary: null, joined: [] });
+const file = (path: string, kind: string, title: string) => ({ path, kind, title, tree: 'Tidewater', level: path.includes('/branches/') ? { noun: 'parte', gender: 'feminine' } : null, summary: null, joined: [] });
 const change = (more: Record<string, unknown>) => ({ id: 'c1', at: NOW - 60, device: 'iPad', here: false, waiting: false, removedTree: null, files: [file(`tidewater/${PART}`, 'changed', 'Nora')], ...more });
 const DAY = [{ day: new Date().toISOString().slice(0, 10), changes: [change({})] }];
 
@@ -477,9 +585,12 @@ describe('the last changes', () => {
     expect(byId(tree, 'change-sheet').length > 0).toBe(width < 700);
     expect(mockSpace.cloudChange).toHaveBeenCalledWith('c1', `tidewater/${PART}`);
     expect(said(tree)).toContain('encendido');
+    expect(said(tree)).toContain('Llovía.');
+    expect(said(tree)).not.toContain('*');
+    expect(said(tree)).toContain('Abrir la parte');
     expect(byId(tree, 'change-close').length > 0).toBe(width < 700);
     await press(tree, 'cloud-versions');
-    expect(jest.requireMock('expo-router').router.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/escribir', params: expect.objectContaining({ part: PART, panel: 'versions' }) }));
+    expect(jest.requireMock('expo-router').router.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/escribir', params: expect.objectContaining({ part: PART, show: 'versions' }) }));
   });
 
   it('E127 · a tree deleted on any device comes back from its change', async () => {

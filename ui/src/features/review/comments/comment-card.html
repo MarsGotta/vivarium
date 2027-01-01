@@ -1,0 +1,46 @@
+<div class="review-card-head">
+  @if (group(); as group) {
+    <ki-badge size="xs" [tone]="group.info ? 'info' : 'neutral'">{{ group.label }}</ki-badge>
+  }
+  <span class="vv-meta" [hidden]="!finer()">{{ finer() }}</span>
+  <span class="vv-meta" [hidden]="!scene()">{{ scene() }}</span>
+  <span class="vv-meta review-head-quote" [hidden]="!quoteInHead()">«{{ item().quote }}»</span>
+  <span class="vv-meta" [class.review-byline]="!confirming() && !threaded() && item().author !== 'author'">{{ byline() }}</span>
+  <span class="vv-meta review-byline" [hidden]="!reader()">{{ reader() }}</span>
+  <vv-comment-menu class="review-more" [card]="card()" [shown]="menuShown()" />
+</div>
+@if (confirming()) {
+  <div class="review-actions" role="group" [attr.aria-label]="copy.reason">
+    <button type="button" class="vv-chip" aria-pressed="false" (click)="store.reject('error')">{{ copy.errorReason }}</button>
+    <button type="button" class="vv-chip" aria-pressed="false" (click)="store.reject('estilo')">{{ copy.styleReason }}</button>
+  </div>
+  <span class="vv-meta">{{ copy.styleHelp }}</span>
+  <div class="review-actions">
+    <ki-button variant="quaternary" size="xs" (click)="store.reject(null)">{{ copy.noReason }}</ki-button>
+    <ki-button variant="quaternary" size="xs" (click)="store.askToReject(null)">{{ copy.cancel }}</ki-button>
+  </div>
+} @else {
+  @if (quoteBeforeThread()) {
+    <p [class.review-quote]="!resolved()" [class.review-cut]="item().proposal === ''"><vv-comment-change [comment]="item()" /></p>
+  }
+  @if (!resolved() && !item().proposalUpdated) {
+    <p class="review-rationale" [class.review-ink]="item().author === 'author' || item().proposal === null">{{ rationale() | markdownLine }}</p>
+  }
+  @if (threaded()) {
+    <div class="review-thread" [class.review-thread-updated]="item().proposalUpdated">
+      @for (message of item().thread; track $index) {
+        <span><strong>{{ speaker(message) }}</strong>&ngsp;{{ message.text | markdownLine }}</span>
+      }
+    </div>
+  }
+  @if (item().proposalUpdated && !resolved()) {
+    <p class="review-quote" [class.review-cut]="item().proposal === ''"><vv-comment-change [comment]="item()" /></p>
+  }
+  @if (!resolved()) {
+    <vv-comment-actions [card]="card()" />
+  }
+}
+
+@if (failure(); as message) {
+  <p class="vv-meta" role="status">{{ message }}</p>
+}

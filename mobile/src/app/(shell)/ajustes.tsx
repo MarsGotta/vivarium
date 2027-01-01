@@ -1,4 +1,4 @@
-import { Settings } from '../../screens/Settings';
+import { Settings } from '../../features/settings/Settings';
 
 export default function Ajustes() {
   return <Settings />;

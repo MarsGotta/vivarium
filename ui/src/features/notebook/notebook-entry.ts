@@ -3,14 +3,15 @@ import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import { EntryTitle } from './entry-title';
 import type { EntryMedia, NotebookEdit, NotebookEntry, RetiredPlace } from '../../engine/bindings';
-import { type WorkPlaces, needsSearch, opensInWindow, placeName, pendingWhere } from '../../rules/notebook';
-import { shortDay } from '../../rules/planned';
+import { type WorkPlaces, needsSearch, opensInWindow, pageOfEntry, placeName, pendingWhere } from '../../rules/notebook/notebook';
+import { shortDay } from '../../rules/dates';
 import { Engine } from '../../engine/engine.service';
 import { chooseFiles, nameOf, refusalLine, sayQuietly } from '../../editor/media-files';
 import { kindOfName } from '../../engine/media';
-import { heldForm } from '../../state/held-forms';
-import { NotebookStore } from '../../state/notebook.store';
-import { WorkStore } from '../../state/work.store';
+import { heldForm } from '../../state/library/held-forms';
+import { NotebookStore } from '../../state/notebook/notebook.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { RootDecision } from '../roots';
 import { NotebookDateField } from './notebook-date-field';
 import { NotebookEntryActions } from './notebook-entry-actions';
@@ -22,7 +23,7 @@ import { NotebookNotices } from './notebook-notices';
 import { NotebookPartField } from './notebook-part-field';
 import { NotebookPhrases } from './notebook-phrases';
 import { NotebookStanding } from './notebook-standing';
-import { type PartChoice, gistOf, isDecision, isWatched, partsOf, titleOf } from './notebook-rules';
+import { type PartChoice, gistOf, isDecision, isWatched, partsOf, titleOf } from '../../rules/notebook/entries';
 import { bytesOf } from '../../engine/media-bytes';
 
 /**
@@ -41,13 +42,14 @@ export class NotebookEntryCard {
   readonly parts = input.required<readonly PartChoice[]>();
   protected readonly store = inject(NotebookStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly engine = inject(Engine);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   protected readonly copy = es.notebook.entry;
   protected readonly standingCopy = es.notebook.standing;
   protected readonly mediaCopy = es.media;
-  protected readonly workId = computed(() => this.work.work()?.id ?? null);
+  protected readonly workId = computed(() => this.openWork.id() ?? null);
 
   protected readonly open = computed(() => this.store.selected() === this.entry().id);
   protected readonly decision = computed(() => isDecision(this.entry()));
@@ -70,7 +72,6 @@ export class NotebookEntryCard {
   protected readonly phrases = signal<readonly string[]>([]);
   private readonly saved = signal(false);
 
-  protected readonly part = computed(() => this.parts().find((part) => part.id === this.entry().about) ?? null);
   protected readonly textLabel = computed(() => {
     const kind = this.entry().kind;
     if (kind === 'revision') return this.copy.textRevision;
@@ -80,7 +81,7 @@ export class NotebookEntryCard {
   protected readonly standing = computed(() => (this.decision() ? this.store.standing(this.entry()) : null));
   protected readonly places = computed(() => (this.standing() === 'pending' ? this.store.placesOf(this.entry().id) : []));
   protected readonly pending = computed(() => this.standing() === 'pending');
-  private readonly workPlaces = computed<WorkPlaces>(() => ({ nodes: this.work.work()?.nodes ?? [], documents: this.work.work()?.documents ?? [] }));
+  private readonly workPlaces = computed<WorkPlaces>(() => ({ nodes: this.openWork.work()?.nodes ?? [], documents: this.openWork.work()?.documents ?? [] }));
   protected readonly stateLabel = computed(() => {
     const standing = this.standing();
     if (standing) return this.standingCopy[standing];
@@ -88,7 +89,7 @@ export class NotebookEntryCard {
   });
   /** The line that says where the old version is still told. */
   protected readonly pendingLine = computed(() => (this.pending() ? fill(this.standingCopy.pendingLine, { where: pendingWhere(this.places(), this.workPlaces()) }) : null));
-  /** «13 dic · afecta a 8 (I)»: the day and the parts the decision affects, as PropCuaderno writes the meta line. */
+  /** «13 dic · afecta a 8 (I)»: the day and the parts the decision affects, as Cuaderno writes the meta line. */
   protected readonly summary = computed(() => {
     const entry = this.entry();
     const affected = partsOf(entry, this.places(), this.workPlaces());
@@ -124,7 +125,9 @@ export class NotebookEntryCard {
   protected readonly held = heldForm<EntryForm | null>(() => `entry/${this.heldAt().key}`, () => this.heldAt().place, null);
   protected readonly heldAt = computed(() => {
     const [work, { id, ...entry }] = [this.workId() ?? '', this.entry()];
-    return { key: `${work}/${id}`, place: { name: fill(es.unsaved.where.entry, { title: titleOf(entry) }), show: () => this.work.openRequested(work, { place: { kind: 'entry', id } }) } };
+    // The way back names the page of its kind, so that it opens on the form and not only to be read.
+    const show = () => this.work.openRequested(work, { form: () => this.work.openNotebook(id, pageOfEntry(id)) });
+    return { key: `${work}/${id}`, place: { name: fill(es.unsaved.where.entry, { title: titleOf(entry) }), show } };
   });
   private readonly form = computed<EntryForm>(() => ({
     over: this.over() ?? this.entry(),
@@ -217,7 +220,7 @@ export class NotebookEntryCard {
 
   /** A file the window cannot show is shown in the Finder: the engine finds it in the tree, no path is built here. */
   private async reveal(place: RetiredPlace): Promise<void> {
-    const workId = this.work.work()?.id;
+    const workId = this.openWork.id();
     if (!workId) return;
     const target = place.kind === 'branch' ? { kind: 'branch' as const, workId, branchId: place.id } : { kind: 'work' as const, workId };
     await this.engine.revealInFinder(target).catch(() => undefined);

@@ -8,7 +8,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { DocumentViewData, OutlineView } from '@engine/bindings';
 
-import { OutlineDocument } from '../src/screens/OutlineDocument';
+import Documento from '../src/app/(shell)/documento';
+import { watchWrites } from '../src/space/space-writes';
+import { OutlineDocument } from '../src/features/documents/outline/OutlineDocument';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import docOutline from './payloads/doc-outline-tidewater.json';
 
@@ -21,14 +23,19 @@ const mockSpace = {
   outlineChange: jest.fn((_work: string, _change: string) => JSON.stringify({ id: null, undo: null })),
   outlineMoveCheck: jest.fn(() => JSON.stringify({ breaks: null, part: '7 (II)', from: null, to: null, place: null, placeFrom: null, placeTo: null, neighbour: null, neighbourDay: null })),
   outlineUndo: jest.fn(),
+  documentView: jest.fn((work: string) => JSON.stringify(mockOutlines[work])),
 };
+let mockOutlines: Record<string, unknown> = {};
+let mockParams: Record<string, string> = {};
 const mockReload = jest.fn();
-const mockSyncNow = jest.fn();
 const mockOpened = jest.fn();
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: mockReload, reading: mockReading }) }));
-let mockReading: { views: Record<string, { installments: boolean }> } | undefined;
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
-jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({}) }));
+/** Told of each change that was written: the space is read again, and the change goes to the Mac. */
+const mockWrote = jest.fn();
+const mockWatched = watchWrites(mockSpace, mockWrote);
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockWatched, reading: mockReading, current: null }) }));
+let mockReading: { views: Record<string, { installments: boolean; pointOfView?: boolean }> } | undefined;
+jest.mock('vivarium-bridge', () => ({ ViewChange_Tags: {} }));
+jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => mockParams }));
 let mockWidth = 393;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -39,16 +46,15 @@ const frame = { testID: 'doc-outline', title: 'Escaleta', back: { label: 'Ramas'
 
 let tree!: renderer.ReactTestRenderer;
 
+const over = (page: React.ReactElement) => (
+  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: mockWidth, height: 820 }, insets: { top: 24, left: 0, right: 0, bottom: 20 } }}>
+    <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>{page}</KimenThemeProvider>
+  </SafeAreaProvider>
+);
 function render(mode: 'recorrido' | 'tablero', width: number) {
   mockWidth = width;
   act(() => {
-    tree = renderer.create(
-      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height: 820 }, insets: { top: 24, left: 0, right: 0, bottom: 20 } }}>
-        <KimenThemeProvider theme={selectVivariumTheme} groups={[button, icon].map(vivariumGroup)}>
-          <OutlineDocument frame={frame} work="tidewater" data={data} failed={false} reload={mockReload} initialMode={mode} onOpenPart={mockOpened} />
-        </KimenThemeProvider>
-      </SafeAreaProvider>,
-    );
+    tree = renderer.create(over(<OutlineDocument frame={frame} work="tidewater" data={data} failed={false} reload={mockReload} initialMode={mode} onOpenPart={mockOpened} />));
   });
 }
 
@@ -90,7 +96,7 @@ describe('E74: on the iPhone', () => {
     type('summary-field', 'Iris lee la primera carta.');
     press('summary-done');
     expect(changes()).toEqual([{ kind: 'summary', branch: first!.id, text: 'Iris lee la primera carta.' }]);
-    expect(mockSyncNow).toHaveBeenCalledWith('saved');
+    expect(mockWrote).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the words as they were on «Cancelar»', () => {
@@ -100,6 +106,15 @@ describe('E74: on the iPhone', () => {
     type('summary-field', 'Otra cosa.');
     press('summary-cancel');
     expect(mockSpace.outlineChange).not.toHaveBeenCalled();
+  });
+
+  it('tells VoiceOver which threads each episode carries, and whose narrator is chosen', () => {
+    render('recorrido', 393);
+    const station = found('stop-toggle-0').find((node) => typeof node.props.accessibilityLabel === 'string')!;
+    expect(station.props.accessibilityLabel).toMatch(/^Episodio 1 · Primera marea, .*Nora/);
+    press(`unit-${first!.id}`);
+    const narrator = found('narrator-Nora').find((node) => node.props.accessibilityHint);
+    expect(narrator?.props.accessibilityHint).toBe(`Quién narra ${first!.title}`);
   });
 
   it('opens a part only with «Abrir», and changes who narrates from the sheet', () => {
@@ -196,7 +211,7 @@ describe('the Tablero', () => {
     render('tablero', 393);
     press('add-station');
     expect(alert).toHaveBeenCalledWith('No se ha podido guardar el cambio. Todo sigue como estaba.');
-    expect(mockSyncNow).not.toHaveBeenCalled();
+    expect(mockWrote).not.toHaveBeenCalled();
     alert.mockRestore();
   });
 
@@ -230,5 +245,75 @@ describe('the outline of a work that comes out together', () => {
     press('outline-board');
     expect(found('reading-order')).toHaveLength(0);
     expect(found('hide-published').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the outline of a work whose texts nobody tells', () => {
+  const offered = () => tree.root.findAll((node) => /^(narrator|pov)-/.test(String(node.props.testID ?? '')));
+  beforeEach(() => {
+    mockReading = { views: { tidewater: { installments: true, pointOfView: false } } };
+  });
+
+  it('asks nobody who tells a poem, in its sheet or on its card of the Tablero', () => {
+    render('recorrido', 393);
+    press(`unit-${first!.id}`);
+    expect(offered()).toHaveLength(0);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('"Narra"');
+    act(() => tree.unmount());
+    render('tablero', 393);
+    press(`card-${first!.id}`);
+    expect(found(`editing-${first!.id}`).length).toBeGreaterThan(0);
+    expect(offered()).toHaveLength(0);
+  });
+
+  it('says nothing of who tells it under the route of the iPad', () => {
+    render('recorrido', 1180);
+    expect(found(`part-${first!.id}`).length).toBeGreaterThan(0);
+    expect(offered()).toHaveLength(0);
+  });
+});
+
+describe('the outline of another work', () => {
+  const open = (work: string) => {
+    mockParams = { doc: 'outline', work };
+    act(() => (tree ? tree.update(over(<Documento />)) : void (tree = renderer.create(over(<Documento />)))));
+    act(() => void jest.advanceTimersByTime(10));
+  };
+  /** Which of its first four threads are drawn, by the switches that show and hide them. */
+  const drawn = () => [0, 1, 2, 3].filter((at) => found(`line-${at}`).some((node) => node.props.accessibilityState?.checked));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockWidth = 1180;
+    tree = undefined as unknown as renderer.ReactTestRenderer;
+    const other = structuredClone(data) as unknown as { view: { outline: { lines: { root: string }[] } } };
+    other.view.outline.lines.forEach((line, at) => (line.root = `roots/threads/other-${at}.md`));
+    mockOutlines = { mareas: data, sal: other };
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    mockParams = {};
+  });
+
+  it('draws its own threads, whatever she had hidden in the last one, and finds those as she left them', () => {
+    open('mareas');
+    expect(drawn()).toEqual([0, 1, 2, 3]);
+    press('line-1');
+    expect(drawn()).toEqual([0, 2, 3]);
+    open('sal');
+    expect(drawn()).toEqual([0, 1, 2, 3]);
+    open('mareas');
+    expect(drawn()).toEqual([0, 2, 3]);
+  });
+
+  it('has nothing to take back of what she moved in the last one', () => {
+    mockSpace.outlineChange.mockReturnValueOnce(JSON.stringify({ id: first!.id, undo: 'token' }));
+    open('mareas');
+    press('move-in-board');
+    press(`card-${first!.id}`);
+    press('card-down');
+    expect(found('moved')).not.toHaveLength(0);
+    open('sal');
+    expect(found('moved')).toHaveLength(0);
   });
 });

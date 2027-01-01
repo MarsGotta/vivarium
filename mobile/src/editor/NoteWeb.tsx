@@ -5,7 +5,8 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import type { Answer, FromEditor, NoteFailure, NoteShown, Scheme, ToEditor } from '../../editor-web/protocol';
 import { EDITOR_HTML } from '../generated/editor-html';
-import { useLook } from '../lib/look-context';
+import { useLook } from '../space/look-context';
+import { gaveUp } from '../platform/record';
 import { parseFromEditor, scriptFor } from './bridge';
 
 export interface NoteWebHandle {
@@ -81,6 +82,11 @@ export const NoteWeb = forwardRef<NoteWebHandle, Props>(function NoteWeb(props, 
   useEffect(() => send({ type: 'failed', failure }), [failure, send]);
   useEffect(() => send({ type: 'found', mark: found }), [found, send]);
 
+  const answered = (request: number | null, answer: Answer | null) => {
+    waiting.current.get(request ?? 0)?.(answer);
+    waiting.current.delete(request ?? 0);
+  };
+
   const onMessage = (event: WebViewMessageEvent) => {
     const message = parseFromEditor(event.nativeEvent.data);
     if (!message) return;
@@ -93,9 +99,10 @@ export const NoteWeb = forwardRef<NoteWebHandle, Props>(function NoteWeb(props, 
     else if (message.type === 'marks') now.onMarks(message);
     else if (message.type === 'focus') now.onFocus(message.focused);
     else if (message.type === 'retry') now.onRetry();
-    else if (message.type === 'answer') {
-      waiting.current.get(message.request)?.(message.answer);
-      waiting.current.delete(message.request);
+    else if (message.type === 'answer') answered(message.request, message.answer);
+    else if (message.type === 'error') {
+      gaveUp('note-page');
+      answered(message.request, null);
     }
   };
 

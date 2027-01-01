@@ -37,7 +37,6 @@ fn view(space: &Space, document: &str) -> Result<Value, Box<dyn std::error::Erro
     Ok(serde_json::from_str(&space.document_view(
         "tidewater".to_owned(),
         document.to_owned(),
-        "2026-12-15".to_owned(),
     )?)?)
 }
 
@@ -95,7 +94,6 @@ fn it_decides_a_proposal_and_keeps_every_other_byte() -> Tested {
         "zeed.md".to_owned(),
         revision,
         json!({ "kind": "decide", "blockId": block }).to_string(),
-        "2026-12-15".to_owned(),
     )?)?;
     let after = fs::read_to_string(dir.path().join("tidewater/zeed.md"))?;
     assert!(after.contains("(decidido"), "{after}");
@@ -121,7 +119,6 @@ fn it_moves_a_dial_and_refuses_a_view_read_from_other_bytes() -> Tested {
         "tone.md".to_owned(),
         "not-the-revision".to_owned(),
         json!({ "kind": "dial", "blockId": block, "value": 7 }).to_string(),
-        "2026-12-15".to_owned(),
     )?;
     assert!(matches!(stale, ViewChange::Conflict));
     assert!(
@@ -133,7 +130,6 @@ fn it_moves_a_dial_and_refuses_a_view_read_from_other_bytes() -> Tested {
         "tone.md".to_owned(),
         revision,
         json!({ "kind": "dial", "blockId": block, "value": 7 }).to_string(),
-        "2026-12-15".to_owned(),
     )?)?;
     assert!(
         fs::read_to_string(dir.path().join("tidewater/tone.md"))?
@@ -153,7 +149,6 @@ fn tick_the_first_item(space: &Space, guide: &Path) -> Result<String, Box<dyn st
     let after = done(space.guide_view_action(
         revision,
         json!({ "kind": "check", "blockId": list, "item": 1, "checked": true }).to_string(),
-        "2026-12-15".to_owned(),
     )?)?;
     assert!(
         fs::read_to_string(guide)?
@@ -173,7 +168,6 @@ fn settle_the_practice(space: &Space, after: String) -> Tested {
     done(space.guide_view_action(
         after,
         json!({ "kind": "settle", "blockId": now }).to_string(),
-        "2026-12-15".to_owned(),
     )?)?;
     let settled: Value = serde_json::from_str(&space.guide_view()?)?;
     assert_eq!(

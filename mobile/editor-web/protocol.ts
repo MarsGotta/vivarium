@@ -3,10 +3,10 @@
 // `BlockEdit[]` comes out, exactly as the desktop's `open_branch` and `save_branch` carry them. The WebView never sees or makes
 // Markdown: the engine composes it (`compose_markdown` in the bridge), which is what keeps the author's bytes.
 import type { Block, BlockEdit, CommentCard, DraftCursor, CommentEditState, CommentPlacement, CommentRange, MentionMark, MentionParagraph, NormSlip, SpellingParagraph, SpellingResult, TextSettings } from '../../ui/src/engine/bindings';
-import type { InsertId } from '../../ui/src/rules/insert';
+import type { InsertId } from '../../ui/src/rules/writing/insert';
 import type { SpellingTarget } from '../../ui/src/editor/spelling-marks';
-import type { PassagePiece } from '../../ui/src/rules/passage';
-import type { VersionPlace } from '../../ui/src/rules/two-versions';
+import type { PassagePiece } from '../../ui/src/rules/writing/passage';
+import type { VersionPlace } from '../../ui/src/rules/writing/two-versions';
 import type { VersionChoice, VersionWords } from './versions';
 
 export type { PassagePiece, SpellingTarget };
@@ -67,15 +67,20 @@ export interface NoteFailure {
 
 /** What the screen sends to the editor. */
 export type ToEditor =
-  /** Shows a part: the blocks the engine sent for it. Neither an edit nor an undo step. */
-  | { type: 'load'; blocks: Block[]; verse: boolean }
+  /**
+   * Shows a part: the blocks the engine sent for it or, with `over`, hers that no file has yet, `over` being what the engine holds.
+   * Neither an edit nor an undo step. Each text the page is given has a number, `text`, which its answers carry.
+   */
+  | { type: 'load'; text: number; blocks: Block[]; verse: boolean; over?: Block[] }
+  /** The engine read the part again and names its blocks anew: the page takes the names and keeps its text. */
+  | { type: 'renumber'; blocks: Block[] }
   /** Shows a note in place of everything; the messages below about words go to the place she last wrote in. */
   | { type: 'note'; note: NoteShown }
   | { type: 'failed'; failure: NoteFailure | null }
   /** The bulleted list on the selection, or out of it. */
   | { type: 'list' }
   /** The same text as it came from outside: only what differs changes, the caret stays where it is and what is new is marked. */
-  | { type: 'follow'; blocks: Block[] }
+  | { type: 'follow'; text: number; blocks: Block[] }
   /** Asks for the blocks as they stand now; answered with `edits` carrying the same `request`. */
   | { type: 'request'; request: number }
   /** The engine saved these edits: the editor now knows the blocks they name. */
@@ -172,8 +177,8 @@ export type FromEditor =
   | { type: 'loaded'; blocks: number }
   /** The author changed the text; `typed` counts her own edits so far. The blocks follow when she pauses. */
   | { type: 'edit'; typed: number }
-  /** The blocks as they stand, after a pause in typing (`request` is null) or when asked for. */
-  | { type: 'edits'; request: number | null; edits: BlockEdit[]; typed: number; review: CommentEditState }
+  /** The blocks as they stand, after a pause in typing (`request` is null) or when asked for. `text` is the text they are of. */
+  | { type: 'edits'; text: number; request: number | null; edits: BlockEdit[]; typed: number; review: CommentEditState }
   | { type: 'focus'; focused: boolean }
   /** The answer to a question of the screen. */
   | { type: 'answer'; request: number; answer: Answer }
@@ -197,4 +202,5 @@ export type FromEditor =
   | { type: 'spellMenu'; target: SpellingTarget }
   /** What she pressed under the two versions; `refused` when the text does not hold what a box says, and none is drawn. */
   | { type: 'version'; choice: VersionChoice | 'refused' }
-  | { type: 'error'; message: string };
+  /** A message the page could not follow. `request` is the one that waits for an answer, which will not come. */
+  | { type: 'error'; request: number | null; message: string };

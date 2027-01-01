@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, 
 import { KiDivider, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
 import { bookCopy } from '../../copy/book';
 import { es } from '../../copy/es';
-import { BookRequest } from '../../state/book.store';
+import { BookRequest } from '../../state/publishing/book.store';
 import type { WorkSummary } from '../../engine/bindings';
-import { TreeSettingsRequest } from '../../state/tree-settings.request';
-import { TreesStore } from '../../state/trees.store';
+import { TreeSettingsRequest } from '../../state/library/tree-settings.request';
+import { TreesStore } from '../../state/library/trees.store';
 
 let made = 0;
 

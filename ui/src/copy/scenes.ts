@@ -28,7 +28,6 @@ export const scenesCopy = {
     get removeBody() { return say('[=scene:Los dos|Las dos] {=scenes} tienen datos. Al quitar el {=jump} se juntan y se queda con los datos [=scene:del primero|de la primera]; los [=scene:del segundo|de la segunda] se pierden.'); },
     removeConfirm: 'Quitar y juntar',
     cancel: 'Cancelar',
-    close: 'Cerrar',
     get failed() { return say('No se ha podido guardar [=scene:el|la] {=scene}.'); },
     get unsure() { return say('[=unit:El|La] {=unit} ha cambiado desde que escribiste estos datos. Comprueba que son de [=scene:este|esta] {=scene} antes de guardar.'); },
   },

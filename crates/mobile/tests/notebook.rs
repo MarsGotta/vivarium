@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::Value;
-use vivarium_mobile::Space;
+use vivarium_mobile::{Space, pin_clock};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
@@ -30,6 +30,8 @@ fn opened() -> Result<(tempfile::TempDir, Space), Box<dyn std::error::Error>> {
         dir.path(),
     )?;
     let space = Space::open(dir.path().to_string_lossy().into_owned())?;
+    // Every test of this file is on 15 December 2026 at 09:41, one hour east.
+    pin_clock(Some(1_797_324_060), 3_600);
     Ok((dir, space))
 }
 
@@ -94,8 +96,7 @@ fn it_reads_the_calendar_and_the_words_of_a_part() -> Tested {
 #[test]
 fn it_reads_where_we_are_on_the_authors_own_clock() -> Tested {
     let (_dir, space) = opened()?;
-    // 15 December 2026, 09:41 in an offset of one hour east.
-    let view = json(&space.where_we_are_view("tidewater".to_owned(), 1_797_324_060, 3_600)?)?;
+    let view = json(&space.where_we_are_view("tidewater".to_owned())?)?;
     assert_eq!(view["today"]["date"], "2026-12-15");
     assert_eq!(view["plan"]["perDay"], 1);
     assert_eq!(view["plan"]["until"]["day"], 20);

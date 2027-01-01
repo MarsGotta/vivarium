@@ -52,9 +52,9 @@ impl Space {
         self.engine.cancel_book();
     }
 
-    /// Records that she published the work on `day`, with a version of each text.
-    pub fn mark_book_published(&self, work_id: String, day: String) -> Reviewed {
-        reviewed(self.engine.mark_book_published(&work_id, &day))
+    /// Records that she published the work today, with a version of each text.
+    pub fn mark_book_published(&self, work_id: String) -> Reviewed {
+        reviewed(self.engine.mark_book_published(&work_id))
     }
 }
 

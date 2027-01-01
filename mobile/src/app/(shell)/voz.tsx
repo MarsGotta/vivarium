@@ -1,4 +1,4 @@
-import { Voice } from '../../screens/Voice';
+import { Voice } from '../../features/voice/Voice';
 
 export default function Screen() {
   return <Voice />;

@@ -6,7 +6,7 @@ import { artboardRenderer } from '../support/artboard.mjs';
 import { goToReview, pressRead, readingRows, showComments, waitForNotice, waitForRead, waitForText } from '../support/claude-review.mjs';
 import { openConnections, openPart2, withConsistency } from '../support/consistency.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { boards } from '../support/same-words.mjs';
+import { boards, piece } from '../support/same-words.mjs';
 import { eventually } from '../support/ui.mjs';
 
 const PANEL = 'vv-review-panel > *';
@@ -26,7 +26,10 @@ boards('consistency-8, E35 · the part being read', reading({ failure: 'hold-cra
       .find((box) => box.textContent.trim() === 'Corrección').shadowRoot.querySelector('input').click());
     await pressRead(context.browser);
     await eventually(() => readingRows(context.browser), (lines) => /Escritura Claude leyendo…/.test(lines[1]), { message: 'the second reading under way' });
-  }, board: 'EstadosRevision', cell: 'E35 · La IA está leyendo la parte', within: PANEL, least: 9 },
+  }, board: 'EstadosRevision', cell: 'E35 · La IA está leyendo la parte', within: PANEL, least: 9,
+    // Only a blank stands between a reading's name and the model that makes it.
+    pieces: [piece('the model after the name', '.vv-review-line strong + .vv-meta', '[data-chosen] b + .vv-meta', ['after'],
+      ['.vv-review-line strong', '[data-chosen] b'])] },
 ]);
 
 boards('consistency-8, E45 · a contradiction with a root', reading({}), [

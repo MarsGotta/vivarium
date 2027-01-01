@@ -2,7 +2,7 @@
 // are written, whichever screen says them: marking a part published, the Calendar and copying the text among them.
 import { es } from '@ui/copy/es';
 
-import * as phone from '../src/model/copy';
+import * as phone from '../src/copy/copy';
 
 const PLATFORMS = /wattpad|ao3|archive of our own|inkitt|medium\.com|substack|kindle|amazon|wordpress|royal road|tapas/i;
 

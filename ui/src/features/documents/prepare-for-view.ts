@@ -3,10 +3,11 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ParagraphProposal, ReviewStage, ViewDocument, ViewMarksOutcome } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { ConnectionsStore } from '../../state/connections.store';
-import { PracticeStore } from '../../state/practice.store';
-import { ViewMarksStore, viewMarksKey } from '../../state/view-marks.store';
-import { WorkStore } from '../../state/work.store';
+import { ConnectionsStore } from '../../state/team/connections.store';
+import { PracticeStore } from '../../state/voice/practice.store';
+import { ViewMarksStore, viewMarksKey } from '../../state/team/view-marks.store';
+import { EngineWritesStore } from '../../state/writing/engine-writes.store';
+import { EditorSessionStore } from '../../state/writing/editor-session.store';
 import { ParagraphProposalCard } from './paragraph-proposal-card';
 import { Waits } from '../../shared/waits';
 import { Thinking } from '../../shared/thinking';
@@ -37,7 +38,8 @@ export class PrepareForView {
   readonly accepted = output<void>();
 
   private readonly engine = inject(Engine);
-  private readonly work = inject(WorkStore);
+  private readonly writes = inject(EngineWritesStore);
+  private readonly session = inject(EditorSessionStore);
   private readonly practice = inject(PracticeStore);
   protected readonly copy = es.viewMarks;
   protected readonly connected = inject(ConnectionsStore).anyConnected;
@@ -78,7 +80,7 @@ export class PrepareForView {
     });
     // A save of the document may put what waits out of date, or mark what had no mark: both are read again when one lands.
     effect(() => {
-      this.work.savedSerial();
+      this.session.savedSerial();
       this.practice.view();
       untracked(() => {
         if (!this.busy()) void this.refresh();
@@ -92,11 +94,14 @@ export class PrepareForView {
     const ticket = ++this.asked;
     if (!document) return;
     try {
-      const [reading, proposals] = await Promise.all([this.engine.viewMarksReading(document), this.engine.paragraphProposals(document)]);
+      const waiting = this.engine.paragraphProposals(document).catch(() => null);
+      const [reading, proposals] = await Promise.all([this.engine.viewMarksReading(document), waiting]);
       if (ticket !== this.asked) return;
       this.unmarked.set(reading.unmarked);
       // The examples of the Tono's heads wait on their cards; here only the marks.
-      this.proposals.set(proposals.filter((proposal) => proposal.kind === 'marks'));
+      this.proposals.set((proposals ?? []).filter((proposal) => proposal.kind === 'marks'));
+      // What waits is there and cannot be read: it is said, never shown as nothing waiting.
+      if (!proposals) this.note.set(this.copy.unreadable);
     } catch {
       if (ticket === this.asked) this.proposals.set([]);
     }
@@ -140,11 +145,9 @@ export class PrepareForView {
     if (!document || this.busy() || proposal.stale) return;
     this.busy.set(true);
     try {
-      const done = await this.saved(document, () => this.engine.acceptParagraphProposal(document, proposal.id));
-      if (done) {
-        this.note.set('');
-        this.accepted.emit();
-      }
+      const done = await this.saved(document, () => this.marks.accept(document, proposal.id));
+      this.note.set(done ? '' : this.copy.acceptFailed);
+      if (done) this.accepted.emit();
     } catch {
       this.note.set(this.copy.acceptFailed);
     }
@@ -157,7 +160,7 @@ export class PrepareForView {
     if (!document || this.busy()) return;
     this.busy.set(true);
     try {
-      await this.engine.dismissParagraphProposal(document, proposal.id);
+      await this.marks.dismiss(document, proposal.id);
       this.note.set('');
     } catch {
       this.note.set(this.copy.dismissFailed);
@@ -168,6 +171,6 @@ export class PrepareForView {
 
   /** Writes through the engine with what the editor holds saved first, and the document read again after. */
   private saved(document: ViewDocument, change: () => Promise<void>): Promise<boolean> {
-    return document.kind === 'work' ? this.work.changeSavedPart(document.id, change) : this.practice.changeSaved(change);
+    return document.kind === 'work' ? this.writes.changeSavedPart(document.id, change) : this.practice.changeSaved(change);
   }
 }

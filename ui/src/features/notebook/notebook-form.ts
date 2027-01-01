@@ -1,5 +1,5 @@
 import type { EntryMedia, NotebookEdit, NotebookEntry } from '../../engine/bindings';
-import { titleOf } from './notebook-rules';
+import { titleOf } from '../../rules/notebook/entries';
 
 /** What the form of an entry holds, field by field. */
 export interface EntryValues {

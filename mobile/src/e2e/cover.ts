@@ -4,9 +4,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { useEffect, useRef } from 'react';
 
-import { pathOfUri } from '../model/bring-in';
-import type { Picked } from '../lib/cover-sources';
-import type { CoverController } from '../review/use-cover';
+import { pathOfUri } from '../platform/file-names';
+import type { Picked } from '../features/writing/cover-sources';
+import type { CoverController } from '../features/writing/use-cover';
 
 /** How long a step is given to be seen and saved before the next. */
 const BETWEEN_MS = 2500;

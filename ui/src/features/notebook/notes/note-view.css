@@ -12,6 +12,11 @@ vv-note-text ::ng-deep .vv-prose p { margin: 0 0 12px; }
 vv-note-text ::ng-deep .vv-prose :is(ul, ol) { margin: 0 0 12px; padding-left: 22px; }
 vv-note-text ::ng-deep .vv-prose li { margin: 0 0 4px; }
 vv-note-text ::ng-deep .vv-prose li p { margin: 0; }
+vv-note-text ::ng-deep .vv-prose strong { font-weight: 600; }
+/* A quote stands upright here, with a thinner line than in a part (Notas); a notice keeps its own look. */
+vv-note-text ::ng-deep .vv-prose blockquote:not([data-notice]) { margin: 0 0 var(--vv-s3); border-left-width: 2px; font-style: normal; }
+vv-note-text ::ng-deep .vv-prose blockquote:not([data-notice]) em { font-style: italic; }
+vv-note-text ::ng-deep .vv-prose blockquote > :last-child { margin-bottom: 0; }
 .plain ::ng-deep .vv-prose { min-height: 120px; }
 
 /* A saved conversation (vv-talk): her questions at the right on a ground, the answers at the left with none. */
@@ -22,6 +27,8 @@ vv-note-text ::ng-deep .vv-prose li p { margin: 0; }
 .mine { align-self: flex-end; max-width: 78%; min-width: 120px; }
 .mine small { text-align: right; }
 .mine vv-note-text { padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: var(--vv-sunk); }
+/* The proposal is part of the answer: eight points under its words, not as far as the next question. */
+.message:not(.mine) + .proposal { margin-top: -10px; }
 .proposal { padding: 10px 12px; border: 1px solid var(--vv-line); border-radius: 10px; }
 .proposal small { margin-bottom: 2px; font-weight: 400; }
 .proposal vv-note-text { --vv-prose-size: calc(17px * var(--vv-text-scale, 1)); --vv-prose-leading: calc(26px * var(--vv-text-scale, 1)); --vv-text-font: var(--vv-font-prose); }

@@ -1,0 +1,31 @@
+<dialog #modal role="dialog" [attr.aria-label]="title()" [attr.data-branch-dialog]="dialog().kind" (cancel)="close($event)">
+  <h2>{{ title() }}</h2>
+  @if (dialog().kind === 'archive') {
+    <span class="body">{{ archive.body }}</span>
+  } @else if (dialog().kind === 'delete') {
+    <span class="body">{{ deleteBody() }}</span>
+    @if (holds(); as held) {
+      <span class="body" data-holds>{{ held }}</span>
+    }
+  } @else if (dialog().kind === 'type') {
+    <ki-select [label]="typed_.field" size="sm" [value]="pickedType()" [disabled]="busy()" (change)="chooseType($event)">
+      <ki-option value="">{{ typed_.none }}</ki-option>
+      @for (kind of types(); track kind.id) {
+        <ki-option [value]="kind.id">{{ kind.label }}</ki-option>
+      }
+    </ki-select>
+    <span class="vv-meta">{{ typed_.hint }}</span>
+  } @else {
+    <ki-input [attr.label]="dialog().kind === 'rename' ? rename.field : named.field" [label]="dialog().kind === 'rename' ? rename.field : named.field"
+      [value]="initial()" [placeholder]="dialog().kind === 'rename' ? label() : ''" size="sm" [disabled]="busy()"
+      (input)="typed($event)" (keydown.enter)="confirm()" />
+    <span class="vv-meta">{{ hint() }}</span>
+  }
+  @if (problem(); as message) {
+    <span class="vv-meta" role="status">{{ message }}</span>
+  }
+  <div class="actions">
+    <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="close()">{{ dialog().kind === 'rename' ? rename.cancel : dialog().kind === 'archive' ? archive.cancel : dialog().kind === 'delete' ? remove.cancel : dialog().kind === 'type' ? typed_.cancel : named.cancel }}</ki-button>
+    <ki-button variant="primary" [attr.tone]="dialog().kind === 'delete' ? 'danger' : null" size="sm" [disabled]="!canSave()" [waits]="busy()" (click)="confirm()">{{ dialog().kind === 'rename' ? rename.save : dialog().kind === 'archive' ? archive.confirm : dialog().kind === 'delete' ? remove.confirm : dialog().kind === 'type' ? typed_.save : named.save }}</ki-button>
+  </div>
+</dialog>

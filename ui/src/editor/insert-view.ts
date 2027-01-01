@@ -2,7 +2,7 @@
 // preview beside it, and the two lists of a view of the roots. It draws and reports; the editor keeps the focus all the time.
 import type { EditorView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { type InsertMenu, type InsertRow, type InsertSection } from '../rules/insert';
+import { type InsertMenu, type InsertRow, type InsertSection } from '../rules/writing/insert';
 import type { RootKind, RootsStep } from './insert-state';
 
 const copy = es.insert;

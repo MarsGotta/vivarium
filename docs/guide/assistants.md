@@ -12,7 +12,7 @@ The technical side is in [Assistants](../assistants.md).
 
 1. Open «Ajustes» › «Conexiones» (connections).
 2. Press «Conectar» on Claude or on Codex. Sign in in your browser. The card says «Conectada».
-3. To stop using one, press «Desconectar».
+3. To stop using Claude, press «Desconectar». Codex has no such button.
 
 With no connection the panel says «Escribes sin IA» (you are writing without AI).
 
@@ -51,11 +51,11 @@ What the AI finds arrives as comments. On each, «Aceptar», «Rechazar» (with 
 1. Press ⌥⌘B or «Pedir borrador» (ask for a draft).
 2. If you like, say what it should move («Qué tiene que mover»).
 3. The draft appears apart from your text, with what it moves, what it made up and what it decided without asking.
-4. Edit it there, then «Aceptar» to insert it where the cursor is, «Pedir otra versión» (another one) or «Descartar». A discarded draft is kept in Versions.
+4. Edit it there, then «Aceptar» to insert it where the cursor was when you asked for it, «Pedir otra versión» (another one) or «Descartar». A discarded draft is kept in Versions.
 
 ## Second reading
 
-With «Segunda lectura antes de aprobar» on, in «Ajustes» › «Modelos y salud», another model reads a part before you approve it, without knowing how it was written. It only leaves comments. You can «Parar» (stop), «Aprobar sin esperar» (approve without waiting), «Aprobar» or «Seguir en borrador» (stay in draft). With only one model connected, it reads in a new conversation.
+With «Segunda lectura antes de aprobar» on, in «Ajustes» › «Modelos y salud», another model reads a part before you approve it, without knowing how it was written. It only leaves comments. You can «Parar» (stop), «Aprobar sin esperar» (approve without waiting), «Aprobar» or «Seguir en borrador» (stay in draft). With only one model connected, it reads in a new conversation. A remark of its that proposes no change is answered on its own card: «Resuelto» (settled), «No me convence» (not convinced) or «Responder» (reply).
 
 ## Closing a cycle
 
@@ -75,7 +75,7 @@ Proposals about the team itself wait in «Por revisar» (to review).
 
 ## Models and effort
 
-In «Ajustes» › «Modelos y salud», choose a model and an effort, from «Bajo» (low) upwards, for each task: chat, drafts, reviews, closing, importing and more. «Predeterminado» is the default. The chat has its own selector for one conversation.
+In «Ajustes» › «Modelos y salud», choose a model and an effort, from «Bajo» (low) upwards, for each task: chat, drafts, reviews, closing, importing and more. «Predeterminado» is the default. While Codex is not connected, Claude does the tasks you gave to Codex. The chat has its own selector for one conversation.
 
 ## What they read, and how to keep something from them
 

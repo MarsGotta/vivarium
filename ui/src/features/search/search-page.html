@@ -14,7 +14,7 @@
     @if (filters().length) {
       <div class="chips">
         @for (chip of filters(); track chip.filter) {
-          <button type="button" class="vv-chip" [attr.data-filter]="chip.filter ?? 'all'" [attr.aria-pressed]="store.filter() === chip.filter" (click)="store.filter.set(chip.filter)">{{ chip.label }}</button>
+          <button type="button" class="vv-chip" [attr.data-filter]="chip.filter ?? 'all'" [attr.aria-pressed]="store.filter() === chip.filter" (click)="store.filterBy(chip.filter)">{{ chip.label }}</button>
         }
       </div>
     }

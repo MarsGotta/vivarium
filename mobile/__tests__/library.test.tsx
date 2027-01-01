@@ -9,12 +9,12 @@ import { tokens as progress } from '@kimen/react-native/theme/onmars/ki-progress
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { library } from '../src/model/copy';
-import { askToTrash, stayedBecause } from '../src/model/library-client';
-import { offered, shelfOf } from '../src/model/library';
-import { worksOf, parseStatus } from '../src/model/payload';
-import type { Reading } from '../src/model/reading';
-import { Library } from '../src/screens/Library';
+import { library } from '../src/copy/copy';
+import { askToTrash, stayedBecause } from '../src/features/library/library-client';
+import { offered, shelfOf } from '../src/features/library/library-model';
+import { worksOf, parseStatus } from '../src/platform/payload';
+import type { Reading } from '../src/space/reading';
+import { Library } from '../src/features/library/Library';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import offers from './payloads/folder-offers.json';
 import status from './payloads/space-status.json';
@@ -23,7 +23,6 @@ let mockWidth = 393;
 let mockReading: Reading;
 let mockOrder = 'recent';
 const mockPush = jest.fn();
-const mockReload = jest.fn();
 const mockTrash = jest.fn<Promise<string>, [unknown, string]>();
 let mockLinks: readonly unknown[] | null = [{}];
 const mockSpace = {
@@ -38,10 +37,10 @@ const mockSpace = {
   trashTreeOnMac: (link: unknown, id: string) => mockTrash(link, id),
   newTreeOptions: () => JSON.stringify({ kinds: [], drafts: [] }),
 };
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: mockReading, failure: null, choose: jest.fn(), reload: mockReload }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
-jest.mock('../src/lib/mac-links', () => ({ linksFor: () => Promise.resolve(mockLinks) }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] }, running: false, progress: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: mockReading, failure: null, choose: jest.fn() }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/features/phone/mac-links', () => ({ linksFor: () => Promise.resolve(mockLinks) }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] }, running: false, progress: null }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args) } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -207,7 +206,6 @@ describe('E79: putting a tree away, and deleting it', () => {
     expect(mockTrash).toHaveBeenCalledWith({}, 'cuentos');
     expect(has('removal-dialog')).toBe(false);
     expect(words()).toContain('«Cuentos» está en la Papelera');
-    expect(mockReload).toHaveBeenCalled();
   });
 
   it('without the Mac says why and changes nothing', async () => {

@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { WorkSummary } from '../../engine/bindings';
-import { archivedLine, treeLine } from '../../rules/library';
-import { TreesStore } from '../../state/trees.store';
+import { archivedLine, treeLine } from '../../rules/library/library';
+import { TreesStore } from '../../state/library/trees.store';
 
 /** «Archivados»: the trees the author put away, which stay whole in their folders (BibliotecaArchivados). */
 @Component({

@@ -1,15 +1,18 @@
-import { treeInProgress, unitCounts, unitOf } from '../src/model/library';
+import { unitCounts, unitOf } from '../src/features/library/library-model';
+import { treeInProgress } from '../src/space/trees';
 import {
   authorOf,
   parseResume,
   parseStatus,
   parseWork,
   worksOf,
+  type BranchNode,
   type SpaceStatus,
   type WorkView,
-} from '../src/model/payload';
-import { ancestorsOf, headingOf, openAtStart, ramasModel, visibleRows } from '../src/model/ramas';
-import { readSpace } from '../src/model/reading';
+} from '../src/platform/payload';
+import { ancestorsOf } from '@ui/rules/tree/tree';
+import { headingOf, openAtStart, ramasModel, visibleRows } from '../src/features/tree/ramas';
+import { readSpace } from '../src/space/reading';
 import status from './payloads/space-status.json';
 import cuentos from './payloads/work-cuentos.json';
 import cuentosResume from './payloads/resume-cuentos.json';
@@ -21,7 +24,6 @@ const space = parseStatus(JSON.stringify(status));
 const tide: WorkView = parseWork(JSON.stringify(tidewater));
 const stories: WorkView = parseWork(JSON.stringify(cuentos));
 const tideResume = parseResume(JSON.stringify(tidewaterResume));
-const storiesResume = parseResume(JSON.stringify(cuentosResume));
 
 describe('the space as the bridge sends it', () => {
   it('reads the works and the author as the Mac does', () => {
@@ -88,21 +90,21 @@ describe('Ramas', () => {
     expect(closed.map((row) => row.label)).toEqual(['1 · Primera marea', '2 · El pregón', '3 · La fiesta', '4 · El temporal']);
     const open = openAtStart(tide.nodes, tideResume);
     const rows = visibleRows(tide.nodes, open, unitOf(tide));
-    expect(rows.map((row) => row.label).slice(-3)).toEqual(['4 · El temporal', 'Capítulo 7', 'Parte (I)']);
+    expect(rows.map((row) => row.label).slice(-3)).toEqual(['Parte (I)', 'Capítulo 6', '4 · El temporal']);
   });
 
   it('says a state for a leaf and a count for a closed branch, and draws the open outermost one in bold', () => {
     const rows = visibleRows(tide.nodes, openAtStart(tide.nodes, tideResume), unitOf(tide));
     const byLabel = (label: string) => rows.find((row) => row.label === label);
     expect(byLabel('1 · Primera marea')).toMatchObject({ meta: '3 partes', container: true, open: false, strong: false });
-    expect(byLabel('4 · El temporal')).toMatchObject({ meta: null, open: true, strong: true });
+    expect(byLabel('3 · La fiesta')).toMatchObject({ meta: null, open: true, strong: true });
     expect(byLabel('Parte (I)')).toMatchObject({ meta: 'borrador', container: false });
   });
 
   it('shows the follow card and the heading from the payloads', () => {
     const model = ramasModel(tide, summary, tideResume, openAtStart(tide.nodes, tideResume));
     expect(model.title).toBe('Tidewater');
-    expect(model.follow).toMatchObject({ eyebrow: 'Sigues con', title: 'Capítulo 7 (I)', line: null });
+    expect(model.follow).toMatchObject({ eyebrow: 'Sigues con', title: 'Capítulo 5 (I)', line: '14 de diciembre. Falta decidir si Marta ya sabe lo de las cartas.' });
     expect(model.heading).toBe('Episodios y partes');
     expect(headingOf(stories)).toBe('Textos');
   });
@@ -133,9 +135,18 @@ describe('Ramas', () => {
     expect(visibleRows(tide.nodes, new Set(), unitOf(tide)).some((row) => row.waits)).toBe(false);
   });
 
+  it('says the state of each part as the Mac does: with its day it is an approved part (P16)', () => {
+    const part = 'branches/ep1-first-tide/ch-01-nora/part-1.md';
+    const said = (status: BranchNode['status']) =>
+      visibleRows(tide.nodes.map((node) => (node.id === part ? { ...node, status } : node)), new Set(ancestorsOf(tide.nodes, part)), unitOf(tide)).find((row) => row.id === part)?.meta;
+    expect([said('draft'), said('approved'), said('scheduled'), said('published'), said('empty')]).toEqual(['borrador', 'aprobada', 'aprobada', 'publicada', null]);
+  });
+
   it('says a branch that holds nothing is still to write', () => {
-    const empty = tide.nodes.map((node) => (node.label === 'Capítulo 7' ? { ...node, container: true } : node));
-    const trimmed = empty.filter((node) => node.parentId !== empty.find((other) => other.label === 'Capítulo 7')?.id);
+    const last = tide.nodes.find((node) => node.label === '4 · El temporal')?.id;
+    const chapters = new Set(tide.nodes.filter((node) => node.parentId === last).map((node) => node.id));
+    const empty = tide.nodes.map((node) => (chapters.has(node.id) ? { ...node, container: true } : node));
+    const trimmed = empty.filter((node) => !chapters.has(node.parentId ?? ''));
     const rows = visibleRows(trimmed, openAtStart(trimmed, null), unitOf(tide));
     expect(rows.find((row) => row.label === '4 · El temporal')?.meta).toBe('por escribir');
   });

@@ -1,22 +1,27 @@
 // What phase 2 of the agent layer added, against the artboards that draw it, in the light and the dark appearance:
 // the memory panel's two new rows, the review tray, the calm offer and the root's context menu.
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { artboardRenderer } from '../support/artboard.mjs';
-import { cardSignature, contextGroup, offerSignature, teamSignature } from '../support/agent-memory-design.mjs';
+import { cardSignature, contextGroup, contextRows, offerSignature, teamSignature } from '../support/agent-memory-design.mjs';
 import {
   clickIn, conversationId, openMemory, openTrayFromChat, pressInCard, waitForCards, withTeam,
 } from '../support/agent-memory.mjs';
 import { sendChat } from '../support/chat.mjs';
 import { waitForText } from '../support/claude-review.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
-import { inRootActions } from '../support/root-actions.mjs';
+import { IRIS, THEO, inRootActions } from '../support/root-actions.mjs';
+import { brokenWords } from '../support/same-measures.mjs';
 import { openSection } from '../support/settings.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
 import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 const MODES = [['light', ''], ['dark', 'Oscuro']];
+/** PorRevisar was drawn on a day of December, and its cards say so. */
+const DECEMBER = { VIVARIUM_DEBUG_NOW: '2026-12-14T18:00:00Z' };
 const CARD = { title: '.tr-title', label: '.tr-label', block: '.tr-block', actions: '.tr-actions' };
 const APP_CARD = { title: '.name', label: '.label', block: '.block', actions: '.actions' };
 const card = `(${cardSignature.toString()})`;
@@ -25,6 +30,15 @@ const offer = `(${offerSignature.toString()})`;
 /** The line that answers a press: its words and how it is set. */
 const status = `(${(root) => { const line = root.querySelector('[role="status"]'); if (!line) return ['']; const style = getComputedStyle(line); return [line.textContent.replace(/\s+/g, ' ').trim(), style.fontSize, style.color]; }})`;
 const group = `(${contextGroup.toString()})`;
+const labelled = `(${contextRows.toString()})`;
+
+/** Two roots whose files already say how they go to the team, as a work opens. */
+const keptFromBefore = (space) => {
+  for (const [file, context] of [[IRIS, 'always'], [THEO, 'never']]) {
+    const source = readFileSync(path.join(space, file), 'utf8');
+    writeFileSync(path.join(space, file), source.replace('type: Character', `type: Character\nx-vivarium-context: ${context}`));
+  }
+};
 
 /** The artboard, rendered, and a function that evaluates a script on it. */
 async function drawn(prefix, name, height = 3000) {
@@ -43,7 +57,7 @@ for (const [appearance, prefix] of MODES) {
     const board = await drawn(prefix, 'PorRevisar');
     try {
       const expected = await board.evaluate(`(${card})(document.querySelectorAll('.tr-card')[0], ${JSON.stringify(CARD)})`);
-      await withTeam({ review: 'chat-memory', appearance }, async (browser) => {
+      await withTeam({ review: 'chat-memory', appearance, env: DECEMBER }, async (browser) => {
         await sizeViewport(browser, 1440, 900);
         await proposeOne(browser);
         await openTrayFromChat(browser);
@@ -61,7 +75,7 @@ for (const [appearance, prefix] of MODES) {
     try {
       const cards = `[...document.querySelectorAll('.tr-card')].find((item) => item.querySelector('ki-textarea'))`;
       const expected = await board.evaluate(`(${card})(${cards}, ${JSON.stringify(CARD)})`);
-      await withTeam({ review: 'chat-memory', appearance }, async (browser) => {
+      await withTeam({ review: 'chat-memory', appearance, env: DECEMBER }, async (browser) => {
         await sizeViewport(browser, 1440, 900);
         await proposeOne(browser);
         await openTrayFromChat(browser);
@@ -87,6 +101,10 @@ for (const [appearance, prefix] of MODES) {
         await eventually(() => browser.execute(() => document.querySelector('vv-memory-team')?.textContent ?? ''), (text) => text.includes('por revisar cuando quieras'), { message: 'the tray said in the panel' });
         const shown = await browser.execute(`return (${team})(document.querySelector('vv-memory-team'))`);
         assert.deepEqual(shown, expected);
+        await sizeViewport(browser, 960, 600);
+        await eventually(() => browser.execute(() => { document.querySelector('.panel-toggle')?.click(); return document.querySelector('vv-memory-panel')?.checkVisibility() ?? false; }), Boolean, { message: 'the memory in the narrowest window' });
+        assert.deepEqual(await browser.execute(brokenWords, 'vv-memory-panel ki-button'), [], 'no button is broken in two lines there');
+        assert.equal(await browser.execute(() => { const name = document.querySelector('vv-memory-panel .title'); return name.scrollWidth > name.clientWidth; }), false, 'nor the name of the panel cut');
       });
     } finally {
       await board.close();
@@ -150,6 +168,26 @@ for (const [appearance, prefix] of MODES) {
         const shown = await browser.execute(`return (${group})([...document.querySelectorAll('.vv-menu[role="menu"]')].find((item) => item.textContent.includes('Renombrar…')))`);
         assert.deepEqual(shown, expected);
       }, { appearance });
+    } finally {
+      await board.close();
+    }
+  });
+
+  test(`agentmemory-4 · a root sent every turn or never says so in its row and its menu, as EstadosContextoRaiz draws it, in ${appearance}`, async () => {
+    const board = await drawn(prefix, 'EstadosContextoRaiz');
+    try {
+      const expected = await board.evaluate(`(${labelled})([...document.querySelectorAll('.st-frame > .vv-row')])`);
+      await inRootActions(async ({ browser }) => {
+        await sizeViewport(browser, 1440, 900);
+        const shown = () => browser.execute(`return (${labelled})([...document.querySelectorAll('.root-row')])`);
+        await eventually(shown, (rows) => rows.length === expected.length, { message: 'the labels of the rows' }).catch(() => undefined);
+        assert.deepEqual(await shown(), expected);
+        // Neither page has been opened: what the menu ticks is what the file says.
+        await browser.execute(() => [...document.querySelectorAll('.root-row')].find((row) => row.querySelector('.root-row-name').textContent.trim() === 'Theo')
+          .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+        const checked = () => browser.execute(() => [...document.querySelectorAll('.root-context [role="menuitemradio"]')].map((item) => item.getAttribute('aria-checked')));
+        assert.deepEqual(await eventually(checked, (items) => items.length === 3, { message: 'the three ways' }), ['false', 'false', 'true']);
+      }, { appearance, prepare: keptFromBefore });
     } finally {
       await board.close();
     }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { KiButton, KiIcon, KiIconButton, KiInput, KiSwitch } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { NormKind } from '../../engine/bindings';
-import { SpellingStore } from '../../state/spelling.store';
+import { SpellingStore } from '../../state/language/spelling.store';
 import { Waits } from '../../shared/waits';
 import { Wait } from '../../shared/wait';
 

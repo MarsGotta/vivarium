@@ -1,7 +1,10 @@
-import { EngineError } from './client';
+import { EngineError } from './error';
 
 /** The most a file may weigh to be copied in beside a document: the engine's own limit, so a refusal is the same wherever it is made. */
 export const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+
+/** The most a file may weigh to be added as material, which is the engine's limit too. */
+export const MAX_MATERIAL_BYTES = 500 * 1024 * 1024;
 
 /**
  * The bytes of a file the author chose or dropped, to be copied in. A file over the limit is refused at once, from its size, before a

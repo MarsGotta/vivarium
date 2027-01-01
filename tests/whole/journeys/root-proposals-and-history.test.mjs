@@ -43,6 +43,19 @@ test('pending-2, history-1 · accepting on the root is accepting in the chat: th
   }, { prepare: (space) => { seeded = seedProposals(space); } });
 });
 
+test('pending-2, E16 · a proposal accepted right after typing in the root leaves the words and the field, with no question', () => inRootActions(async ({ browser, space }) => {
+  await openRoot(browser, 'Nora Vance');
+  await eventually(() => strips(browser), (items) => items.length === 2);
+  await page(browser, 'caret', 0, 'end');
+  await browser.execute(() => {
+    document.execCommand('insertText', false, ' Nadie miraba.');
+    document.querySelector('vv-root-pane .strip ki-button').click();
+  });
+  await eventually(() => text(space, NORA), (source) => source.includes('Custodia el puerto') && source.includes('Nadie miraba.'), { message: 'the field and her words' });
+  await eventually(() => strips(browser), (items) => items.length === 1, { message: 'only the undecided one is left' });
+  assert.equal(await browser.execute(() => document.querySelector('vv-root-pane ki-alert')), null);
+}, { prepare: seedProposals }));
+
 test('pending-3 · rejecting on the root changes no file of the author', () => {
   let seeded;
   return inRootActions(async ({ browser, space }) => {

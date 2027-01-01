@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use vivarium_mobile::{Reviewed, Space};
+use vivarium_mobile::{MobileError, PartView, Reviewed, SaveOutcome, Space, pin_clock};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
@@ -154,6 +154,107 @@ fn e153_a_level_is_taken_away_with_its_names_in_a_note_and_taken_back() -> Teste
     Ok(())
 }
 
+/// The path of each topic, as what waits on the phone for a text is kept.
+fn topics(opened: &Opened) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let ids = opened.branches("tema")?;
+    Ok(ids.iter().map(|id| format!("{WORK}/{id}")).collect())
+}
+
+/// Runs `change` and checks that the moves the phone is told of lead from where each topic was to where it is, one move after
+/// another. Returns how many times something had been told to look before it.
+fn told_where(
+    opened: &Opened,
+    change: impl FnOnce() -> Result<Reviewed, MobileError>,
+) -> Result<u64, Box<dyn std::error::Error>> {
+    opened.space.take_moved()?;
+    let (seen, was) = (opened.space.arrivals(), topics(opened)?);
+    done(change()?)?;
+    let moved: Vec<(String, String)> = serde_json::from_str(&opened.space.take_moved()?)?;
+    let followed = |path: &String| {
+        moved.iter().fold(
+            path.clone(),
+            |path, (from, to)| {
+                if path == *from { to.clone() } else { path }
+            },
+        )
+    };
+    let is = topics(opened)?;
+    assert_ne!(was, is);
+    assert_eq!(was.iter().map(followed).collect::<Vec<_>>(), is);
+    Ok(seen)
+}
+
+/// What waits on the phone for a text is kept by its path: a change of levels moves the files, so the phone is told where to.
+#[test]
+fn e153_the_phone_is_told_where_a_change_of_levels_took_each_text() -> Tested {
+    let opened = opened()?;
+    let block = top_level(&opened)?;
+    let take = |id: String| Ok(opened.space.remove_level(WORK.into(), id, "Nombres".into()));
+
+    let seen = told_where(&opened, || take(block))?;
+    assert_ne!(
+        opened.space.arrivals(),
+        seen,
+        "the screens are not told to look"
+    );
+    told_where(&opened, || Ok(opened.space.undo_level(WORK.into())))?;
+
+    let block = top_level(&opened)?;
+    told_where(&opened, || take(block))?;
+    let over = level("Parte", "Partes").to_string();
+    told_where(&opened, || opened.space.add_level(WORK.into(), over))?;
+    Ok(())
+}
+
+/// Where the engine holds the part of the writing screen, which saves what she types there from then on.
+fn held_at(opened: &Opened, view: &PartView) -> Result<String, Box<dyn std::error::Error>> {
+    let place: Value = serde_json::from_str(&opened.space.open_place().ok_or("none open")?)?;
+    let part = place["part"].as_str().ok_or("no part")?.to_owned();
+    let (blocks, revision) = (view.blocks_json.clone(), view.revision.clone());
+    let saved = opened
+        .space
+        .save_part(WORK.into(), part.clone(), blocks, revision, false, None)?;
+    assert!(matches!(saved, SaveOutcome::Saved { .. }), "{saved:?}");
+    Ok(part)
+}
+
+/// The second topic, opened on the writing screen, which stays mounted while she changes the tree and asks the engine where its
+/// part went.
+fn writing(opened: &Opened) -> Result<(String, PartView), Box<dyn std::error::Error>> {
+    let topic = opened.branches("tema")?.remove(1);
+    let view = opened.space.open_part(WORK.into(), topic.clone())?;
+    Ok((topic, view))
+}
+
+#[test]
+fn the_part_on_the_writing_screen_goes_where_a_change_of_levels_takes_it() -> Tested {
+    let opened = opened()?;
+    let block = top_level(&opened)?;
+    let (topic, view) = writing(&opened)?;
+
+    done(
+        opened
+            .space
+            .remove_level(WORK.into(), block, "Nombres".into()),
+    )?;
+    let moved = held_at(&opened, &view)?;
+    assert_ne!(moved, topic);
+    assert_eq!(moved, opened.branches("tema")?.remove(1));
+    done(opened.space.undo_level(WORK.into()))?;
+    assert_eq!(held_at(&opened, &view)?, topic);
+    Ok(())
+}
+
+#[test]
+fn the_part_on_the_writing_screen_goes_into_the_folder_a_branch_added_inside_it_makes() -> Tested {
+    let opened = opened()?;
+    let (topic, view) = writing(&opened)?;
+    added(&opened, Some(&topic), "n2")?;
+    let folder = held_at(&opened, &view)?;
+    assert!(folder.ends_with("/branch.md"), "{folder}");
+    Ok(())
+}
+
 #[test]
 fn e152_another_species_keeps_the_levels_and_the_words_written() -> Tested {
     let opened = opened()?;
@@ -230,11 +331,7 @@ fn e157_an_approved_topic_is_unlocked_by_asking_and_the_unlock_is_written_down()
     let opened = opened()?;
     let topic = two_approved(&opened)?.remove(0);
     assert!(opened.space.open_part(WORK.into(), topic.clone())?.locked);
-    done(
-        opened
-            .space
-            .unlock_part(WORK.into(), topic.clone(), "2026-12-28".into()),
-    )?;
+    done(opened.space.unlock_part(WORK.into(), topic.clone()))?;
     assert!(!opened.space.open_part(WORK.into(), topic)?.locked);
     Ok(())
 }
@@ -272,9 +369,9 @@ async fn e157_the_published_work_says_what_changed() -> Tested {
     let opened = opened()?;
     let topics = two_approved(&opened)?;
     saved_book(&opened, false).await?;
-    let marked = opened
-        .space
-        .mark_book_published(WORK.into(), "2026-03-03".into());
+    pin_clock(Some(1_772_539_200), 0); // 3 March 2026
+    let marked = opened.space.mark_book_published(WORK.into());
+    pin_clock(None, 0);
     done(marked)?;
     let record = opened.file(".vivarium/publication.json")?;
     assert!(record.contains("2026-03-03"));

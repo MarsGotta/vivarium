@@ -150,7 +150,7 @@ test('chat-window-5 · a conversation goes only after she says so, and can come 
     await eventually(() => existsSync(file), (there) => !there, { message: 'the file gone' });
     await seenWhole(browser, ({ list }) => !list.includes('La noche del faro'), 'out of the list');
     await eventually(() => browser.execute(() => {
-      const action = document.querySelector('vv-applied-notice ki-toast ki-button');
+      const action = document.querySelector('vv-notices ki-toast ki-button');
       action?.shadowRoot.querySelector('button').click();
       return Boolean(action);
     }), Boolean, { message: '«Deshacer»' });
@@ -178,7 +178,7 @@ test('chat-window-7 · a new conversation offers where to begin, in the words of
     await clickWhole(browser, 'Nueva conversación');
     const fresh = await seenWhole(browser, ({ welcome }) => welcome !== null, 'a new conversation');
     assert.equal(fresh.welcome, '¿En qué pensamos?');
-    assert.deepEqual(fresh.starters, ['¿Cómo sigo desde Capítulo 5 (II)?', 'Repasa el plan del episodio 3', '¿Qué hilos he dejado abiertos?']);
+    assert.deepEqual(fresh.starters, ['¿Cómo sigo desde 5 (II)?', 'Repasa el plan del episodio 3', '¿Qué hilos he dejado abiertos?']);
     await clickWhole(browser, '¿Qué hilos he dejado abiertos?');
     await seenWhole(browser, ({ draft, writing }) => draft === '¿Qué hilos he dejado abiertos?' && writing, 'the question in the field, not sent');
     assert.equal(readdirSync(path.join(space, CONVERSATIONS)).length, 4);
@@ -192,7 +192,7 @@ test('chat-window-7 · a new conversation offers where to begin, in the words of
 test('chat-window-8 · taking the part off makes the question about the whole work, until another part is opened', () =>
   withConversations({ rows: [] }, async (browser, { space, claude }) => {
     const first = await enlarge(browser);
-    assert.match(first.tag, /^En: Capítulo 5 \(II\)/);
+    assert.match(first.tag, /^En: 5 \(II\)/);
     await clickWhole(browser, 'Preguntar sobre toda la obra');
     await seenWhole(browser, ({ tag, writing }) => tag === null && writing, 'no part');
     claude.write('whole-work', '');
@@ -271,7 +271,7 @@ test('chat-window-13 · opened over another page of the work, going back leads t
     await page(browser, 'click', 'Escaleta', 'navigator');
     const there = await eventually(() => crumbs(browser), (words) => words.includes('Escaleta'), { message: 'the outline open' });
     await pressWhole(browser);
-    await seenWhole(browser, ({ tag }) => tag === null || !tag.includes('Capítulo'), 'open over the outline');
+    await seenWhole(browser, ({ tag }) => tag === null || !/\d \(/.test(tag), 'open over the outline');
     await escape(browser);
     await waitForPanelChat(browser);
     assert.equal(await crumbs(browser), there);
@@ -282,7 +282,7 @@ test('chat-window-14 · E82 · a conversation is kept as a note of the Cuaderno 
     const folder = path.join(space, 'tidewater', 'notebook', 'notes');
     const notes = () => (existsSync(folder) ? readdirSync(folder).filter((name) => name.endsWith('.md')) : []);
     const before = saved(space, SEVERAL[1].id);
-    const notice = () => browser.execute(() => document.querySelector('vv-applied-notice ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+    const notice = () => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
     await enlarge(browser);
     await rowAction(browser, 'La noche del faro', 'Guardar como nota en el Cuaderno');
     await eventually(notice, (words) => words.startsWith('Conversación guardada en Notas') && words.endsWith('Deshacer'), { message: 'the notice' });
@@ -295,7 +295,7 @@ test('chat-window-14 · E82 · a conversation is kept as a note of the Cuaderno 
       assert.ok(source.includes(turn.answer.trim()), turn.answer);
     }
     assert.deepEqual(saved(space, SEVERAL[1].id), before, 'the conversation stays as it was');
-    await browser.execute(() => document.querySelector('vv-applied-notice ki-toast ki-button').shadowRoot.querySelector('button').click());
+    await browser.execute(() => document.querySelector('vv-notices ki-toast ki-button').shadowRoot.querySelector('button').click());
     await eventually(notes, (names) => names.length === 0, { message: 'the note taken back' });
     await rowAction(browser, 'La noche del faro', 'Guardar como nota en el Cuaderno');
     await eventually(notes, (names) => names.length === 1, { message: 'kept again' });

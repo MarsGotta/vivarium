@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { KiButton, KiDialog, KiDivider, KiIcon, KiInput, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { dragsFiles, filesOf } from '../../rules/root-media';
+import { dragsFiles, filesOf } from '../../rules/roots/root-media';
 import { MediaImage } from '../../shared/media-image';
-import { RootStore } from '../../state/root.store';
+import { RootStore } from '../../state/roots/root.store';
+import { RootMediaStore } from '../../state/roots/root-media.store';
 
 /**
  * The picture of a root, beside its title: a rounded picture the size of Notion's page icon, with its menu («Cambiar imagen»,
@@ -19,6 +20,7 @@ import { RootStore } from '../../state/root.store';
 })
 export class RootPicture {
   private readonly roots = inject(RootStore);
+  private readonly media = inject(RootMediaStore);
   readonly rootId = input.required<string>();
   readonly name = input.required<string>();
   readonly initials = input('');
@@ -49,21 +51,21 @@ export class RootPicture {
     if (!file) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.roots.takeImage(file, 'picture');
+    void this.media.takeImage(file, 'picture');
   }
 
   protected picked(event: Event, as: 'picture' | 'cover'): void {
     const input = event.target as HTMLInputElement;
     const [file] = filesOf(input);
     input.value = '';
-    if (file) void this.roots.takeImage(file, as);
+    if (file) void this.media.takeImage(file, as);
   }
 
   protected pickedMany(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = filesOf(input);
     input.value = '';
-    if (files.length) void this.roots.addToGallery(files);
+    if (files.length) void this.media.addToGallery(files);
   }
 
   protected chose(event: Event): void {
@@ -71,8 +73,8 @@ export class RootPicture {
     if (value === 'picture') this.pictureFile().nativeElement.click();
     else if (value === 'gallery') this.galleryFile().nativeElement.click();
     else if (value === 'cover') this.coverFile().nativeElement.click();
-    else if (value === 'remove') void this.roots.editMedia({ kind: 'clearPicture' });
-    else if (value === 'removeCover') void this.roots.editMedia({ kind: 'clearCover' });
+    else if (value === 'remove') void this.media.editMedia({ kind: 'clearPicture' });
+    else if (value === 'removeCover') void this.media.editMedia({ kind: 'clearCover' });
     else if (value === 'describe') {
       this.words.set(this.roots.view()?.media.pictureAlt ?? '');
       this.describing.set(true);
@@ -80,7 +82,7 @@ export class RootPicture {
   }
 
   protected removePicture(): void {
-    void this.roots.editMedia({ kind: 'clearPicture' });
+    void this.media.editMedia({ kind: 'clearPicture' });
   }
 
   protected typed(event: Event): void {
@@ -89,6 +91,6 @@ export class RootPicture {
   }
 
   protected async saveWords(): Promise<void> {
-    if (await this.roots.editMedia({ kind: 'setPictureAlt', alt: this.words() })) this.describing.set(false);
+    if (await this.media.editMedia({ kind: 'setPictureAlt', alt: this.words() })) this.describing.set(false);
   }
 }

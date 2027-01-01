@@ -8,13 +8,13 @@ import { TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { edgeSummary } from '../src/model/map';
-import { relationSummary } from '../src/model/root-card';
-import { scenesTogether } from '../src/model/roots-list';
-import type { SyncStateView } from '../src/model/sync';
-import { PhoneBranches, SidebarBranches } from '../src/screens/Branches';
-import { PhoneRoots, SidebarRoots } from '../src/screens/Roots';
-import { PhoneTreePages, SideTreePages } from '../src/screens/TreePages';
+import { edgeSummary } from '../src/features/story/maps/map';
+import { relationSummary } from '../src/features/roots/root-card';
+import { scenesTogether } from '../src/features/roots/roots-list';
+import type { SyncStateView } from '../src/features/phone/sync';
+import { PhoneBranches, SidebarBranches } from '../src/features/tree/Branches';
+import { PhoneRoots } from '../src/features/roots/Roots';
+import { PhoneTreePages, SideTreePages } from '../src/features/tree/TreePages';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import catalogue from './payloads/roots/roots.json';
 import pages from './payloads/roots/pages.json';
@@ -38,9 +38,9 @@ let mockCurrent = tidewater;
 let mockViews: Record<string, unknown> = {};
 let mockSync: SyncStateView;
 
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: mockSync }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ state: mockSync }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ space: mockSpace, reading: { works: [mockCurrent], views: mockViews, resumes: {} }, current: mockCurrent }),
 }));
 jest.mock('expo-router', () => ({
@@ -72,7 +72,7 @@ const rows = (tree: renderer.ReactTestRenderer) =>
 beforeEach(() => {
   mockCurrent = tidewater;
   mockViews = { tidewater: view, otra: view };
-  mockSync = { files: 0, snapshots: 0, based: true, conflicts: [], left: [] };
+  mockSync = { files: 0, snapshots: 0, based: true, conflicts: [], left: [], choicesUnread: false };
   mockPush.mockClear();
   mockCreate.mockClear();
   mockWorkViews = null;
@@ -152,7 +152,7 @@ test('E133 · «Añadir» on Raíces makes a root of the chosen template and ope
   act(() => tree.root.findAll((node) => node.props.testID === 'new-root-name' && node.type === TextInput)[0]!.props.onChangeText(' Bruno '));
   press(tree, 'new-root-type-Place');
   press(tree, 'new-root-create');
-  expect(mockCreate).toHaveBeenCalledWith('tidewater', 'Place', 'Bruno', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+  expect(mockCreate).toHaveBeenCalledWith('tidewater', 'Place', 'Bruno');
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/raiz', params: { work: 'tidewater', root: 'roots/characters/bruno.md' } });
 });
 

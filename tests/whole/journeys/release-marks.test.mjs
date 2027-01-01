@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { openPart } from '../support/appearance.mjs';
 import { chooseEntry, hoverBlock, menuLabels, openMenu } from '../support/blocks.mjs';
+import { offered, typeKeys } from '../support/insert.mjs';
 import { clipboard, saveClipboard } from '../support/pasteboard.mjs';
 import { PART_2 } from '../support/paths.mjs';
 import { git, makeSpace, removeSpace, text } from '../support/space.mjs';
@@ -85,4 +86,33 @@ test('E115 · E155 · «Que salga» sends out that table and no other, «Solo pa
   await chooseEntry(browser, 'Que salga');
   assert.equal((await block(browser, 'Durante'))[1], null);
   await eventually(() => text(space, PART_2), (now) => !now.includes('only-me'), { timeout: 12_000, message: 'the mark leaves the file' });
+});
+
+test('E115 · E158 · a stanza cut in two is «Solo para mí» in both halves: neither goes out', async (t) => {
+  const { space, browser } = await start(t);
+  const restore = await saveClipboard();
+  t.after(restore);
+  await page(browser, 'caret', (await block(browser, 'Durante'))[0], 'end');
+  await browser.keys('Enter');
+  await typeKeys(browser, '/verso');
+  await offered(browser);
+  await browser.keys('Enter');
+  await typeKeys(browser, 'La lonja cerrada');
+  await browser.keys('Enter');
+  await typeKeys(browser, 'y las llaves dentro');
+  await menuOf(browser, 'La lonja');
+  await chooseEntry(browser, 'Solo para mí');
+  await saved(space, '<!-- vivarium: only-me -->\nLa lonja');
+
+  // At the end of the stanza, an empty line ends it and the next one begins; and the new one is cut in two with ⇧Intro.
+  await page(browser, 'caret', (await block(browser, 'La lonja'))[0], 'end');
+  await browser.keys('Enter');
+  await browser.keys('Enter');
+  await typeKeys(browser, 'La marea de anoche');
+  await browser.keys(['Shift', 'Enter']);
+  await typeKeys(browser, 'dejó algas en el muelle');
+  await saved(space, 'dejó algas');
+
+  const { plain } = await copied(browser, 'Durante');
+  for (const kept of ['lonja', 'llaves', 'marea', 'algas']) assert.ok(!plain.includes(kept), `«${kept}» stays with her: ${plain}`);
 });

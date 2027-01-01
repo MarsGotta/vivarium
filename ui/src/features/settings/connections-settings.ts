@@ -2,10 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiButton, KiIcon, KiStatus } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { ConnectionsStore } from '../../state/connections.store';
+import { ConnectionsStore } from '../../state/team/connections.store';
 import { Engine } from '../../engine/engine.service';
-import { progressOf, sizeOf, totalOf } from '../../rules/dictation';
-import { DictationStore } from '../../state/dictation.store';
+import { progressOf, sizeOf, totalOf } from '../../rules/language/dictation';
+import { DictationStore } from '../../state/language/dictation.store';
 import { DevicesSettings } from './devices-settings';
 
 type Tone = 'success' | 'neutral' | 'warning' | 'info';

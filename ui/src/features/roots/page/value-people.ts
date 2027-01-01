@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { knowersOf } from '../../../rules/root-page';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
+import { knowersOf } from '../../../rules/roots/root-page';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
+import { WorkStore } from '../../../state/writing/work.store';
 
 /** Who knows it, each with their dot and since when. Only who is on the list shows. */
 @Component({

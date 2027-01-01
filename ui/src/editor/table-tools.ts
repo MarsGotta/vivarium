@@ -5,7 +5,7 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type NodeView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { TABLE } from '../rules/rich';
+import { TABLE } from '../rules/writing/rich';
 
 const copy = es.formatting;
 

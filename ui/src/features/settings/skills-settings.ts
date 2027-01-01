@@ -5,7 +5,7 @@ import { es, fill } from '../../copy/es';
 import type { SkillInfo, SkillMode } from '../../engine/bindings';
 import { shortSpanishDays } from '../../rules/dates';
 import { plainText } from '../../rules/plain';
-import { SkillsStore } from '../../state/skills.store';
+import { SkillsStore } from '../../state/team/skills.store';
 import { Wait } from '../../shared/wait';
 
 const MODES: readonly SkillMode[] = ['always', 'whenNeeded', 'never'];

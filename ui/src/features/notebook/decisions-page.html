@@ -1,4 +1,5 @@
-<div class="sheet" [attr.data-alone]="detail().length ? null : ''">
+<!-- A detail open at the right is no part of the list its notices are centred on. -->
+<div class="sheet" vvNoticeColumn [attr.data-alone]="detail().length ? null : ''">
   <div class="column">
     <vv-notebook-failed />
     <h1>{{ section().label ?? heading }}</h1>

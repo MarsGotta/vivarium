@@ -7,7 +7,30 @@
 .where {
   display: flex;
   flex-direction: column;
+}
+
+.bring,
+.where {
   gap: 14px;
+}
+
+.fields > * + ki-input {
+  margin-top: 14px;
+}
+
+.cut {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.cut b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cut p {
+  margin: 4px 0 10px;
+  color: var(--vv-ink-2);
 }
 
 .copy {

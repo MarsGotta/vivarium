@@ -5,7 +5,7 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { type EditorState, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { BLOCK_ID, PARAGRAPH } from '../rules/blocks';
+import { BLOCK_ID, PARAGRAPH } from '../rules/writing/blocks';
 import { pickMedia } from './media-files';
 
 /** The id of the empty line that waits for a picture. */

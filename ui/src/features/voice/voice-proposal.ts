@@ -3,8 +3,8 @@ import { KiButton, KiIcon, KiRadio, KiRadioGroup } from '@kimen/angular';
 import { agree, es, fill } from '../../copy/es';
 import type { VoicePending, VoiceQuote } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
-import { voiceExample } from '../../rules/voice';
-import { VoiceStore, pendingKey } from '../../state/voice.store';
+import { voiceExample } from '../../rules/voice/voice';
+import { VoiceStore, pendingKey } from '../../state/voice/voice.store';
 import { Waits } from '../../shared/waits';
 import { GoToSentence } from './go-to-sentence';
 
@@ -36,7 +36,7 @@ export class VoiceProposalPage {
   });
 
   protected open(item: VoicePending, quote: VoiceQuote): void {
-    const place = { workId: item.workId, branchId: item.branchId, label: item.place, published: false, approved: null, moved: null };
+    const place = { workId: item.workId, branchId: item.branchId, label: item.place, published: null, approved: null, moved: null };
     void this.sentences.go(place, quote.quote);
   }
 

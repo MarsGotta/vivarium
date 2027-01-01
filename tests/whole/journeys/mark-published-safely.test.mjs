@@ -1,4 +1,4 @@
-// gdd:publish-7, publish-8, publish-10, publish-11, publish-16 … publish-19 — Marking a part as
+// gdd:publish-7, publish-8, publish-10, publish-11, publish-16 … publish-20 — Marking a part as
 // published without losing a word or a date: the words typed a moment before go to disk with the
 // mark, a write that cannot be made says so and can be tried again, another program's change is
 // never written over, and a part already published keeps its publication as it stands.
@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
 import { appendTo, assertSameBytes } from '../support/bytes.mjs';
+import { waitForText } from '../support/claude-review.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import {
   COPY,
@@ -29,11 +30,13 @@ import {
   barOffers,
   part2Row,
   pressConfirm,
+  pressReview,
   publishEnv,
   waitForDialog,
   watchFile,
   withLineAtEnd,
 } from '../support/publish.mjs';
+import { slipsOf } from '../support/norm.mjs';
 import { bytes, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, page, typeAtEnd } from '../support/ui.mjs';
 
@@ -88,6 +91,23 @@ test('publish-7 · marking published right after typing keeps the new words: the
     await sleep(2500); // the pause that would have saved the words, with no more typing
     assertSameBytes(bytes(space, PART_2), expected, '2 seconds later, with no more typing, "part-2.md" still holds all three');
     assert.equal(original.includes('Fin.'), false, 'the part had no "Fin." before the author typed it');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('publish-20 · «Revisar» reads the part published right after typing: the words that went with the mark are saved ones', async () => {
+  const space = makePublishSpace();
+  const app = await launchApp(space, { env: publishEnv() });
+  try {
+    const { browser } = app;
+    await typeAndOpenDialog(browser, space);
+    await pressConfirm(browser);
+    await dismissCycleClose(browser);
+    assert.ok(bytes(space, PART_2).includes('Fin.'), 'the typed word is in the file with the mark');
+    const words = await pressReview(browser);
+    assert.equal(slipsOf(words), 3, `the panel counts the three slips of the part; it shows: ${words.join(' | ')}`);
   } finally {
     await app.close();
     removeSpace(space);
@@ -343,6 +363,24 @@ test('publish-18 · another program marks the part published while the dialog is
     assert.equal((await page(browser, 'find', COPY.mark, 'titleBar')).length, 0, 'the title bar does not offer "Marcar como publicada"');
   } finally {
     await app.close();
+    removeSpace(space);
+  }
+});
+
+test('publish-21 · a part that cannot be read when she asks to mark it says so, instead of doing nothing', async () => {
+  const space = makePublishSpace();
+  const file = path.join(space, PART_2);
+  let app;
+  try {
+    app = await launchApp(space, { env: publishEnv() });
+    await openPart2(app.browser);
+    await sleep(500);
+    chmodSync(file, 0o000);
+    await page(app.browser, 'click', COPY.mark, 'titleBar');
+    await waitForText(app.browser, 'No se ha podido leer la parte (II). No se ha marcado como publicada.');
+  } finally {
+    chmodSync(file, 0o644);
+    await app?.close();
     removeSpace(space);
   }
 });

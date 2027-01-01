@@ -8,7 +8,7 @@ import { bytes, frontMatterFields, splitBranch } from '../support/space.mjs';
 import { ROOTS } from '../support/roots.mjs';
 import { removeSpace } from '../support/space.mjs';
 import { CLOSE_PART_2, NOW, TEXT, at, commitAt, launchAt, prepareSpace, readResume, waitForOffer, writeWhereWeAre } from '../support/resume.mjs';
-import { eventually, openWork, page, openView } from '../support/ui.mjs';
+import { eventually, openBranch, openWork, page, openView, type, typeAtEnd } from '../support/ui.mjs';
 import { branchDialog, chooseFromBranchMenu, openBranchMenu, typeInDialog, withWork } from '../support/workspace-shell.mjs';
 
 const EPISODE = 'branches/ep3-harvest-festival';
@@ -121,6 +121,22 @@ test('types-titles-and-numbers-5 · a branch is dragged across depths: into the 
   ]),
 }));
 
+test('types-titles-and-numbers-5 · the part she has open, dragged to another place, keeps the caret where it was and what she typed can still be undone', () => withWork(async ({ browser, space }) => {
+  const first = async () => (await page(browser, 'editor')).blocks[0]?.text ?? '';
+  await openBranch(browser, 'Parte (II)');
+  const before = await first();
+  await typeAtEnd(browser, 0, ' Antes.');
+  await drag(browser, `${EPISODE}/ch-05-iris/part-2.md`, `${EPISODE}/branch.md`);
+  await eventually(async () => existsSync(path.join(space, WORK, EPISODE, 'part-2.md')), Boolean, { message: 'the part moved up to the episode' });
+  await eventually(() => page(browser, 'editor'), (editor) => editor.blocks?.[0]?.editable, { message: 'the part open where it went' });
+  await browser.execute(() => document.querySelector('.ProseMirror').focus());
+  await type(browser, ' Después.');
+  assert.equal(await first(), `${before} Antes. Después.`);
+  await browser.keys(['Meta', 'z']);
+  await browser.keys(['Meta', 'z']);
+  await eventually(first, (words) => words === before, { message: 'what she typed before the move undone' });
+}));
+
 test('types-titles-and-numbers-6 · a published eve neither blocks the parts from changing places nor shifts their numbers', () => withWork(async ({ browser, space }) => {
   const chapter = `${EPISODE}/ch-06`;
   await browser.execute((id) => {
@@ -172,6 +188,13 @@ test('types-titles-and-numbers-8 · a type of her own that is published can be p
   await openBranchMenu(browser, id);
   const items = await browser.execute(() => [...document.querySelectorAll('.branch-menu [role="menuitem"]')].map((item) => item.textContent.trim()));
   assert.ok(items.some((label) => /Marcar como publicado/.test(label)), `its menu offers to publish it: ${items.join(' | ')}`);
+  // The bar over the poem and what it asks before marking it say it of a poem too.
+  await openBranch(browser, 'Poema 1');
+  const says = (selector) => browser.execute((find) => [...document.querySelectorAll(find)].map((button) => button.textContent.trim()), selector);
+  assert.deepEqual(await eventually(() => says('vv-cycle-actions .cycle-mark'), (found) => found.length > 0, { message: 'the button of the bar' }), ['Marcar como publicado']);
+  await browser.execute(() => document.querySelector('vv-cycle-actions .cycle-mark').click());
+  const asked = await eventually(() => says('vv-publish-dialog ki-button[slot="footer"]'), (found) => found.length > 0, { message: 'the publish dialog' });
+  assert.ok(asked.includes('Marcar como publicado'), `what the dialog marks it as: ${asked.join(' | ')}`);
 }, {
   beforeOpen: (space) => {
     mkdirSync(path.join(space, WORK, '.vivarium'), { recursive: true });

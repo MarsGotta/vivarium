@@ -1,5 +1,7 @@
 {
   "id": "long-form-narrative",
+  "narrative": true,
+  "openToAny": true,
   "name": "Narrativa larga",
   "description": "Novela y ficción por entregas",
   "whole": "La temporada",
@@ -10,8 +12,8 @@
   "introduction": "Un árbol es tu obra entera: sus ramas son los capítulos y sus raíces, todo lo que sabes de ella. Tres datos y a conversar.",
   "textOnly": true,
   "forms": [
-    { "id": "novel", "topTypes": ["chapter"], "publishes": true, "label": "Novela por capítulos", "description": "Capítulos y partes, se publica al final" },
-    { "id": "serial", "topTypes": ["episode"], "publishes": true, "installments": true, "label": "Serie por entregas", "description": "Episodios, capítulos y partes que se publican" }
+    { "id": "novel", "topTypes": ["chapter"], "publishes": true, "label": "Novela por capítulos", "short": "Novela", "description": "Capítulos y partes, se publica al final" },
+    { "id": "serial", "topTypes": ["episode"], "publishes": true, "installments": true, "label": "Serie por entregas", "short": "Serie", "description": "Episodios, capítulos y partes que se publican" }
   ],
   "voice": { "id": "narrative", "name": "Ficción por entregas" },
   "types": [
@@ -207,7 +209,6 @@
         "folder": "knowledge",
         "label": "Descubrimientos",
         "hint": "Qué sabe, qué ignora o qué cree cada personaje, y desde cuándo",
-        "ledger": true,
         "inRoots": true
       }
     ]
@@ -629,6 +630,7 @@
     "eve": "eve",
     "eveHint": "la cuenta un secundario",
     "unit": "part",
+    "pointOfView": true,
     "axis": "storyDate",
     "axisHint": "por fecha de la historia",
     "lines": "Tramas y personajes",
@@ -656,6 +658,7 @@
     "on": ["el"],
     "of": "de",
     "outline": {
+      "when": "Cuándo",
       "turning": ["punto de giro", "giro", "se tuerce", "cambia de rumbo"], "threads": ["hilos"], "marks": ["asoma", "pesa", "momento clave"], "weekdays": ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
     },
     "zeed": {

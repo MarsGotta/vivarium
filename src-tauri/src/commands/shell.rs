@@ -1,27 +1,71 @@
-//! The window and the system around the app.
+//! The windows of the app: their menus, their place on the screen and the record of errors.
 
-use super::{Reply, blocking};
-use crate::{finder, shell};
-use tauri::{AppHandle, State};
-use vivarium_engine::{
-    ApiError, Engine, EngineError, ErrorCode, RevealTarget, ScreenTrouble, SystemPane,
-};
+use super::{Reply, blocking, failed, off_thread};
+use crate::mac::finder;
+use crate::shell::bring_forward;
+use crate::{clock, closing, shell};
+use std::collections::HashMap;
+use tauri::{AppHandle, State, WebviewWindow};
+use vivarium_engine::{Engine, EngineError, ScreenTrouble, SystemPane};
 
 area! {
-    reveal_in_finder,
-    open_in_default_app,
-    open_system_settings,
+    show_place_in_main,
+    show_main_window,
     set_focus_chrome,
     hold_window_zoom,
     open_settings,
-    open_work_id,
     note_trouble,
-    #[cfg(debug_assertions)]
-    debug_help_menu,
-    #[cfg(debug_assertions)]
-    debug_appearance,
-    #[cfg(debug_assertions)]
-    debug_window_controls,
+    #[cfg(debug_assertions)] debug_help_menu,
+    #[cfg(debug_assertions)] debug_appearance,
+    #[cfg(debug_assertions)] debug_window_controls,
+    open_system_settings,
+    clock_now,
+    confirm_close,
+    keep_open,
+    set_menu_state,
+    #[cfg(debug_assertions)] debug_menu_state,
+}
+
+/// Only the window that holds her text says whether the app may close: any other knows nothing of what is unsaved in it.
+fn from_the_main_window(window: &WebviewWindow) -> Reply<()> {
+    if window.label() == shell::MAIN_WINDOW {
+        return Ok(());
+    }
+    let why = "only the window that holds the text closes the app";
+    Err(EngineError::Invalid(why.into()).to_api())
+}
+
+/// Brings the main window to the front and tells it to open a place of a work: a part, a document, a
+/// root or a note of the notebook. The Settings window has no work of its own.
+#[tauri::command]
+fn show_place_in_main(
+    app: tauri::AppHandle,
+    work_id: String,
+    kind: vivarium_engine::PlaceKind,
+    id: String,
+) -> Reply<()> {
+    use tauri::{Emitter, Manager};
+
+    if let Some(window) = app.get_webview_window("main") {
+        bring_forward(&window).map_err(failed)?;
+    }
+    app.emit_to(
+        "main",
+        "open-place",
+        serde_json::json!({ "workId": work_id, "kind": kind, "id": id }),
+    )
+    .map_err(failed)
+}
+
+/// Brings the main window to the front: the Settings window asked it to do something the author wants to see there.
+#[tauri::command]
+fn show_main_window(app: tauri::AppHandle) -> Reply<()> {
+    use tauri::Manager;
+
+    match app.get_webview_window("main") {
+        Some(window) => bring_forward(&window).map_err(failed),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -29,10 +73,7 @@ fn set_focus_chrome<R: tauri::Runtime>(
     window: tauri::WebviewWindow<R>,
     focused: bool,
 ) -> Reply<()> {
-    shell::set_focus_chrome(&window, focused).map_err(|detail| ApiError {
-        code: ErrorCode::Io,
-        detail: Some(detail.to_string()),
-    })
+    shell::set_focus_chrome(&window, focused).map_err(failed)
 }
 
 /// Keeps this window's zoom while the author holds the slider of the size in it, or lets it follow her size again.
@@ -41,19 +82,10 @@ fn hold_window_zoom<R: tauri::Runtime>(window: tauri::WebviewWindow<R>, held: bo
     crate::zoom::hold(&window, held);
 }
 
-/// The work open in the main window, if one is, for the sections of Settings that are about one work.
-#[tauri::command]
-async fn open_work_id(engine: State<'_, Engine>) -> Reply<Option<String>> {
-    blocking(&engine, |engine| Ok(engine.open_work_id())).await
-}
-
 /// Opens the Settings window beside the main one, or brings it to the front when it is open.
 #[tauri::command]
 fn open_settings(app: AppHandle) -> Reply<()> {
-    crate::settings_window::open(&app).map_err(|detail| ApiError {
-        code: ErrorCode::Io,
-        detail: Some(detail),
-    })
+    crate::settings_window::open(&app).map_err(failed)
 }
 
 /// Writes in the record what a screen noticed: a command that failed or was slow, or an error.
@@ -81,16 +113,13 @@ fn debug_appearance(app: AppHandle, appearance: String) -> Reply<()> {
     use tauri::Manager;
 
     let Some(theme) = shell::debug_theme(&appearance) else {
-        return Err(ApiError {
-            code: ErrorCode::Invalid,
+        return Err(vivarium_engine::ApiError {
+            code: vivarium_engine::ErrorCode::Invalid,
             detail: Some(format!("unknown appearance {appearance}")),
         });
     };
     for window in app.webview_windows().values() {
-        window.set_theme(Some(theme)).map_err(|error| ApiError {
-            code: ErrorCode::Io,
-            detail: Some(error.to_string()),
-        })?;
+        window.set_theme(Some(theme)).map_err(failed)?;
     }
     Ok(())
 }
@@ -113,10 +142,7 @@ async fn debug_window_controls(
             .run_on_main_thread(move || {
                 let _ = sender.send((label, crate::window_controls::measure(&target)));
             })
-            .map_err(|error| ApiError {
-                code: ErrorCode::Io,
-                detail: Some(error.to_string()),
-            })?;
+            .map_err(failed)?;
     }
     drop(sender);
     Ok(receiver
@@ -125,57 +151,58 @@ async fn debug_window_controls(
         .collect())
 }
 
-/// Shows a file or folder of the space in the Finder. The engine resolves the target to its path.
-#[tauri::command]
-async fn reveal_in_finder(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        finder::reveal(&engine.reveal_path(&target)?)
-    })
-    .await
-}
-
-/// Opens a file of the space in the program the Mac assigns to it.
-#[tauri::command]
-async fn open_in_default_app(engine: State<'_, Engine>, target: RevealTarget) -> Reply<()> {
-    openable(&target).map_err(|error| error.to_api())?;
-    blocking(&engine, move |engine| {
-        finder::open(&engine.reveal_path(&target)?)
-    })
-    .await
-}
-
-/// What was saved of a part sits in a folder a setting names: it is shown in the Finder, never opened.
-fn openable(target: &RevealTarget) -> Result<(), EngineError> {
-    match target {
-        RevealTarget::Outputs { .. } => Err(EngineError::Invalid(
-            "what was saved is only shown in the Finder".to_owned(),
-        )),
-        _ => Ok(()),
-    }
-}
-
 /// Opens a page of System Settings.
 #[tauri::command]
 async fn open_system_settings(pane: SystemPane) -> Reply<()> {
-    finder::settings(pane).map_err(|error| error.to_api())
+    off_thread(move || finder::settings(pane)).await
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// What moment it is for the app, in seconds since 1970: the system's, or the one the debug build
+/// was told to read.
+#[tauri::command]
+fn clock_now() -> u32 {
+    clock::now()
+}
 
-    #[test]
-    fn what_was_saved_is_never_opened_in_a_program() {
-        let part = || "branches/part-2.md".to_owned();
-        let saved = RevealTarget::Outputs {
-            work_id: "tidewater".to_owned(),
-            branch_id: part(),
-        };
-        assert!(matches!(openable(&saved), Err(EngineError::Invalid(_))));
-        let branch = RevealTarget::Branch {
-            work_id: "tidewater".to_owned(),
-            branch_id: part(),
-        };
-        assert!(openable(&branch).is_ok());
+/// The UI has saved what the author typed, or had nothing to save. What was saved and is in no
+/// version yet goes into one, and then the app may close.
+#[tauri::command]
+async fn confirm_close(
+    app: AppHandle,
+    window: WebviewWindow,
+    engine: State<'_, Engine>,
+) -> Reply<()> {
+    from_the_main_window(&window)?;
+    let shut = blocking(&engine, |engine| {
+        engine.shutdown();
+        Ok(())
+    });
+    // Her text is in its files: whatever went wrong after that does not keep the app open.
+    if shut.await.is_err() {
+        crate::record::gave_up("app", "engine-not-shut-down");
     }
+    closing::answer(&app, true);
+    Ok(())
+}
+
+/// The app stays open: something could not be saved, or a form is half filled in.
+#[tauri::command]
+fn keep_open(app: AppHandle, window: WebviewWindow) -> Reply<()> {
+    from_the_main_window(&window)?;
+    closing::answer(&app, false);
+    Ok(())
+}
+
+/// Tells the macOS menu which of its actions the screen can do now (the rest are unavailable), and the words of the items that
+/// name a level of the open work.
+#[tauri::command]
+fn set_menu_state(app: AppHandle, enabled: Vec<String>, words: HashMap<String, String>) {
+    crate::menu::enable(&app, &enabled, &words);
+}
+
+/// The items of the macOS menu with whether each is available now, for a check to read.
+#[cfg(debug_assertions)]
+#[tauri::command]
+fn debug_menu_state(app: AppHandle) -> Vec<(String, bool)> {
+    crate::menu::state(&app)
 }

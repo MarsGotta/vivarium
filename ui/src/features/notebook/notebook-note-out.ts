@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { NotebookEntry } from '../../engine/bindings';
-import { NoteRemoval } from '../../shared/note-removal';
-import { titleOf } from './notebook-rules';
+import { NoteRemoval } from './note-removal';
+import { titleOf } from '../../rules/notebook/entries';
 
 /** «Quitar» at the foot of an open loose note, which asks first. No other kind of entry goes: a decision is retired instead. */
 @Component({

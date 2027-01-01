@@ -1,0 +1,56 @@
+<ki-dialog open class="vv-dlg" [heading]="copy.add" (ki-close)="cancel()">
+  <div class="content" (paste)="paste($event)">
+    <p class="vv-meta">{{ copy.intro }}</p>
+    <ki-file-upload #uploadElement multiple [label]="copy.add" [dropLabel]="copy.drop" [browseLabel]="copy.choose" [listLabel]="copy.add"
+      (ki-files-add)="chose($event)">
+      <span slot="help">{{ copy.accepted }}</span>
+    </ki-file-upload>
+    <ul class="chosen" aria-live="polite">
+      @if (set().length) {
+        <li class="card">
+          <ki-icon name="image" />
+          <div class="named">
+            <ki-input size="sm" labelHidden [label]="copy.name" [value]="setTitle()" (input)="renameSet($event)" />
+            <span class="vv-meta">{{ setWords() }}</span>
+          </div>
+          <ki-icon-button variant="quaternary" size="sm" [label]="setTakeOut()" (click)="takeOutSet()"><ki-icon name="x" /></ki-icon-button>
+        </li>
+      }
+      @for (file of files(); track $index) {
+        @if (inSet(file)) {
+        } @else if (file.preview; as preview) {
+          <li class="card">
+            <ki-icon [name]="iconOf(preview.kind)" />
+            <div class="named">
+              <ki-input size="sm" labelHidden [label]="copy.name" [value]="file.title" (input)="rename($index, $event)" />
+              <span class="vv-meta">{{ said(preview) }}</span>
+            </div>
+            <ki-icon-button variant="quaternary" size="sm" [label]="takeOutLabel(file)" (click)="takeOut($index)"><ki-icon name="x" /></ki-icon-button>
+          </li>
+        }
+      }
+      @if (link()) {
+        <li class="card">
+          <ki-icon name="link-2" />
+          <div class="named"><span class="link">{{ link() }}</span><span class="vv-meta">{{ copy.kinds.web }}</span></div>
+          <ki-icon-button variant="quaternary" size="sm" [label]="copy.cancel" (click)="link.set('')"><ki-icon name="x" /></ki-icon-button>
+        </li>
+      }
+    </ul>
+    @if (linkFailed()) {
+      <ki-alert tone="warning" [heading]="unreadableHeading(failedLink())">{{ copy.unreadable }}</ki-alert>
+    }
+    @for (file of files(); track $index) {
+      @if (!file.preview) {
+        @let refused = refusal(file);
+        <ki-alert tone="warning" [heading]="refused.heading">{{ refused.detail }}
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="again()">{{ copy.another }}</ki-button>
+        </ki-alert>
+      }
+    }
+  </div>
+  <div slot="footer" class="vv-dlg-f">
+    <ki-button variant="secondary" size="sm" (click)="cancel()">{{ copy.cancel }}</ki-button>
+    <ki-button variant="primary" size="sm" [disabled]="!ready()" [waits]="busy()" (click)="add()">{{ copy.confirm }}</ki-button>
+  </div>
+</ki-dialog>

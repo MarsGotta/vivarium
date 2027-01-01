@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { isSameSentence, matchingSentence } = await import('../../../ui/src/rules/listen-sentences.ts');
+const { isSameSentence, matchingSentence } = await import('../../../ui/src/rules/language/listen-sentences.ts');
 
 const sentence = (blockId, from, to, text, fixed) => ({ blockId, from, to, text, ...(fixed ? { fixed } : {}) });
 

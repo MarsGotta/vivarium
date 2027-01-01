@@ -150,11 +150,19 @@ export const readView = (browser) => browser.execute(() => {
     plan: words(one('vv-where-calendar h2')),
     buffer: words(one('.buffer')),
     days: all('.dw-day').map((day) => `${day.querySelector('.dw-n')?.textContent}:${day.getAttribute('data-st')}`),
-    titles: all('.dw-day').map((day) => day.getAttribute('title')),
+    titles: all('.dw-day').map((day) => day.getAttribute('aria-label')),
     since: words(one('vv-where-since h2')),
     feed: all('.dw-feed > li').map((li) => `${words(li.querySelector('.dw-d'))} ${li.querySelector('.dw-b')?.getAttribute('data-k') ?? 'pub'} ${words(li.querySelector('b'))}${li.querySelector('.m') ? ` ${words(li.querySelector('.m'))}` : ''}`),
-    pending: all('.dw-item').map((item) => `${words(item.querySelector('b'))} | ${words(item.querySelector('div span'))} | ${words(item.querySelector('.vv-count')) ?? ''}`),
+    pending: all('.dw-item').map((item) => `${words(item.querySelector('b'))} | ${words(item.querySelector('b + span'))} | ${words(item.querySelector('.vv-count')) ?? ''}`),
     note: words(one('.dw-note')),
+    // What is told at the right of the view, and which day or row it is of.
+    detail: one('.vv-side') && {
+      where: words(one('.vv-side header .vv-meta')),
+      title: words(one('.vv-side h2')),
+      says: all('.vv-side > p').map(words),
+      ways: all('.vv-side .ways ki-button').map(words),
+    },
+    pressed: all('[aria-pressed="true"]').map((el) => el.dataset.pending ?? words(el.querySelector('.dw-n'))),
     // «Sin clasificar» is the shared one of every view (vv-doc-notes): its heading's own words, before its hint.
     notesHeading: words(one('vv-doc-notes h2')?.firstChild ?? null),
     notes: all('vv-doc-notes .note').map(words),

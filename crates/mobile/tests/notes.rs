@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use vivarium_engine::{Agents, CommentAction, Engine, Hub, HubConfig, PairingPayload};
 use vivarium_mobile::{
     DeviceIdentity, MacLink, Reviewed, Space, confirmation_digits, new_device_identity,
-    pair_with_mac,
+    pair_with_mac, pin_clock,
 };
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
@@ -72,7 +72,8 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Result<String, Box<dyn std::err
     let code = payload.encode()?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if hub.view().confirm.is_some_and(|asked| asked.code == digits) {
                 hub.confirm_pairing();
                 return;
@@ -100,7 +101,7 @@ fn open_hub(folder: &Path, engine: &Engine) -> Result<Hub, Box<dyn std::error::E
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine.clone())),
+        host: Some(Arc::new(engine.clone())),
     })?)
 }
 
@@ -137,6 +138,8 @@ fn open_phone() -> Result<(tempfile::TempDir, PathBuf, Space), Box<dyn std::erro
         "vivarium: 1\nkind: author-space\n",
     )?;
     let space = Space::open(root.to_string_lossy().into_owned())?;
+    // The phone writes its notes on the day the Mac's clock stands at.
+    pin_clock(Some(1_797_847_200), 0); // 21 December 2026, 10:00
     Ok((folder, root, space))
 }
 
@@ -200,8 +203,6 @@ impl World {
             PART.to_owned(),
             part.revision,
             action.to_string(),
-            "2026-12-21".to_owned(),
-            "2026-12-21T10:00:00Z".to_owned(),
         )?)
     }
 
@@ -218,14 +219,8 @@ impl World {
     /// The Mac's own engine decides on a card, as the desktop's review does.
     fn on_mac(&self, action: CommentAction) -> Tested {
         let shown = self.mac.open_branch(WORK, PART)?;
-        self.mac.comment_action(
-            WORK,
-            PART,
-            &shown.revision,
-            action,
-            "2026-12-21",
-            "2026-12-21T11:00:00Z",
-        )?;
+        self.mac
+            .comment_action(WORK, PART, &shown.revision, action)?;
         Ok(())
     }
 
@@ -327,9 +322,11 @@ async fn a_note_both_changed_waits_for_her_choice_and_her_choice_reaches_the_mac
     let (path, id) = (PATH.to_owned(), BOTH.to_owned());
     let state: Value = serde_json::from_str(&world.space.sync_state()?)?;
     let shown = state["conflicts"][0]["stamp"].as_str().ok_or("no stamp")?;
-    world
+    let mine = "mine".to_owned();
+    let how = world
         .space
-        .resolve_note_conflict(path, id, "mine".to_owned(), shown.to_owned())?;
+        .resolve_note_conflict(path, id, mine, shown.to_owned())?;
+    assert_eq!(how, "done");
     let report = world.sync().await?;
     assert_eq!(report["recorded"], 1, "{report}");
     assert_eq!(world.mac_status(BOTH)?, "rejected", "hers reached the Mac");

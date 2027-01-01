@@ -160,3 +160,20 @@ fn e166_an_interview_recorded_here_keeps_its_lines_and_its_sound() -> Tested {
     assert!(refused.is_err());
     Ok(())
 }
+
+#[test]
+fn a_file_over_the_macs_limit_is_refused_before_it_is_read() -> Tested {
+    let (folder, space) = space()?;
+    let picked = folder.path().join("marea.pdf");
+    // A file of that size with nothing written in it takes no room on the disk.
+    fs::File::create(&picked)?.set_len(500 * 1024 * 1024 + 1)?;
+    let source = picked.to_string_lossy().into_owned();
+    let added = space.add_material_file(WORK.to_owned(), "marea.pdf".to_owned(), source, None);
+    let said = added.map_err(|error| error.to_string());
+    assert_eq!(
+        said,
+        Err("the engine could not read: the file is over the limit".to_owned())
+    );
+    assert_eq!(listed(&space)?, "[]");
+    Ok(())
+}

@@ -8,13 +8,13 @@ import { eventually, page } from './ui.mjs';
 export const DRAFT = 'Iris dejó el farol.';
 export const SECOND = 'El farol seguía encendido.';
 
-export async function withDrafts(run, { appearance, review = 'draft-first', prepare } = {}) {
+export async function withDrafts(run, { appearance, review = 'draft-first', prepare, env } = {}) {
   const space = makeChatSpace();
   const fake = fakeClaude({ review });
   let app;
   try {
     prepare?.(space);
-    app = await launchApp(space, { appearance, env: fake.env });
+    app = await launchApp(space, { appearance, env: { ...fake.env, ...env } });
     await openComments(app.browser);
     await run(app.browser, space, fake);
   } finally {

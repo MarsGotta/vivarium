@@ -1,25 +1,25 @@
 {
-  "whereWeAre": null,
   "follow": {
     "branchId": "branches/la-llave.md",
+    "label": "La llave",
     "level": {
+      "children": [],
+      "gender": "masculine",
+      "groups": false,
+      "hasScenes": true,
+      "holdsPlan": false,
       "id": "texto",
       "label": "Texto",
       "noun": "texto",
-      "plural": "textos",
-      "gender": "masculine",
       "numbering": "none",
       "numerals": "arabic",
+      "plural": "textos",
       "publishable": true,
-      "holdsPlan": false,
       "spansDays": false,
-      "groups": false,
-      "hasScenes": true,
-      "verse": false,
-      "children": []
+      "verse": false
     },
-    "label": "La llave",
-    "reference": "texto «La llave»",
-    "modifiedAt": 1797804295
-  }
+    "modifiedAt": 1797324060,
+    "reference": "texto «La llave»"
+  },
+  "whereWeAre": null
 }

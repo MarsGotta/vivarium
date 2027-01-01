@@ -1,33 +1,8 @@
 import type { Migration } from '@engine/bindings';
 
-import {
-  askLine,
-  bringLabel,
-  canBring,
-  copyFailure,
-  copyingLine,
-  fileOptions,
-  follows,
-  foundRows,
-  groupDetail,
-  groupNotes,
-  groupOf,
-  groupSource,
-  groupTitle,
-  itemRow,
-  leftLine,
-  listsFound,
-  reportLines,
-  reportRows,
-  reportTitle,
-  shownAs,
-  standingOf,
-  undecided,
-  unreadableRow,
-  viewOf,
-  type MacView,
-} from '../src/model/bring-in';
-import { BringInClient, type BringInSpace } from '../src/model/bring-in-client';
+import { askLine, bringLabel, canBring, copyFailure, copyingLine, fileOptions, follows, foundRows, groupDetail, groupNotes, groupOf, groupSource, groupTitle, itemRow, leftLine, listsFound, reportLines, reportRows, reportTitle, standingOf, undecided, unreadableRow, viewOf, type MacView } from '../src/features/bring-in/bring-in';
+import { shownAs } from '../src/platform/file-names';
+import { BringInClient, type BringInSpace } from '../src/features/bring-in/bring-in-client';
 import decidedJson from './payloads/bring-in/bring-in-decided.json';
 import doneJson from './payloads/bring-in/bring-in-done.json';
 import localJson from './payloads/bring-in/bring-in-local.json';
@@ -101,7 +76,9 @@ describe('a group', () => {
     const branches = groupOf(proposal.migration, 'branches')!;
     const row = itemRow(branches.items[2]!);
     expect([row.name, row.meta, row.dated]).toEqual(['Las luces del escenario', 'Parte (I)', true]);
-    expect(row.lines).toEqual([{ label: 'Publicada', text: '2026-11-14' }]);
+    // Said in short Spanish, as the Mac says it (P18); the day to correct it from stays as the engine keeps it.
+    expect(row.lines).toEqual([{ label: 'Publicada', text: '14 nov 2026' }]);
+    expect(row.published).toBe('2026-11-14');
     expect(groupSource(branches)).toBe('Salen de las carpetas del árbol');
   });
 

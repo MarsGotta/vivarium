@@ -16,7 +16,6 @@ pub(crate) fn look_up(app: &AppHandle, word: &str) -> Result<Option<WordEntry>, 
     Ok(ask(app, word)?.and_then(|text| word_entry(word, &text)))
 }
 
-#[cfg(target_os = "macos")]
 fn ask(app: &AppHandle, word: &str) -> Result<Option<String>, EngineError> {
     use std::sync::mpsc;
     use std::time::Duration;
@@ -32,12 +31,6 @@ fn ask(app: &AppHandle, word: &str) -> Result<Option<String>, EngineError> {
         .map_err(|_| EngineError::Io("the macOS dictionary did not respond".into()))
 }
 
-#[cfg(not(target_os = "macos"))]
-fn ask(_app: &AppHandle, _word: &str) -> Result<Option<String>, EngineError> {
-    Err(EngineError::Io("the dictionary requires macOS".into()))
-}
-
-#[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod mac {
     use std::ffi::c_void;

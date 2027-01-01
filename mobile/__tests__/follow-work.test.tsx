@@ -1,12 +1,12 @@
 import renderer, { act } from 'react-test-renderer';
 
-import { useFollowWork } from '../src/lib/use-follow-work';
+import { useFollowWork } from '../src/space/use-follow-work';
 
 const mockChoose = jest.fn();
 let mockParam: string | undefined;
 let mockCurrent = 'tidewater';
 jest.mock('expo-router', () => ({ useGlobalSearchParams: () => ({ work: mockParam }) }));
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ choose: mockChoose, current: { id: mockCurrent }, reading: { works: [{ id: 'tidewater' }, { id: 'sal' }, { id: 'vieja', archived: true }] } }),
 }));
 

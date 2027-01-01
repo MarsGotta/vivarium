@@ -1,50 +1,101 @@
 {
-  "kind": "space",
   "folder": "Lía Montero",
+  "kind": "space",
   "path": "/Documents/Lía Montero",
+  "versions": "kept",
   "works": [
     {
-      "id": "cuentos-de-casa",
-      "title": "Cuentos de casa",
-      "kitName": "Texto breve",
-      "formName": "Colección de textos",
-      "whereWeAre": null,
-      "missing": false,
-      "changedOutside": false,
-      "nextPlanned": null,
+      "archived": false,
+      "archivedOn": null,
+      "begun": true,
+      "branches": "secciones",
       "deliveries": [],
-      "outline": "1 texto",
-      "following": "La llave",
       "followed": {
-        "short": "La llave",
-        "title": "La llave",
-        "numbered": null,
+        "at": 1797324060,
         "gender": "masculine",
-        "at": 1797804295
+        "numbered": null,
+        "short": "La llave",
+        "title": "La llave"
       },
-      "openedAt": null
+      "following": "La llave",
+      "formName": "Colección de textos",
+      "id": "cuentos-de-casa",
+      "kitName": "Texto breve",
+      "missing": false,
+      "nextPlanned": null,
+      "openedAt": null,
+      "outline": "1 texto",
+      "state": null,
+      "title": "Cuentos de casa",
+      "whereWeAre": null
     },
     {
-      "id": "tidewater",
-      "title": "Tidewater",
-      "kitName": "Narrativa larga",
-      "formName": "Serie por entregas",
-      "whereWeAre": null,
-      "missing": false,
-      "changedOutside": false,
-      "nextPlanned": null,
-      "deliveries": [],
-      "outline": "4 episodios",
-      "following": "4 · El temporal › Capítulo 7 › Parte (I)",
+      "archived": false,
+      "archivedOn": null,
+      "begun": true,
+      "branches": "episodios",
+      "deliveries": [
+        {
+          "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+          "date": "2026-12-15",
+          "gender": "feminine",
+          "label": "Capítulo 5 · Parte (I)",
+          "status": "draft"
+        },
+        {
+          "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+          "date": "2026-12-16",
+          "gender": "feminine",
+          "label": "Capítulo 7 · Parte (II)",
+          "status": "draft"
+        },
+        {
+          "branchId": "branches/ep3-harvest-festival/eve-feast.md",
+          "date": "2026-12-17",
+          "gender": "feminine",
+          "label": "3 · La fiesta · Víspera",
+          "status": "draft"
+        },
+        {
+          "branchId": "branches/ep3-harvest-festival/ch-06-nora/part-1.md",
+          "date": "2026-12-18",
+          "gender": "feminine",
+          "label": "Capítulo 6 · Parte (I)",
+          "status": "draft"
+        },
+        {
+          "branchId": "branches/ep4-the-storm/ch-07-iris/part-1.md",
+          "date": "2026-12-19",
+          "gender": "feminine",
+          "label": "Capítulo 7 · Parte (I)",
+          "status": "draft"
+        },
+        {
+          "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+          "date": "2026-12-20",
+          "gender": "feminine",
+          "label": "Capítulo 8 · Parte (I)",
+          "status": "draft"
+        }
+      ],
       "followed": {
-        "short": "Capítulo 7 (I)",
-        "title": null,
-        "numbered": "parte (I)",
+        "at": 1797324060,
         "gender": "feminine",
-        "at": 1797804295
+        "numbered": "parte (I)",
+        "short": "Capítulo 5 (I)",
+        "title": null
       },
-      "openedAt": null
+      "following": "3 · La fiesta › Capítulo 5 › Parte (I)",
+      "formName": "Serie",
+      "id": "tidewater",
+      "kitName": "Narrativa larga",
+      "missing": false,
+      "nextPlanned": "2026-12-15",
+      "openedAt": null,
+      "outline": "4 episodios",
+      "state": null,
+      "title": "Tidewater",
+      "whereWeAre": "**14 de diciembre.** Falta decidir si Marta ya sabe lo de las cartas."
     }
-  ],
-  "versions": "ask"
+  ]
 }

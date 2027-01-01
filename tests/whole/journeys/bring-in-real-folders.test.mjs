@@ -42,7 +42,7 @@ async function decideProposal(browser) {
   await pressInCard(browser, 'Episodio 1', 'Corregir');
   await fill(browser, 'Publicada el', '2026-11-27');
   await pressInCard(browser, 'Episodio 1', 'Guardar');
-  await eventually(() => cardText(browser, 'Episodio 1'), (shown) => shown?.includes('2026-11-27') && !shown.includes('Cancelar'), { message: 'the day saved on the card of episode 1' });
+  await eventually(() => cardText(browser, 'Episodio 1'), (shown) => shown?.includes('27 nov 2026') && !shown.includes('Cancelar'), { message: 'the day saved on the card of episode 1' });
   await pressInCard(browser, 'Nombre de la obra', 'Corregir');
   await fill(browser, 'Nombre de la obra', TITLE);
   await pressInCard(browser, 'Cancelar', 'Guardar');

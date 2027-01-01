@@ -15,6 +15,15 @@ function heading() {
   return { fontSize, lineHeight, fontWeight, color };
 }
 
+/** The line under the vocabulary of the welcome, which says where each term is explained later. */
+function underTheVocabulary() {
+  const list = document.querySelector('dl');
+  const line = list.nextElementSibling;
+  if (!line) return null;
+  const { fontSize, color } = getComputedStyle(line);
+  return { words: line.textContent.trim(), fontSize, color, under: Math.round(line.getBoundingClientRect().top - list.getBoundingClientRect().bottom) };
+}
+
 function versionsBox() {
   return document.querySelector('ki-checkbox').checked;
 }
@@ -45,6 +54,27 @@ function conversation() {
   });
 }
 
+/** The two lines of the card of a tree left half made, which the words do not set apart. */
+const draftLines = {
+  app: { said: 'span:not(.vv-meta)', holds: 'span.vv-meta' },
+  drawn: { said: 'span:has(+ span.vv-meta)', holds: 'span.vv-meta' },
+  read: ({ said, holds }, { box }) => ({ 'between its lines': box(holds).top - box(said).bottom }),
+};
+
+/** The path of a tree that is not in its folder. */
+const lostPath = {
+  app: { path: '.display-path' },
+  drawn: { path: 'span[style*="font-mono"]' },
+  read: ({ path: at }, { css }) => ({ 'the line of the path': css(at, 'lineHeight') }),
+};
+
+/** «Crear el árbol» and what stands beside it, with no AI. */
+const blankSeed = {
+  app: { first: '.manual-seed ki-button', second: '.manual-seed ki-button + ki-button' },
+  drawn: { first: 'ki-button', second: 'ki-button + ki-button' },
+  read: ({ first, second }, { box }) => ({ 'between the two ways to go on': box(second).left - box(first).right }),
+};
+
 /** The cards of the empty library and the first rows of its column, which the stopped-conversions host must not push down. */
 function emptyLibrary() {
   const cards = [...document.querySelectorAll('ki-card h2')].map((node) => node.textContent.trim());
@@ -70,6 +100,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       };
       await waitForText(browser, 'Markdown en tu carpeta');
       await compare('Inicio', heading);
+      await compare('Inicio', underTheVocabulary);
       await click(browser, 'Empezar');
       await waitForText(browser, 'Conectada');
       await compare('Bienvenida', heading);
@@ -90,6 +121,8 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         ...themed([]),
       });
       assert.equal(await browser.execute(() => getComputedStyle(document.querySelector('vv-stopped-list')).display), 'contents');
+      // The path is said from her home, and the whole one stays at hand (BibliotecaVacia).
+      assert.equal(await browser.execute(() => document.querySelector('vv-library-empty .display-path').title.endsWith(document.querySelector('vv-library-empty .display-path').textContent.replace(/^~/, ''))), true);
       const empty = await browser.execute(emptyLibrary);
       // BibliotecaVacia (24-12): «Importar», where the board before said «Traer».
       assert.deepEqual(empty.cards, ['Empezar un árbol', 'Importar un árbol']);
@@ -106,9 +139,9 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await compare('NuevaObraConversacion', conversation);
       await compare('NuevaObraConversacion', thread);
       await click(browser, 'Guardar y seguir luego');
-      await waitForText(browser, 'la conversación quedó a medias');
+      await waitForText(browser, 'la conversación quedó a medias hoy.');
       await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'Árbol que ya no está en su carpeta', within: 'vv-library ki-card.saved-draft', least: 4,
-        ...themed(['surface']),
+        ...themed(['surface']), measures: draftLines,
       });
       await click(browser, 'Retomar la conversación');
       await waitForText(browser, 'La nieta');
@@ -118,7 +151,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       renameSync(path.join(folder, 'las-noches-largas'), path.join(folder, '.moved-tree'));
       await waitForText(browser, 'No encontramos su carpeta');
       await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'Árbol que ya no está en su carpeta', within: 'vv-library ki-card.missing', least: 3,
-        ...themed(['surface']),
+        ...themed(['surface']), measures: lostPath,
         but: { 'Las noches largas': 'the cell names its unfinished conversation so; here it is the moved tree, greyed like «Relatos de invierno»' },
       });
       session.setConnection('signedOut');
@@ -126,7 +159,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
       await typeIn(browser, 'vv-new-tree ki-input', 'Sin nombre aún');
       await click(browser, 'Continuar');
       await waitForText(browser, 'Sin IA no hay conversación');
-      await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'P3 · Sin IA conectada: Semilla en blanco', within: 'vv-new-tree', least: 4, ...themed(['surface']) });
+      await matchesBoard(browser, renderer, `${prefix}EstadosBiblioteca`, { cell: 'P3 · Sin IA conectada: Semilla en blanco', within: 'vv-new-tree', least: 4, measures: blankSeed, ...themed(['surface']) });
     } finally {
       await app?.close();
       await renderer.close();

@@ -9,7 +9,7 @@ import { openPart } from '../support/appearance.mjs';
 import { BLOCKS_PART, hoverBlock, order } from '../support/blocks.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
 import { makeSpace, removeSpace, text } from '../support/space.mjs';
-import { eventually, page } from '../support/ui.mjs';
+import { eventually, openBranch, page, typeAtEnd } from '../support/ui.mjs';
 
 const NOTE = '<!-- nota suelta del archivo -->';
 const CHAPTER = `${CHAPTER_5}/branch.md`;
@@ -134,12 +134,29 @@ test('block-handles-20 · a block dragged onto another part of the navigator goe
   await eventually(() => order(browser), (blocks) => blocks.length === 7, { message: 'the part shows its block again' });
 });
 
+test('block-handles-20, E15 · «Deshacer» takes the block out of the text it went to with that text in the editor, and what she writes on there is saved', async (t) => {
+  const { space, browser } = await start(t);
+  const [before, chapter] = [text(space, PART_2), text(space, CHAPTER)];
+  await hoverBlock(browser, 1);
+  await dragToRow(browser, 'ch-05-iris/branch.md');
+  await eventually(() => text(space, CHAPTER), (source) => source !== chapter, { timeout: 12_000, message: 'the block reached the chapter' });
+  await openBranch(browser, 'Capítulo 5');
+  await page(browser, 'click', 'Deshacer');
+  await eventually(() => text(space, PART_2), (source) => source === before, { timeout: 12_000, message: 'the part has its block again' });
+  assert.equal(text(space, CHAPTER), chapter, 'the chapter is as it was');
+  await eventually(() => page(browser, 'editor'), (editor) => editor.exists && !editor.text.includes('La luz se rompía'), { message: 'the chapter shows what it holds now' });
+  await typeAtEnd(browser, -1, ' Y nadie más.');
+  await eventually(() => text(space, CHAPTER), (source) => source === `${chapter.trimEnd()} Y nadie más.\n`, { message: 'what she writes on is saved in the chapter' });
+  assert.equal(text(space, PART_2), before);
+});
+
 test('block-handles-21 · a part whose text is protected takes no block, and neither file changes', async (t) => {
   const { space, browser } = await start(t);
   const [before, published] = [text(space, PART_2), text(space, PART_1)];
   await hoverBlock(browser, 1);
   await dragToRow(browser, 'ch-05-iris/part-1.md');
   await eventually(() => browser.execute(() => [...document.querySelectorAll('ki-toast')].map((toast) => toast.textContent).join(' ')), (said) => said.includes('protegido'), { message: 'the author is told the text is protected' });
+  assert.equal(await browser.execute(() => document.querySelectorAll('vv-notices ki-toast ki-icon').length), 0, 'what could not be done carries no icon');
   await sleep(1500);
   assert.deepEqual([text(space, PART_2), text(space, PART_1)], [before, published]);
   assert.equal((await order(browser)).length, 7, 'the part keeps its blocks');

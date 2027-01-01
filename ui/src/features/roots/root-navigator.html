@@ -17,12 +17,12 @@
     }
     @if (menu(); as step) {
       <vv-new-root-menu class="vv-menu root-menu" role="menu" tabindex="-1" [step]="step" [style.left.px]="menuLeft()" [style.top.px]="menuTop()"
-        (keydown)="moveFocus($event, '.vv-mi')" (stepped)="showMenu($event)" (chosen)="make($event)" (grouped)="newGroup($event)" (edit)="editTemplates()" />
+        [vvMenu]="step" [vvMenuToggle]="adder()" (vvDismissed)="closeMenu()" (stepped)="menu.set($event)" (chosen)="make($event)" (grouped)="newGroup($event)" (edit)="editTemplates()" />
     }
   </div>
-  @if (roots.catalogue.isLoading()) {
-    <vv-wait class="waiting" [label]="copy.loading" (retry)="roots.catalogue.reload()" />
-  } @else if (roots.catalogue.error()) {
+  @if (rootList.catalogue.isLoading()) {
+    <vv-wait class="waiting" [label]="copy.loading" (retry)="rootList.catalogue.reload()" />
+  } @else if (rootList.catalogue.error()) {
     <p class="vv-meta" role="status">{{ copy.listFailed }}</p>
   } @else if (!groups().length) {
     <p class="vv-meta" role="status">{{ query() ? copy.noMatches : copy.empty }}</p>
@@ -35,12 +35,12 @@
 </div>
 @if (context(); as item) {
   <div class="vv-menu root-context" role="menu" tabindex="-1" [attr.aria-label]="copy.rootMenu"
-    [style.left.px]="item.left" [style.top.px]="item.top" (keydown)="moveFocus($event, '.vv-mi')">
+    [vvMenu]="item.root.id" [vvMenuBack]="item.trigger" (vvDismissed)="closeMenu()" [style.left.px]="item.left" [style.top.px]="item.top">
     @for (entry of menuItems(item.root); track $index) {
       @if (entry.id === 'separator') {
         <div class="vv-sep"></div>
       } @else if (entry.id === 'context') {
-        <vv-root-context-items [current]="roots.contextOf(item.root.id)" (chosen)="setContext(item.root, $event)" />
+        <vv-root-context-items [current]="rootList.contextOf(item.root.id)" (chosen)="setContext(item.root, $event)" />
       } @else {
         <button type="button" class="vv-mi" [class.vv-mi-danger]="entry.danger" role="menuitem" (click)="run(entry.id, item.root)">{{ entry.label }}</button>
       }

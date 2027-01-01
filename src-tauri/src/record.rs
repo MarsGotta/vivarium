@@ -4,19 +4,17 @@
 //! no versions, and is there when no space can be opened. A debug build writes in the folder
 //! `VIVARIUM_DEBUG_LOG_DIR` names, or in the temporary folder, never in the installed app's.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use vivarium_engine::{HUB_PROTOCOL, Level, Line};
 
-use crate::{clock, finder};
+use crate::clock;
+use crate::mac::finder;
 
 /// Opens the record and writes the start of this run.
 pub(crate) fn open() {
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let Some(folder) = folder(home.as_deref()) else {
-        return;
-    };
-    vivarium_engine::open_record(&folder, home.as_deref(), clock::offset_at);
+    let Some(folder) = folder() else { return };
+    vivarium_engine::open_record(&folder, home().as_deref(), clock::offset_at);
     let start = Line::new("app", "start")
         .id("version", env!("CARGO_PKG_VERSION"))
         .id("macos", &system_version())
@@ -26,17 +24,23 @@ pub(crate) fn open() {
     vivarium_engine::mark_running();
 }
 
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
+/// The folder of the record.
 #[cfg(debug_assertions)]
-fn folder(_home: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn folder() -> Option<PathBuf> {
     Some(std::env::var_os("VIVARIUM_DEBUG_LOG_DIR").map_or_else(
         || std::env::temp_dir().join("vivarium-debug-logs"),
         PathBuf::from,
     ))
 }
 
+/// The folder of the record.
 #[cfg(not(debug_assertions))]
-fn folder(home: Option<&Path>) -> Option<PathBuf> {
-    home.map(|home| home.join("Library/Logs/Vivarium"))
+pub(crate) fn folder() -> Option<PathBuf> {
+    home().map(|home| home.join("Library/Logs/Vivarium"))
 }
 
 /// The version of macOS, as the system writes it in its own file.

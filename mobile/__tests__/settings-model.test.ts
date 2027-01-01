@@ -1,9 +1,9 @@
-// Ajustes' mapping over the engine's own payloads (`crates/mobile/examples/settings_payloads.rs`): the models of the tasks as the Mac
+// Ajustes' mapping over the engine's own payloads (`crates/mobile/tests/payloads/settings.rs`): the models of the tasks as the Mac
 // said them, her dictionary and the norm rules, what waits for the Mac, the look, and where «Añadir parte» puts a part.
 import type { OutlineView, SpellingSettings, TaskRoute } from '@engine/bindings';
 
-import type { Queued } from '../src/model/ai';
-import { isConversation } from '../src/model/entries';
+import type { Queued } from '../src/features/team/ai';
+import { isConversation } from '../src/features/team/entries';
 import {
   appearanceLabel,
   colorSchemeOf,
@@ -19,7 +19,7 @@ import {
   taskRows,
   textMeta,
   toggleLine,
-} from '../src/model/settings';
+} from '../src/features/settings/settings-model';
 import docOutline from './payloads/doc-outline-tidewater.json';
 import away from './payloads/settings/models-away.json';
 import codex from './payloads/settings/models-codex.json';
@@ -47,8 +47,9 @@ describe('«Qué modelo hace cada tarea»', () => {
     expect(plain.find((row) => row.task === 'consistency')?.models.map((option) => option.value)).toEqual(['', 'claude', 'opus', 'sonnet', 'haiku']);
     const withCodex = taskRows(codex as unknown as TaskRoute[], []);
     expect(withCodex.find((row) => row.task === 'consistency')?.models.map((option) => option.label)).toEqual(['Predeterminado (Codex)', 'Claude', 'Opus', 'Sonnet', 'Haiku', 'Codex']);
-    // Cierre is a task Codex cannot do: no Codex in its list even when the Mac has it.
-    expect(withCodex.find((row) => row.task === 'close')?.models.some((option) => option.value === 'codex')).toBe(false);
+    // A task the Mac does not offer Codex for has none in its list, even when the Mac has Codex.
+    const claudeOnly = (codex as unknown as TaskRoute[]).map((route) => (route.task === 'close' ? { ...route, offers: ['claude'] } : route));
+    expect(taskRows(claudeOnly as TaskRoute[], []).find((row) => row.task === 'close')?.models.some((option) => option.value === 'codex')).toBe(false);
     expect(plain[0]?.efforts.map((option) => option.label)).toEqual(['Predeterminado', 'Bajo', 'Medio', 'Alto']);
   });
 

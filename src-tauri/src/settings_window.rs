@@ -15,11 +15,7 @@ const PAGE: &str = "index.html?settings";
 /// Opens the Settings window, or brings it to the front when it is already open.
 pub(crate) fn open(app: &AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(LABEL) {
-        #[cfg(debug_assertions)]
-        if crate::debug_window::offscreen() {
-            return Ok(());
-        }
-        return window.set_focus().map_err(|error| error.to_string());
+        return crate::shell::bring_forward(&window).map_err(|error| error.to_string());
     }
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
         .title("Vivarium")

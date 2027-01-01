@@ -29,6 +29,23 @@ fn told(_name: &str) -> Option<String> {
     None
 }
 
+/// Asks with a panel of the system, shown on the main thread; a debug build answers with the path `debug_name` holds
+/// instead. `None` when the author closed it.
+async fn ask(
+    app: &AppHandle,
+    debug_name: &str,
+    panel: impl FnOnce() -> Option<String> + Send + 'static,
+) -> tauri::Result<Option<String>> {
+    if let Some(path) = told(debug_name) {
+        return Ok(Some(path));
+    }
+    let (send, mut receive) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let _ = send.try_send(panel());
+    })?;
+    Ok(receive.recv().await.flatten())
+}
+
 pub(crate) async fn pick(app: &AppHandle) -> tauri::Result<Option<String>> {
     pick_with(app, "PICK_FOLDER", false).await
 }
@@ -40,15 +57,7 @@ pub(crate) async fn pick_with(
     debug_name: &'static str,
     create: bool,
 ) -> tauri::Result<Option<String>> {
-    if let Some(path) = told(debug_name) {
-        return Ok(Some(path));
-    }
-    let (send, receive) = tauri::async_runtime::channel(1);
-    app.run_on_main_thread(move || {
-        let _ = send.try_send(open_panel(false, create));
-    })?;
-    let mut receive = receive;
-    Ok(receive.recv().await.flatten())
+    ask(app, debug_name, move || open_panel(false, create)).await
 }
 
 /// Asks for a folder, new ones allowed, with the panel open on `start` when it is given; a debug build answers with the path
@@ -58,18 +67,9 @@ pub(crate) async fn pick_from(
     debug_name: &'static str,
     start: Option<String>,
 ) -> tauri::Result<Option<String>> {
-    if let Some(path) = told(debug_name) {
-        return Ok(Some(path));
-    }
-    let (send, receive) = tauri::async_runtime::channel(1);
-    app.run_on_main_thread(move || {
-        let _ = send.try_send(folder_panel(start.as_deref()));
-    })?;
-    let mut receive = receive;
-    Ok(receive.recv().await.flatten())
+    ask(app, debug_name, move || folder_panel(start.as_deref())).await
 }
 
-#[cfg(target_os = "macos")]
 fn folder_panel(start: Option<&str>) -> Option<String> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
@@ -91,29 +91,15 @@ fn folder_panel(start: Option<&str>) -> Option<String> {
     None
 }
 
-#[cfg(not(target_os = "macos"))]
-fn folder_panel(_start: Option<&str>) -> Option<String> {
-    None
-}
-
 /// Asks for a Markdown document with the system's panel; a debug build answers with the file
 /// `debug_name` names instead.
 pub(crate) async fn pick_document(
     app: &AppHandle,
     debug_name: &'static str,
 ) -> tauri::Result<Option<String>> {
-    if let Some(path) = told(debug_name) {
-        return Ok(Some(path));
-    }
-    let (send, receive) = tauri::async_runtime::channel(1);
-    app.run_on_main_thread(move || {
-        let _ = send.try_send(open_panel(true, false));
-    })?;
-    let mut receive = receive;
-    Ok(receive.recv().await.flatten())
+    ask(app, debug_name, || open_panel(true, false)).await
 }
 
-#[cfg(target_os = "macos")]
 fn open_panel(file: bool, create: bool) -> Option<String> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
@@ -128,11 +114,6 @@ fn open_panel(file: bool, create: bool) -> Option<String> {
     None
 }
 
-#[cfg(not(target_os = "macos"))]
-fn open_panel(_file: bool, _create: bool) -> Option<String> {
-    None
-}
-
 /// Asks where to save a file with the system's panel, which starts in `folder` with `name` filled in;
 /// a debug build answers with the path `debug_name` holds instead. The panel itself asks before it
 /// replaces a file.
@@ -142,18 +123,9 @@ pub(crate) async fn pick_save(
     name: &'static str,
     folder: Option<String>,
 ) -> tauri::Result<Option<String>> {
-    if let Some(path) = told(debug_name) {
-        return Ok(Some(path));
-    }
-    let (send, receive) = tauri::async_runtime::channel(1);
-    app.run_on_main_thread(move || {
-        let _ = send.try_send(save_panel(name, folder.as_deref()));
-    })?;
-    let mut receive = receive;
-    Ok(receive.recv().await.flatten())
+    ask(app, debug_name, move || save_panel(name, folder.as_deref())).await
 }
 
-#[cfg(target_os = "macos")]
 fn save_panel(name: &str, folder: Option<&str>) -> Option<String> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSModalResponseOK, NSSavePanel};
@@ -168,10 +140,5 @@ fn save_panel(name: &str, folder: Option<&str>) -> Option<String> {
     if panel.runModal() == NSModalResponseOK {
         return panel.URL()?.path().map(|path| path.to_string());
     }
-    None
-}
-
-#[cfg(not(target_os = "macos"))]
-fn save_panel(_name: &str, _folder: Option<&str>) -> Option<String> {
     None
 }

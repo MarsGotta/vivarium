@@ -1,25 +1,29 @@
 {
-  "whereWeAre": null,
   "follow": {
-    "branchId": "branches/ep4-the-storm/ch-07-iris/part-1.md",
+    "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+    "label": "Parte (I)",
     "level": {
+      "children": [],
+      "gender": "feminine",
+      "groups": false,
+      "hasScenes": true,
+      "holdsPlan": false,
       "id": "part",
       "label": "Parte",
       "noun": "parte",
-      "plural": "partes",
-      "gender": "feminine",
       "numbering": "siblings",
       "numerals": "romanParenthesized",
+      "plural": "partes",
       "publishable": true,
-      "holdsPlan": false,
       "spansDays": false,
-      "groups": false,
-      "hasScenes": true,
-      "verse": false,
-      "children": []
+      "verse": false
     },
-    "label": "Parte (I)",
-    "reference": "parte (I)",
-    "modifiedAt": 1797804295
+    "modifiedAt": 1797324060,
+    "reference": "parte (I)"
+  },
+  "whereWeAre": {
+    "at": 1797324060,
+    "closed": false,
+    "text": "# Dónde estamos\n\n**14 de diciembre.** Falta decidir si Marta ya sabe lo de las cartas."
   }
 }

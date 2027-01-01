@@ -2,7 +2,7 @@
 // cannot be saved is said.
 import renderer, { act } from 'react-test-renderer';
 
-import { NoteStore, type NoteBridge } from '../src/lib/note-store';
+import { NoteStore, type NoteBridge } from '../src/features/notebook/note-store';
 
 const ID = 'notebook/notes/el-faro.md';
 const paragraph = (text: string) => ({ kind: 'paragraph' as const, id: 'b0', runs: [{ text, bold: false, italic: false, strike: false, code: false, link: null }] });
@@ -22,13 +22,12 @@ const bridge = {
   },
 } as unknown as NoteBridge;
 
-jest.mock('../src/lib/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: () => undefined }) }));
-jest.mock('../src/screens/Roots', () => ({ openRoot: () => undefined }));
+jest.mock('../src/space/held-notes', () => ({ readHeldNotes: () => [], writeHeldNotes: () => undefined }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: () => undefined }) }));
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { useNoteRoots } = require('../src/notes/note-roots') as typeof import('../src/notes/note-roots');
+const { useNoteRoots } = require('../src/features/notebook/notes/note-roots') as typeof import('../src/features/notebook/notes/note-roots');
 
 async function add() {
   const store = new NoteStore();

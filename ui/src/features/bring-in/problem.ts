@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiAlert } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 
 /** Why the conversion could not go on, when it could not. */
 @Component({

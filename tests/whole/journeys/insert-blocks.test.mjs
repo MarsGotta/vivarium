@@ -80,7 +80,8 @@ test('insert-1 · E66: a hyphen that opens a paragraph of a part writes the dash
   await newLine(browser);
   await typeKeys(browser, '- El muelle');
   assert.equal(await browser.execute(() => document.querySelector('.vv-prose').lastElementChild.localName), 'ul');
-  await saved(space, SEED, '- El muelle');
+  // A line alone with a hyphen would be read back as dialogue: a list of one item takes the asterisk.
+  await saved(space, SEED, '* El muelle');
 });
 
 test('insert-2 · E67: a list of tasks in a part says it is not published, «Copiar para publicar» leaves it out and says so, and it stays in the part', async (t) => {

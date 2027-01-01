@@ -85,7 +85,7 @@ test('E72 · a double click opens the part and going back finds what was chosen'
 test('E72 · «La escritura» lists the written parts last first, keeps what is on purpose and never counts names', async (t) => {
   const { browser, space } = await openMetricas(t);
   const before = markdown(space);
-  await click(browser, '.vv-seg button', 'La escritura');
+  await click(browser, '.vv-seg ki-segment', 'La escritura');
   await until(browser, (value) => value.includes('Cómo suena') && value.includes('¿Cuánto se habla?'), '«La escritura»');
   assert.equal(await browser.execute(() => document.querySelectorAll('vv-metrics-parts .part').length), 5);
   await click(browser, 'vv-metrics-parts .all', null);
@@ -104,6 +104,15 @@ test('E72 · «La escritura» lists the written parts last first, keeps what is 
   await eventually(() => shown(browser, 'vv-metrics-writing .chips'), (value) => !value.includes('barcas'), { message: 'not counted' });
   assert.deepEqual(aside(space).words, ['barcas']);
   assert.deepEqual(markdown(space), before);
+});
+
+test('E72 · a long part keeps every one of its bars in the pace, in the strip of the talk and in the list', async (t) => {
+  const paragraphs = Array.from({ length: 160 }, (_, at) => (at % 3 ? 'Nora contó las barcas amarradas.' : '—Faltan dos —dijo Nora.'));
+  const { browser } = await openMetricas(t, { seed: (space) => writePart(space, 7, paragraphs.join('\n\n'), 'draft') });
+  await click(browser, '.vv-seg ki-segment', 'La escritura');
+  const widths = await eventually(() => browser.execute(() => ['.bars i', '.talk i', '.part:first-of-type .small i']
+    .map((bars) => [...document.querySelectorAll(`vv-metrics-writing ${bars}`)].map((bar) => bar.getBoundingClientRect().width))), (found) => found.every((bars) => bars.length === 160), { message: 'a bar for each paragraph' });
+  assert.ok(widths.every((bars) => Math.min(...bars) > 0.5), `every bar can be seen: ${widths.map((bars) => Math.min(...bars))}`);
 });
 
 test('E72 · with few parts it says so and asks nothing; with none it says what will be seen', async (t) => {

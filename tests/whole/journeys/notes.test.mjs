@@ -1,9 +1,10 @@
 // E99 to E104: the notes of the notebook are written where they are read, a conversation is kept as one of them with who
 // speaks, and nothing she writes is lost when it cannot be saved.
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { SEVERAL, clickWhole, enlarge, rowAction, waitForPanelChat, withConversations } from '../support/chat-window.mjs';
 import { inNotebook } from '../support/notebook.mjs';
 import { answer, askToClose, KEEP_WRITING, waitForQuestion } from '../support/forms.mjs';
@@ -70,8 +71,8 @@ const conversationNote = async (browser, space) => {
   await clickWhole(browser, 'Volver al panel');
   await waitForPanelChat(browser);
 };
-const toast = (browser) => browser.execute(() => document.querySelector('vv-applied-notice ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
-const pressToast = (browser) => browser.execute(() => document.querySelector('vv-applied-notice ki-toast ki-button').shadowRoot.querySelector('button').click());
+const toast = (browser) => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+const pressToast = (browser) => browser.execute(() => document.querySelector('vv-notices ki-toast ki-button').shadowRoot.querySelector('button').click());
 
 test('notes-3 · E101 · a conversation is kept without leaving the chat and undone without a question; when it cannot be, it says so and tries again', () =>
   withConversations({}, async (browser, { space }) => {
@@ -162,7 +163,7 @@ test('notes-6 · E103 · «Quitar» asks with the keyboard on «Cancelar», says
     await press(browser, 'Quitar', 'vv-note-question');
     await eventually(() => noteFiles(space), (names) => names.length === 1, { message: 'the file gone' });
     await seen(browser, ({ open }) => open === 'La charla', 'the next one open');
-    await eventually(() => browser.execute(() => document.querySelector('vv-notebook-pane ki-toast')?.textContent.trim() ?? ''), (words) => words === 'Nota quitada', { message: 'the notice' });
+    await eventually(() => browser.execute(() => document.querySelector('vv-notices ki-toast')?.textContent.trim() ?? ''), (words) => words === 'Nota quitada', { message: 'the notice' });
   }));
 
 test('notes-7 · E104 · when the folder cannot be written her words stay, the list says «Sin guardar», and they are saved at a new try', () =>
@@ -236,6 +237,32 @@ test('notes-8 · a note changed by another program while hers is not written ask
     assert.match(history(), /Mío\. Suelto\./, 'what she had typed is in a version');
   }));
 
+test('notes-8 · when the two texts cannot be put in versions nothing is chosen: hers stays, the file stays, and she is told', () =>
+  inNotebook(async ({ browser, space }) => {
+    note(space, 'faro.md', 'El faro.\n');
+    await openNotes(browser);
+    await openRowOf(browser, 'El faro');
+    await caretInNote(browser);
+    // Another program holds the history: no version can be made.
+    const held = path.join(space, '.git/index.lock');
+    writeFileSync(held, '');
+    await writeNote(browser, ' Mío.');
+    note(space, 'faro.md', 'El faro de fuera.\n');
+    const buttons = () => browser.execute(() => [...document.querySelectorAll('vv-note-conflict ki-button')].map((button) => button.textContent.trim()));
+    await eventually(buttons, (labels) => labels.length === 3, { message: 'the question' });
+    const said = () => browser.execute(() => document.querySelector('vv-note-conflict [role="status"]')?.textContent.trim() ?? '');
+    await press(browser, 'Mantener la mía', 'vv-note-conflict');
+    await eventually(said, (words) => words === 'No se ha podido. Lo que has escrito sigue aquí.', { timeout: 40_000, message: 'why nothing was chosen' });
+    assert.match(noteText(space, 'faro.md'), /El faro de fuera\./, 'the other program’s text is not written over');
+    assert.equal((await buttons()).length, 3, 'she is still asked');
+    await seen(browser, ({ body }) => body.includes('El faro. Mío.'), 'her words still there');
+    // The other program ends.
+    rmSync(held);
+    await press(browser, 'Seguir con la de fuera', 'vv-note-conflict');
+    await seen(browser, ({ body }) => body === 'El faro de fuera.', 'the other program’s');
+    assert.match(git(space, 'log', '-p', '--all', '--', `${NOTES}/faro.md`), /El faro\. Mío\./, 'what she had typed is in a version');
+  }));
+
 const focusOn = (browser, selector, words = null) => eventually(() => browser.execute((selector, words) => {
   const target = [...document.querySelectorAll(selector)].find((one) => words === null || one.textContent.trim().startsWith(words));
   target?.focus();
@@ -285,4 +312,26 @@ test('notes-10 · over the words of a note, «Añadir a una raíz» asks where a
     await bar('Preguntar a la IA');
     await eventually(() => browser.execute(() => document.querySelector('vv-panel ki-prompt-input')?.shadowRoot.querySelector('textarea')?.value ?? ''), (value) => value.includes('«barca»'), { message: 'the words in the chat' });
     assert.equal(noteText(space, 'faro.md').includes('El faro de la barca.'), true);
+  }));
+
+test('notes · a line of dashes of a note is taken away with Delete over it', () =>
+  inNotebook(async ({ browser, space }) => {
+    note(space, 'raya.md', 'Uno.\n\n---\n\nDos.\n');
+    await openNotes(browser);
+    await openRowOf(browser, 'Uno');
+    await eventually(() => browser.execute(() => {
+      const field = document.querySelector('vv-note-view vv-note-text .ProseMirror');
+      if (!field?.firstElementChild) return false;
+      field.focus();
+      const range = document.createRange();
+      range.selectNodeContents(field.firstElementChild);
+      range.collapse(false);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      return document.activeElement === field;
+    }), Boolean, { message: 'the caret at the end of the first line' });
+    await sleep(100);
+    await browser.keys('Delete');
+    // The note says when it was edited too, on a line of its own above the text.
+    await eventually(() => noteText(space, 'raya.md').split('\n---\n')[1], (body) => body === '\nUno.\n\nDos.\n', { message: 'the note without its line' });
   }));

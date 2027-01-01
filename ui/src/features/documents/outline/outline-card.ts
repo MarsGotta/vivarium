@@ -1,46 +1,66 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, afterRenderEffect, computed, inject, input, viewChild } from '@angular/core';
+import { KiButton } from '@kimen/angular';
 import { es } from '../../../copy/es';
 import type { OutlineUnit, OutlineView } from '../../../engine/bindings';
-import { initials } from '../../../rules/connections';
-import { cardTitle } from '../../../rules/outline-edit';
-import { dropSide, moveKey, shapeOf } from '../../../rules/outline-views';
-import { OutlineEditStore } from '../../../state/outline-edit.store';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { WorkStore } from '../../../state/work.store';
+import { cardTitle } from '../../../rules/documents/outline-edit';
+import { dropSide, moveKey, shapeOf } from '../../../rules/documents/outline-views';
+import { OutlineEditStore } from '../../../state/documents/outline-edit.store';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
+import { WorkStore } from '../../../state/writing/work.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { BoardDrag } from './board-drag';
 import { OutlineFound } from './outline-found';
-import { OutlineNarratorTag } from './outline-narrator';
 import { OutlineSummary } from './outline-summary';
+import { OutlineTellers } from './outline-tellers';
+
+const pressed = (event: Event, piece: string): boolean => event.target instanceof Element && event.target.closest(piece) !== null;
+
+/** The room round the copy the pointer carries, for its tilt and its shadow. */
+const ROOM = 24;
+
+/** What the pointer carries (EscaletaEstados, «Arrastrar en el Tablero»): a copy of the card, tilted and raised, while the card stays in its place. */
+function carry(event: DragEvent, card: HTMLElement): void {
+  const carried = document.createElement('div');
+  carried.className = 'dt-carried';
+  // Over the card itself: a picture taken out of the window is refused.
+  Object.assign(carried.style, { left: `${card.offsetLeft - ROOM}px`, top: `${card.offsetTop - ROOM}px`, width: `${card.offsetWidth}px`, padding: `${ROOM}px` });
+  carried.append(card.cloneNode(true));
+  card.after(carried);
+  const at = card.getBoundingClientRect();
+  event.dataTransfer?.setDragImage(carried, event.clientX - at.left + ROOM, event.clientY - at.top + ROOM);
+  setTimeout(() => carried.remove());
+}
 
 /**
  * A unit on the Tablero (DocEscaletaTablero): its name with who tells it, its state by shape and what happens in it. A press
- * edits it (its summary and who narrates it); what is not published is dragged to another place, or moved with ⌥↑ and ⌥↓;
- * a double click or ⌘↵ opens the part.
+ * opens it where it is, with its field, who narrates it, «Abrir» and «Listo»; so does adding it. What is not published is
+ * dragged to another place, or moved with ⌥↑ and ⌥↓; a double click or ⌘↵ opens the part.
  */
 @Component({
   selector: 'vv-outline-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [OutlineNarratorTag, OutlineSummary, OutlineFound],
+  imports: [KiButton, OutlineSummary, OutlineFound, OutlineTellers],
   template: `
     @if (before()) {
       <div class="dt-drop" aria-hidden="true"></div>
     }
-    <article class="dt-card" tabindex="0" [attr.data-h]="tone()" [attr.data-st]="shape()" [attr.data-cur]="unit().current ? '' : null" [attr.data-drag]="dragged() ? '' : null"
+    <article class="dt-card" tabindex="0" role="group" [attr.aria-label]="title()" [attr.data-h]="tone()" [attr.data-st]="shape()" [attr.data-cur]="unit().current ? '' : null" [attr.data-drag]="dragged() ? '' : null"
       [attr.data-unit]="unit().id" [attr.data-ed]="said.editing() ? '' : null" [attr.data-changed]="changed() ? '' : null"
       [attr.draggable]="unit().movable && !said.editing()" [attr.aria-description]="unit().movable ? copy.moveHint : null"
-      (dragstart)="start($event)" (dragover)="over($event)" (drop)="dropped($event)" (keydown)="key($event)" (click)="said.start()" (dblclick)="open()">
-      <h3>{{ said.editing() ? name() : title() }}<span class="vv-st" [attr.data-st]="shape()"></span></h3>
-      @if (said.editing()) {
-        <vv-outline-narrator [outline]="outline()" [unit]="unit()" />
-      }
-      <vv-outline-summary #said [unit]="unit()" />
+      (dragstart)="start($event)" (dragover)="over($event)" (drop)="dropped($event)" (keydown)="key($event)" (focusout)="said.left($event)" (click)="press($event)" (dblclick)="open($event)">
+      <h3>{{ title() }}<span class="vv-st" [attr.data-st]="shape()"></span></h3>
+      <vv-outline-summary #said [unit]="unit()" [empty]="copy.noSummary" />
       <vv-outline-found [part]="unit().id" />
-      @if (unit().roots.length) {
-        <div class="dt-who">
-          @for (root of unit().roots; track root.id) {
-            <span class="vv-ini" [attr.title]="root.name">{{ initials(root.name) }}</span>
+      @if (said.editing()) {
+        <div class="dt-x">
+          @if (told()) {
+            <vv-outline-tellers [outline]="outline()" [unit]="unit()" />
           }
+          <div class="dt-ways">
+            <ki-button variant="quaternary" size="xs" (click)="leave()">{{ copy.openUnit }}</ki-button>
+            <ki-button variant="quaternary" size="xs" (click)="said.commit()">{{ copy.done }}</ki-button>
+          </div>
         </div>
       }
     </article>
@@ -50,7 +70,6 @@ import { OutlineSummary } from './outline-summary';
   `,
 })
 export class OutlineCard {
-  readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
   readonly unit = input.required<OutlineUnit>();
   /** The station the card stands in, as a move into another one names it. */
@@ -58,18 +77,26 @@ export class OutlineCard {
   protected readonly copy = es.outlineViews;
   private readonly views = inject(OutlineViewsStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly drag = inject(BoardDrag);
   private readonly edit = inject(OutlineEditStore);
   private readonly summary = viewChild.required<OutlineSummary>('said');
   protected readonly shape = computed(() => shapeOf(this.unit().state));
   protected readonly title = computed(() => cardTitle(this.unit()));
-  protected readonly name = computed(() => (this.unit().eve ? (this.outline().eveType?.label ?? this.unit().title) : this.unit().title));
   protected readonly tone = computed(() => this.unit().tone ?? 0);
   protected readonly changed = computed(() => this.views.marked().has(this.unit().id));
   protected readonly dragged = computed(() => this.drag.dragging() === this.unit().id);
   protected readonly before = computed(() => this.dropsAt('before'));
   protected readonly after = computed(() => this.dropsAt('after'));
-  protected readonly initials = initials;
+  protected readonly told = this.openWork.told;
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.drag.added() !== this.unit().id) return;
+      this.drag.added.set(null);
+      this.summary().start();
+    });
+  }
 
   private dropsAt(side: 'before' | 'after'): boolean {
     const drop = this.drag.drop();
@@ -84,7 +111,8 @@ export class OutlineCard {
     }
     event.dataTransfer?.setData('text/plain', unit.id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-    this.drag.dragging.set(unit.id);
+    if (event.currentTarget instanceof HTMLElement) carry(event, event.currentTarget);
+    this.drag.take(unit);
   }
 
   /** Over the card: the part lands before it or after it, by the half the pointer is over. */
@@ -118,12 +146,25 @@ export class OutlineCard {
     const kind = moveKey(event);
     if (!kind || !this.unit().movable) return;
     event.preventDefault();
-    void this.edit.move(this.unit().id, { kind });
+    void this.edit.move(this.unit().id, { kind }, this.title());
   }
 
-  protected open(): void {
+  /** A press opens the card; on the name of an open one it ends, as «Listo» does. What is under its field has its own buttons. */
+  protected press(event: Event): void {
+    if (pressed(event, '.dt-x')) return;
+    const said = this.summary();
+    if (!said.editing()) said.start();
+    else if (pressed(event, 'h3')) void said.commit();
+  }
+
+  /** «Abrir»: goes to the part, once what was typed here is written. */
+  protected async leave(): Promise<void> {
+    if (await this.summary().commit()) await this.work.openBranch(this.unit().id);
+  }
+
+  protected open(event?: Event): void {
     // The first press of a double click opened the field: with nothing typed in it, the part opens.
-    if (this.summary().typed()) return;
+    if (this.summary().typed() || (event && pressed(event, '.dt-x'))) return;
     this.summary().editing.set(false);
     void this.work.openBranch(this.unit().id);
   }

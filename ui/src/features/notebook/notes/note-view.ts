@@ -2,14 +2,14 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { KiButton } from '@kimen/angular';
 import { notes as copy } from '../../../copy/notes';
 import { fill } from '../../../copy/es';
-import { noteDay, todayIso } from '../../../rules/notes';
+import { noteDay, todayIso } from '../../../rules/notebook/notes';
 import { SelectionBar, type SelectionBarState } from '../../../shared/selection-bar';
-import { AddToRoot } from '../../../state/add-to-root.store';
-import { ChatStore } from '../../../state/chat.store';
-import { CommentsStore } from '../../../state/comments.store';
-import { type OpenNote, isDirty, saysNothingYet } from '../../../state/note-writing';
-import { NotesStore } from '../../../state/notes.store';
-import { WorkStore } from '../../../state/work.store';
+import { AddToRoot } from '../../../state/roots/add-to-root.store';
+import { ChatStore } from '../../../state/team/chat.store';
+import { CommentsStore } from '../../../state/review/comments.store';
+import { type OpenNote, isDirty, saysNothingYet } from '../../../rules/notebook/note-writing';
+import { NotesStore } from '../../../state/notebook/notes.store';
+import { WorkspaceStore } from '../../../state/shell/workspace.store';
 import { NoteText, type NoteWords } from './note-text';
 
 /**
@@ -29,7 +29,7 @@ export class NoteView {
   /** «Quitar». */
   readonly removing = output<void>();
   private readonly notes = inject(NotesStore);
-  private readonly work = inject(WorkStore);
+  private readonly workspace = inject(WorkspaceStore);
   private readonly chat = inject(ChatStore);
   private readonly comments = inject(CommentsStore);
   private readonly addToRoot = inject(AddToRoot);
@@ -105,7 +105,7 @@ export class NoteView {
 
   /** The bar stands over the words selected, while there are any. */
   protected place(): void {
-    const selected = this.over?.prose?.selectionPoint();
+    const selected = this.over?.prose?.selection.point();
     if (!selected) return this.bar.set(null);
     const area = this.host.nativeElement.getBoundingClientRect();
     this.bar.set({
@@ -120,12 +120,12 @@ export class NoteView {
   }
 
   protected mark(mark: 'bold' | 'italic'): void {
-    this.over?.prose?.toggleMark(mark);
+    this.over?.prose?.writing.toggleMark(mark);
     this.place();
   }
 
   protected async keep(): Promise<void> {
-    const selection = this.over?.prose?.rootSelection();
+    const selection = this.over?.prose?.selection.forRoot();
     const note = this.note();
     if (!selection || !await this.notes.flush(note.work, note.key)) return;
     this.bar.set(null);
@@ -134,7 +134,7 @@ export class NoteView {
 
   /** The words go quoted to the field of the chat, which opens beside the note. */
   protected ask(): void {
-    const words = this.over?.prose?.rootSelection()?.words;
+    const words = this.over?.prose?.selection.forRoot()?.words;
     if (!words) return;
     this.chat.suggest(`«${words}»\n`);
     this.showChat();
@@ -147,9 +147,9 @@ export class NoteView {
   }
 
   private showChat(): void {
-    this.comments.tab.set('chat');
-    this.work.rootPanel.set(true);
-    this.work.panelShown.set(true);
+    this.comments.showTab('chat');
+    this.workspace.showRootPanel(true);
+    this.workspace.showPanel(true);
   }
 }
 

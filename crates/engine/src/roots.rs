@@ -1,52 +1,61 @@
 //! The roots of a work and the work document that says where it stands.
 
 mod actions;
-mod concepts;
+pub(crate) mod additions;
+pub(crate) mod api;
+pub(crate) mod archived;
+pub(crate) mod concepts;
+pub(crate) mod convert;
+pub(crate) mod event;
 mod fill;
 mod format;
-mod page;
-pub(crate) use format::Telling;
-pub(crate) use format::{
-    alike, as_of, born, kept_old_keys, new_format, old_fields_of, old_fields_said as old_said,
-    turned, turns,
-};
-pub(crate) use page::Pages;
+pub(crate) mod knowers;
 mod media;
+pub(crate) mod page;
+pub(crate) mod payload;
+pub(crate) mod properties;
+pub(crate) mod property_views;
 mod team;
-pub(crate) use team::{for_the_team, headers_speaking_of_kept, speaking_of_kept, speaks_of_kept};
-pub(crate) mod proposals;
-pub(crate) use actions::declarations;
-pub use actions::{
-    ChatRootProposal, CloseRootProposal, FilledField, NewRelation, RootFault, RootFill,
-    RootProposals,
-};
-pub(crate) use format::{old_fields_of_file, rebase_new, seen, seen_file, through_old};
+pub(crate) mod templates;
 pub(crate) mod undo;
-pub(crate) use concepts::{OWN_FIELDS, concept, folder_slug, proposed_root, root_slug};
-pub(crate) use concepts::{Searched, search_files};
 
+pub(crate) use actions::declarations;
+pub use actions::{FilledField, NewRelation, RootFault, RootFill};
 pub(crate) use concepts::{
     DISMISSED_LINKS, HIDDEN_LINKS, LINKS, LinkChange, OpenRoot, RootGraph, RootSource, TEXT_LINK,
     add_link, agent_read, agent_root, catalogue, change_link, change_relation_end,
     change_relation_label, create, create_group, create_relation, create_text, delete,
-    dismiss_suggestion, edit_text, hide_text_link, is_root_file, kept_back, kept_from_team,
-    link_path, live_id, membership, mentioned_ids, move_to_group, points_to, preparation_roots,
-    reference_path, relation_pairs, relative, removal, remove_link, reorder, repair_link,
-    root_files, root_sources, sheet_value, stamp_verified, template, withheld,
+    dismiss_suggestion, edit_text, hide_text_link, index_files as group_files, kept_back,
+    kept_from_team, link_path, linked_now, live_id, membership, mentioned_ids, move_to_group,
+    points_to, preparation_roots, reference_path, relation_pairs, relative, removal, remove_link,
+    reorder, repair_link, root_files, root_sources, root_texts, sheet_pair, stamp_verified,
+    template, withheld,
 };
+pub(crate) use concepts::{OWN_FIELDS, proposed_root, root_slug};
+pub(crate) use concepts::{Said, Searched, search_files};
 pub(crate) use fill::{clean as clean_fill, passages, prompt as fill_prompt};
+pub(crate) use format::Telling;
+pub(crate) use format::{
+    alike, born, kept_old_keys, new_format, old_fields_of, old_fields_said as old_said, turned,
+    turns,
+};
+pub(crate) use format::{old_fields_of_file, rebase_new, seen, seen_file, through_old};
 pub use media::{RootMedia, RootMediaEdit, RootMediaItem, RootMediaKind};
 pub(crate) use media::{
     apply as apply_media, carry_paths, follow_move, for_the_model, text_carried, words_for_a_model,
     words_in_an_answer,
 };
+pub(crate) use page::Pages;
+pub(crate) use team::{
+    each_for_the_team, for_the_team, headers_speaking_of_kept, speaking_of_kept, speaks_of_kept,
+};
 
-use std::fs;
 use std::path::Path;
 
 use vivarium_core::{Appearance, MentionNames, split};
 
-use crate::payload::{RootCatalogue, WhereWeAre};
+use crate::base::reads;
+use crate::roots::payload::{RootCatalogue, RootSummary, WhereWeAre};
 use crate::store::{self, Stamp};
 
 /// One list of the declared names, with the matcher built from that same list.
@@ -61,7 +70,7 @@ impl RootNames {
         Self::from_roots(catalogue.roots)
     }
 
-    pub(crate) fn from_roots(roots: Vec<crate::RootSummary>) -> Self {
+    pub(crate) fn from_roots(roots: Vec<RootSummary>) -> Self {
         let former = FormerNames::new(&roots);
         let entries: Vec<_> = roots
             .into_iter()
@@ -122,7 +131,7 @@ pub(crate) struct FormerNames {
 }
 
 impl FormerNames {
-    pub(crate) fn new(roots: &[crate::RootSummary]) -> Self {
+    pub(crate) fn new(roots: &[RootSummary]) -> Self {
         let entries: Vec<_> = roots
             .iter()
             .filter(|root| !root.malformed && !root.deprecated)
@@ -163,7 +172,7 @@ impl FormerNames {
 }
 
 /// The file at the root of a work that says where the work stands.
-const WHERE_WE_ARE: &str = "where-we-are.md";
+pub(crate) const WHERE_WE_ARE: &str = "where-we-are.md";
 
 /// The prose of "Dónde estamos" as the file holds it, after its front matter.
 pub(crate) fn where_we_are_prose(work: &store::Directory) -> Option<String> {
@@ -180,7 +189,7 @@ pub(crate) fn where_we_are_prose(work: &store::Directory) -> Option<String> {
 /// (or no version holds it).
 pub(crate) fn where_we_are(space: &Path, work: &Path) -> Option<WhereWeAre> {
     let file = work.join(WHERE_WE_ARE);
-    let bytes = fs::read(&file).ok()?;
+    let bytes = reads::read(&file).ok()?;
     let text = split(std::str::from_utf8(&bytes).ok()?)
         .body
         .trim()

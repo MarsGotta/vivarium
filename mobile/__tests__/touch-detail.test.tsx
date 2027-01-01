@@ -5,12 +5,12 @@ import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { TouchDetail, type Touched } from '../src/shell/touch-detail';
+import { TouchDetail, type Touched } from '../src/ui/touch-detail';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 let mockWidth = 393;
 jest.mock('vivarium-bridge', () => ({}));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ current: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ current: null }) }));
 jest.mock('expo-router', () => ({ useSegments: () => [], useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: mockWidth, height: 852, scale: 3, fontScale: 1 }) }));
 

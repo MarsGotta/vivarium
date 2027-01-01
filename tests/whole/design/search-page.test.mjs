@@ -35,7 +35,7 @@ for (const appearance of ['light', 'dark']) {
       await has(browser, 'vv-search-page .column', { 'max-width': '720px', 'padding-top': '32px', 'padding-left': '32px', 'padding-bottom': '60px' });
       await has(browser, 'vv-search-page .vv-find', { 'min-height': '48px', 'border-radius': '12px', 'font-size': '16px' });
       await has(browser, 'vv-search-page .chips', { 'column-gap': '6px', 'margin-top': '14px' });
-      await has(browser, 'vv-search-page h2', { 'font-size': '13px', 'font-weight': '600', 'margin-top': '26px', 'margin-bottom': '4px' });
+      await has(browser, 'vv-search-page h2', { 'font-size': '13px', 'font-weight': '600', 'margin-top': '26px', 'margin-bottom': '4px', 'line-height': 'normal' });
       await has(browser, 'vv-search-page [data-result][data-on]', { 'border-radius': '12px', 'padding-top': '11px', 'padding-left': '14px', 'font-size': '13px', 'line-height': '20px' });
       await has(browser, 'vv-search-page .sentence', { 'font-size': '16px', 'line-height': '25px' });
       await has(browser, 'vv-search-page .vv-hit', { 'border-radius': '3px', 'font-weight': '600' });
@@ -62,15 +62,26 @@ for (const appearance of ['light', 'dark']) {
     await inSearch(async ({ browser }) => {
       await searchFor(browser, 'faro');
       await has(browser, 'vv-search-page [data-group]', { 'column-gap': '10px', 'font-size': '14px', 'font-weight': '600', 'border-top-width': '1px' });
+      await has(browser, 'vv-search-page [data-group] ki-icon', { width: '14px', height: '14px' });
+      await has(browser, 'vv-search-page [data-group] small', { 'font-size': '14px', 'font-weight': '400' });
       await browser.setWindowSize(860, 800);
       await press(browser, 'vv-search-page [data-group]');
       await until(browser, (now) => now.rows.length === 51 && now.detail === '', 'the list alone');
+      await has(browser, 'vv-search-page .folded', { 'padding-top': '0px', 'padding-bottom': '10px', 'padding-left': '14px' });
+      await has(browser, 'vv-search-page .folded .more', { 'margin-top': '8px', 'margin-bottom': '0px', 'margin-left': '-4px' });
       await press(browser, 'vv-search-page [data-result]');
       await until(browser, (now) => now.detail !== '', 'the detail');
       await has(browser, 'vv-search-detail', { position: 'absolute', width: '340px' });
       assert.ok(await browser.execute(() => Boolean(document.querySelector('vv-search-detail ki-icon-button[label="Cerrar el detalle"]'))));
+      // The place stays chosen while the words change.
+      await press(browser, 'vv-search-page .chips .vv-chip', 'Ramas');
+      await write(browser, 'invierno');
+      await until(browser, (now) => now.detail === '' && now.text.includes('Nada en Ramas'), 'nothing in the place chosen');
+      await has(browser, 'vv-search-page .says', { 'margin-top': '24px' });
+      await has(browser, 'vv-search-page .says .ways', { 'margin-top': '6px', 'margin-left': '-8px' });
       await write(browser, 'bicicleta');
-      await until(browser, (now) => now.detail === '', 'nothing found');
+      await until(browser, (now) => now.text.includes('no sale en esta obra'), 'nothing found');
+      await has(browser, 'vv-search-page .says', { 'margin-top': '28px' });
     }, { appearance, files: manyParts() });
   });
 }

@@ -1,14 +1,16 @@
 import { openMediaViewer } from '../../editor/media-viewer';
 import { mediaUrl } from '../../engine/media';
-import { WorkStore } from '../../state/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { KiButton, KiDialog, KiIcon, KiIconButton } from '@kimen/angular';
+import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootMediaItem } from '../../engine/bindings';
-import { dragsFiles, fileName, filesOf, landing } from '../../rules/root-media';
-import { RootStore } from '../../state/root.store';
+import { dragsFiles, fileName, filesOf, landing } from '../../rules/roots/root-media';
+import { RootStore } from '../../state/roots/root.store';
+import { RootMediaStore } from '../../state/roots/root-media.store';
 import { RootGalleryBody } from './root-gallery-body';
+import { QuestionDialog } from '../../shared/question-dialog';
 
 /** The type that a gallery tile carries while it is dragged, so that a file from outside is told from one of the tiles. */
 const TILE = 'application/x-vivarium-gallery';
@@ -21,13 +23,14 @@ const TILE = 'application/x-vivarium-gallery';
 @Component({
   selector: 'vv-root-gallery',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiDialog, KiIcon, KiIconButton, NgTemplateOutlet, RootGalleryBody],
+  imports: [KiButton, KiIcon, KiIconButton, NgTemplateOutlet, RootGalleryBody, QuestionDialog],
   templateUrl: './root-gallery.html',
   styleUrl: './root-gallery.css',
 })
 export class RootGallery {
   private readonly roots = inject(RootStore);
-  private readonly work = inject(WorkStore);
+  private readonly media = inject(RootMediaStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly rootId = computed(() => this.roots.view()?.summary.id ?? '');
   private readonly name = computed(() => this.roots.view()?.summary.name ?? '');
   protected readonly copy = es.rootMedia;
@@ -53,7 +56,7 @@ export class RootGallery {
 
   /** The pictures of the gallery go to the shared viewer, which opens on the one that was clicked. */
   protected view(at: number, event?: Event): void {
-    const id = this.work.work()?.id;
+    const id = this.openWork.id();
     const shown = this.items().flatMap((item, index) => {
       const src = id && item.kind === 'image' ? mediaUrl(id, this.rootId(), item.file) : null;
       return src ? [{ index, src, name: item.caption || fileName(item.file) }] : [];
@@ -80,14 +83,14 @@ export class RootGallery {
     if (!files.length || this.from() !== null) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.roots.addToGallery(files);
+    void this.media.addToGallery(files);
   }
 
   protected picked(event: Event): void {
     const input = event.target as HTMLInputElement;
     const files = filesOf(input);
     input.value = '';
-    if (files.length) void this.roots.addToGallery(files);
+    if (files.length) void this.media.addToGallery(files);
   }
 
   protected start(event: DragEvent, at: number): void {
@@ -112,20 +115,20 @@ export class RootGallery {
   protected dropOn(event: DragEvent, at: number): void {
     const from = this.from();
     const target = this.target();
-    if (from === null || !target || this.roots.mediaPending() > 0) return;
+    if (from === null || !target || this.media.mediaPending() > 0) return;
     event.preventDefault();
     event.stopPropagation();
     this.end();
     const to = landing(from, at, target.after);
-    if (to !== from) void this.roots.editMedia({ kind: 'moveMedia', from, to });
+    if (to !== from) void this.media.editMedia({ kind: 'moveMedia', from, to });
   }
 
   /** Alt and an arrow move the tile that has the focus one place, for whoever does not drag. */
   protected key(event: KeyboardEvent, at: number): void {
-    if (this.roots.mediaPending() > 0 || !event.altKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    if (this.media.mediaPending() > 0 || !event.altKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const to = at + (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1);
-    if (to >= 0 && to < this.items().length) void this.roots.editMedia({ kind: 'moveMedia', from: at, to });
+    if (to >= 0 && to < this.items().length) void this.media.editMedia({ kind: 'moveMedia', from: at, to });
   }
 
   protected typing(event: Event, at: number): void {
@@ -139,16 +142,16 @@ export class RootGallery {
     this.words.delete(at);
     const item = this.items()[at];
     if (text === undefined || !item || text.trim() === item.caption) return;
-    void this.roots.editMedia({ kind: 'captionMedia', row: at, caption: text });
+    void this.media.editMedia({ kind: 'captionMedia', row: at, caption: text });
   }
 
   protected usePicture(file: string): void {
-    void this.roots.editMedia({ kind: 'setPicture', file });
+    void this.media.editMedia({ kind: 'setPicture', file });
   }
 
   protected async confirmRemove(at: number): Promise<void> {
     this.removing.set(null);
-    await this.roots.editMedia({ kind: 'removeMedia', row: at });
+    await this.media.editMedia({ kind: 'removeMedia', row: at });
   }
 
 }

@@ -1,0 +1,90 @@
+<main class="map-page" [attr.aria-label]="mapLabel()">
+@if (view(); as data) {
+  <vv-map-controls [view]="data" [mode]="mode()" [centre]="centre()" [roots]="roots()" [groupOption]="groupOption()" [filters]="filters()"
+    [suggestions]="suggestions()" [drawn]="drawnTypes()" [pinned]="pins.any()" (reorder)="pins.clear()"
+    (modeChosen)="chooseMode($event)" (centreChosen)="showOnly($event)" (scope)="chooseScope($event)" (typeToggled)="toggle($event)"
+    (suggestionsToggled)="suggestions.set(!suggestions())" />
+}
+<div class="map" tabindex="0"
+  (keydown)="camera.keyboardPan($event)" (wheel)="camera.wheelPan($event)" (pointerdown)="camera.startPan($event)" (pointermove)="camera.movePan($event)"
+  (lostpointercapture)="camera.stopPan()">
+  @if (drawn(); as drawing) {
+    <div class="graph" [style.transform]="camera.transform()">
+      <vv-map-graph [drawing]="drawing" [general]="general()" [movable]="mode() !== 'around'"
+        (moving)="pins.move($event)" (placed)="pins.put($event)" (moveCancelled)="pins.release()" [selected]="choice.selected()" [chosenEdge]="choice.drawnEdge()"
+        [tipOf]="tipOf()" (pointed)="choice.point($event)" (selectedRoot)="select($event)" (openRoot)="go($event)" (showOnly)="showOnly($event)"
+        (relate)="relate($event)" (linkFrom)="choice.startLink($event)" (knows)="choice.showKnowledge($event)"
+        (edgeChosen)="choice.showEdge($event)" (linked)="choice.startLink($event.from, $event.to)" (moreChosen)="choice.showMore($event)" />
+      <vv-map-alone [alone]="alone()" (relate)="relate($event)" />
+    </div>
+    @if (!drawing.nodes.length) {
+      @if (mode() === 'around' && !centre() && roots().length) {
+        <ki-empty-state class="message vv-empty" [heading]="copy.noCentreTitle" role="status"><ki-icon slot="media" name="waypoints" />{{ copy.noCentreDetail }}</ki-empty-state>
+      } @else if (general() && !roots().length) {
+        <ki-empty-state class="message vv-empty" [heading]="copy.emptyTitle" role="status"><ki-icon slot="media" name="waypoints" />{{ copy.emptyDetail }}
+          <ki-button slot="actions" variant="secondary" size="sm" (click)="shell.run('newRoot')"><ki-icon slot="start" name="plus" />{{ newRoot }}</ki-button>
+        </ki-empty-state>
+      } @else {
+        <!-- In «Todo» there are roots and no type of theirs is on. -->
+        <ki-empty-state class="message vv-empty" [heading]="copy.emptyScopeTitle" role="status"><ki-icon slot="media" name="waypoints" />{{ general() ? copy.emptyTypes : copy.emptyScope }}</ki-empty-state>
+      }
+    }
+  } @else if (graph.error()) {
+    <div class="message" role="status">
+      <p>{{ copy.failed }}</p>
+      <ki-button size="sm" variant="secondary" (click)="graph.reload()">{{ copy.retry }}</ki-button>
+    </div>
+  } @else {
+    <vv-wait shape="map" [label]="copy.loading" (retry)="graph.reload()" />
+  }
+
+</div>
+<!-- The legend and the zoom have their own band under the drawing (Mapa): no node is ever drawn under them. -->
+<div class="foot">
+  @if (layout(); as drawing) {
+    @if (drawing.nodes.length) { <vv-map-legend /> }
+  }
+  <div class="vv-pop zoom" role="toolbar" [attr.aria-label]="copy.zoom">
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomOut" (click)="camera.zoom(0.8)"><ki-icon name="zoom-out" /></ki-icon-button>
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.zoomIn" (click)="camera.zoom(1.25)"><ki-icon name="zoom-in" /></ki-icon-button>
+    <ki-icon-button variant="quaternary" size="sm" [label]="copy.center" (click)="camera.fit()"><ki-icon name="locate-fixed" /></ki-icon-button>
+  </div>
+</div>
+</main>
+
+<!-- What is chosen on the map goes in the shell's panel, never over the drawing (Mapa), with what «Alrededor de» draws at its foot. -->
+<ng-template #panelDetail>
+  <div class="panel-frame">
+    @if (choice.edge(); as placed) {
+      <vv-map-edge [workId]="workId()" [edge]="placed" [candidates]="roots()" [types]="view()?.types ?? []" [revision]="revision()"
+        (closed)="choice.closeEdge()" (changed)="refresh()" (openRoot)="go($event)" (accept)="choice.startLink($event.owner, $event.to)" />
+    } @else if (choice.knowledge(); as target) {
+      <vv-map-knowledge [workId]="workId()" [rootId]="target.id" [name]="target.name" (chosen)="showChapter($event)" (closed)="choice.closeKnowledge()" />
+    } @else if (choice.more(); as list) {
+      <aside class="more" [attr.aria-label]="list.title">
+        <div class="head">
+          <p class="vv-eyebrow">{{ list.title }}</p>
+          <ki-icon-button variant="quaternary" size="xs" [label]="copy.close" (click)="choice.closeMore()"><ki-icon name="x" /></ki-icon-button>
+        </div>
+        <span class="title">{{ list.count }}</span>
+        <p class="vv-meta">{{ copy.moreHint }}</p>
+        <ul>
+          @for (root of list.roots; track root.id) {
+            <li><button type="button" class="vv-row" (click)="showOnly(root.id)">{{ root.name }}</button></li>
+          }
+        </ul>
+      </aside>
+    } @else if (choice.selected(); as root) {
+      <vv-map-detail [root]="root" [knows]="knows(root)" [connections]="connections(root)" [mentions]="mentions(root)" [canRelate]="canRelate()" [lines]="linesOf(root)"
+        (lineChosen)="choice.showEdgeById($event)" (open)="go($event)" (relate)="relate($event)" (closed)="choice.choose(null)" />
+    } @else if (view(); as data) {
+      @if (choice.chapterKnows(); as chapter) {
+        <vv-map-chapter-knows [workId]="workId()" [view]="data" [chapter]="chapter" [revision]="revision()" (closed)="choice.putKnowsAway()" />
+      }
+    }
+    @if (aroundSummary(); as text) {
+      <p class="vv-meta around-note">{{ text }}</p>
+    }
+  </div>
+</ng-template>
+<vv-map-link [ends]="choice.linking()" (connected)="refresh()" (closed)="choice.endLink()" />

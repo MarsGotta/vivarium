@@ -1,0 +1,10 @@
+.row { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
+ki-input { --ki-input-sm-font-size: 13px; }
+/* A name reads flush with the card's edge, with no field around it. */
+ki-input.name::part(field) { padding-inline: 0; border-inline-width: 0; border-color: transparent; background: transparent; }
+ki-input.name::part(input) { padding-inline: 0; color: var(--vv-ink-3); }
+/* A value is written in a box of the card's own line and ground (InsertarBloques); the ring of the focus is Kimen's. */
+ki-input:not(.name)::part(field) { border-color: var(--vv-line-2); background: var(--vv-raised); }
+span.name { color: var(--vv-ink-3); }
+.said { min-height: 30px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--vv-line); border-radius: 8px; }
+ki-form { --ki-form-gap: 0; --ki-card-border-width: 0; --ki-card-body-padding: 0; --ki-card-bg: transparent; }

@@ -5,6 +5,61 @@
     "plural": "capítulos",
     "rows": [
       {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 6,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Iris sirvió el té.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 139,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 4,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Iris pensó en las cartas y no dijo nada.",
+        "start": 135
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 33,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 2,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "—No vas a poder cruzar —dijo Iris cuando Nora subió por fin, empapada hasta los codos.",
+        "start": 29
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 127,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 1,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Iris encendió la lámpara y la dejó girar.",
+        "start": 123
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 36,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 0,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Iris subió al faro antes de que el viento arrancara la primera contraventana.",
+        "start": 32
+      },
+      {
         "branchId": "branches/ep4-the-storm/ch-07-iris/branch.md",
         "end": 4,
         "excerpt": null,
@@ -22,7 +77,7 @@
         "formerName": null,
         "location": "Ep. 3 · Cap. 5 · (I)",
         "paragraph": 1,
-        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
         "sentence": "Iris guardó la última carta en el bolsillo del chaquetón.",
         "start": 0
       },
@@ -50,12 +105,23 @@
       },
       {
         "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "end": 29,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "paragraph": 1,
+        "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
+        "sentence": "Simón le dio el recado a Iris sin levantar la vista de la red.",
+        "start": 25
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
         "end": 48,
         "excerpt": null,
         "formerName": null,
         "location": "Ep. 2 · Cap. 4 · (I)",
         "paragraph": 0,
-        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
         "sentence": "Iris pensó en Nora y en El faro apagado.",
         "start": 44
       },
@@ -66,7 +132,7 @@
         "formerName": null,
         "location": "Ep. 2 · Cap. 4 · (I)",
         "paragraph": 0,
-        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
         "sentence": "Iris escondió el fajo detrás de la lámpara.",
         "start": 0
       },
@@ -129,10 +195,43 @@
     "ungrouped": true
   },
   "roots/characters/marta.md": {
-    "groups": 2,
+    "groups": 4,
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 53,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 2,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Nora sabía que Marta se había ido, o eso decía, y no quiso desmentirse delante de nadie.",
+        "start": 48
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 6,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 1,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "—Marta ya no barre el muelle —dijo Tomás—.",
+        "start": 1
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 99,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 4,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Fuera, la lluvia golpeaba el cristal con la misma insistencia con que Marta golpeaba la alfombra los domingos.",
+        "start": 94
+      },
       {
         "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
         "end": 48,
@@ -170,10 +269,153 @@
     "ungrouped": true
   },
   "roots/characters/nora.md": {
-    "groups": 6,
+    "groups": 8,
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-2.md",
+        "end": 42,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (II)",
+        "paragraph": 5,
+        "revision": "b3d4d02726e2353bfa00b03f9013f580d72efe99d940535b04b628abc46fbb9d",
+        "sentence": "El viento traía una tristesa vieja, y Nora no queria hablar de la tormneta ni de lo que el pregonero dijo en la plaza.",
+        "start": 38
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-2.md",
+        "end": 27,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (II)",
+        "paragraph": 4,
+        "revision": "b3d4d02726e2353bfa00b03f9013f580d72efe99d940535b04b628abc46fbb9d",
+        "sentence": "\"Ris no vendrá\", pensó Nora... y se sorprendió de decirlo tan bajo.",
+        "start": 23
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-2.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (II)",
+        "paragraph": 1,
+        "revision": "b3d4d02726e2353bfa00b03f9013f580d72efe99d940535b04b628abc46fbb9d",
+        "sentence": "Nora no contestó enseguida.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 52,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 4,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Nora la miró un rato largo y decidió no soltarla.",
+        "start": 48
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 16,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 4,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "La barca de Nora seguía amarrada donde la dejó.",
+        "start": 12
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 37,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 2,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Nora sabía que Marta se había ido, o eso decía, y no quiso desmentirse delante de nadie.",
+        "start": 33
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 2,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Nora asintió como si lo supiera.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 0,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Nora bajó del faro a oscuras y contó los escalones para no pensar.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/branch.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8",
+        "paragraph": 0,
+        "revision": "6f4d2830ffc03fba9aebda10759f1067413c11f88d03ba4a487a9588c1984e60",
+        "sentence": "Nora vuelve del faro con el temporal todavía encima.",
+        "start": 0
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 41,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 5,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Nora se sentó en el suelo, apoyada en la pared curva, y dijo que le parecía raro que el faro, con todo lo que mira, no viera nada de lo que ocurría dentro.",
+        "start": 37
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 180,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 4,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Nora pensó en las cartas y tampoco.",
+        "start": 176
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 45,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 2,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "—No vas a poder cruzar —dijo Iris cuando Nora subió por fin, empapada hasta los codos.",
+        "start": 41
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 4,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 1,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Nora esperaba en la puerta de la lonja.",
+        "start": 0
+      },
       {
         "branchId": "branches/ep3-harvest-festival/ch-06-nora/branch.md",
         "end": 4,
@@ -203,7 +445,7 @@
         "formerName": null,
         "location": "Ep. 2 · Cap. 4 · (I)",
         "paragraph": 0,
-        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
         "sentence": "Iris pensó en Nora y en El faro apagado.",
         "start": 58
       },
@@ -309,11 +551,74 @@
     ],
     "ungrouped": true
   },
-  "roots/characters/tomas.md": {
-    "groups": 0,
+  "roots/characters/simon.md": {
+    "groups": 1,
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [
+      {
+        "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
+        "end": 5,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 4 · (I)",
+        "paragraph": 1,
+        "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
+        "sentence": "Simón le dio el recado a Iris sin levantar la vista de la red.",
+        "start": 0
+      }
+    ],
+    "ungrouped": false
+  },
+  "roots/characters/tomas.md": {
+    "groups": 1,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-2.md",
+        "end": 64,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (II)",
+        "paragraph": 1,
+        "revision": "b3d4d02726e2353bfa00b03f9013f580d72efe99d940535b04b628abc46fbb9d",
+        "sentence": "Miró el faro apagado y luego a Tomás, que esperaba con el farol.",
+        "start": 59
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 147,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 3,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Tomás leyó uno en voz alta, despacio, como lee todo.",
+        "start": 142
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 40,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 1,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "—Marta ya no barre el muelle —dijo Tomás—.",
+        "start": 35
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 123,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 0,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Tomás la esperaba abajo con un farol y el pregón de La subasta doblado en el bolsillo.",
+        "start": 118
+      },
       {
         "branchId": "branches/ep2-the-crier/eve-tomas.md",
         "end": 5,
@@ -352,6 +657,25 @@
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [],
+    "ungrouped": false
+  },
+  "roots/objects/la-boya-roja.md": {
+    "groups": 1,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 36,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 2,
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
+        "sentence": "Desde el muelle se veía la boya roja, quieta, como si la marea no fuera con ella.",
+        "start": 24
+      }
+    ],
     "ungrouped": false
   },
   "roots/objects/la-maleta.md": {
@@ -407,7 +731,7 @@
         "formerName": null,
         "location": "Ep. 3 · Cap. 5 · (I)",
         "paragraph": 1,
-        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
         "sentence": "Nora e Iris cruzaron El puerto sin hablar, hacia Casa de Nora.",
         "start": 107
       },
@@ -425,11 +749,107 @@
     ],
     "ungrouped": true
   },
-  "roots/places/el-faro.md": {
-    "groups": 3,
+  "roots/places/el-embarcadero.md": {
+    "groups": 4,
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 28,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 1,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "—Marta ya no barre el muelle —dijo Tomás—.",
+        "start": 19
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 15,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 2,
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
+        "sentence": "Desde el muelle se veía la boya roja, quieta, como si la marea no fuera con ella.",
+        "start": 6
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+        "end": 36,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5",
+        "paragraph": 0,
+        "revision": "b05a79653bee5de3c0bc129c097b4c152325c2046d97ff377b74f6dc5613f7fb",
+        "sentence": "Iris acompaña a Nora hasta el muelle.",
+        "start": 27
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 72,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Marta la miró desde el muelle y Nora pensó en las cartas.",
+        "start": 63
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "end": 108,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "paragraph": 0,
+        "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+        "sentence": "En El puerto las barcas ya volvían y Marta barría el muelle.",
+        "start": 99
+      },
+      {
+        "branchId": "branches/ep1-first-tide/eve-marta.md",
+        "end": 22,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Víspera",
+        "paragraph": 0,
+        "revision": "7718612a6aa8827db70a1759e843824a8ecd78c3f8b3f47eab04f81946531c07",
+        "sentence": "Marta barría el muelle antes de que llegara nadie.",
+        "start": 13
+      }
+    ],
+    "ungrouped": true
+  },
+  "roots/places/el-faro.md": {
+    "groups": 5,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-2.md",
+        "end": 40,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (II)",
+        "paragraph": 1,
+        "revision": "b3d4d02726e2353bfa00b03f9013f580d72efe99d940535b04b628abc46fbb9d",
+        "sentence": "Miró el faro apagado y luego a Tomás, que esperaba con el farol.",
+        "start": 33
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 129,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 5,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Nora se sentó en el suelo, apoyada en la pared curva, y dijo que le parecía raro que el faro, con todo lo que mira, no viera nada de lo que ocurría dentro.",
+        "start": 122
+      },
       {
         "branchId": "branches/ep2-the-crier/ch-04-iris/part-1.md",
         "end": 75,
@@ -437,7 +857,7 @@
         "formerName": null,
         "location": "Ep. 2 · Cap. 4 · (I)",
         "paragraph": 0,
-        "revision": "7d45293625d9431032e08ae60ed5661b005bd9824ee92c91e036f02fab0f20b0",
+        "revision": "753bc95416c9464b5aac8a801fcd1b6ef276619a7107171e5ea3eec67a18cbdc",
         "sentence": "Iris pensó en Nora y en El faro apagado.",
         "start": 68
       },
@@ -500,7 +920,7 @@
         "formerName": null,
         "location": "Ep. 3 · Cap. 5 · (I)",
         "paragraph": 1,
-        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
         "sentence": "Nora e Iris cruzaron El puerto sin hablar, hacia Casa de Nora.",
         "start": 79
       },
@@ -529,6 +949,91 @@
     ],
     "ungrouped": true
   },
+  "roots/places/la-lonja.md": {
+    "groups": 5,
+    "noun": "capítulo",
+    "plural": "capítulos",
+    "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 28,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 1,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "—Marta ya no barre el muelle —dijo Tomás—.",
+        "start": 19
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 38,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 1,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Nora esperaba en la puerta de la lonja.",
+        "start": 30
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/part-3.md",
+        "end": 15,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5 · (I)",
+        "paragraph": 2,
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
+        "sentence": "Desde el muelle se veía la boya roja, quieta, como si la marea no fuera con ella.",
+        "start": 6
+      },
+      {
+        "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
+        "end": 36,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 3 · Cap. 5",
+        "paragraph": 0,
+        "revision": "b05a79653bee5de3c0bc129c097b4c152325c2046d97ff377b74f6dc5613f7fb",
+        "sentence": "Iris acompaña a Nora hasta el muelle.",
+        "start": 27
+      },
+      {
+        "branchId": "branches/ep2-the-crier/ch-03-nora/part-1.md",
+        "end": 72,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 2 · Cap. 3 · (I)",
+        "paragraph": 0,
+        "revision": "70d275877b10f52aba675dc157b83eb2ba8b7d75f165d20e8ff828b331612558",
+        "sentence": "Marta la miró desde el muelle y Nora pensó en las cartas.",
+        "start": 63
+      },
+      {
+        "branchId": "branches/ep1-first-tide/ch-01-nora/part-1.md",
+        "end": 108,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Cap. 1 · (I)",
+        "paragraph": 0,
+        "revision": "b3ca5872d7b3e2125dbac770d61df911551edb9182edad396e5ea16a4594ea32",
+        "sentence": "En El puerto las barcas ya volvían y Marta barría el muelle.",
+        "start": 99
+      },
+      {
+        "branchId": "branches/ep1-first-tide/eve-marta.md",
+        "end": 22,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 1 · Víspera",
+        "paragraph": 0,
+        "revision": "7718612a6aa8827db70a1759e843824a8ecd78c3f8b3f47eab04f81946531c07",
+        "sentence": "Marta barría el muelle antes de que llegara nadie.",
+        "start": 13
+      }
+    ],
+    "ungrouped": true
+  },
   "roots/relationships/nora-e-iris.md": {
     "groups": 1,
     "noun": "capítulo",
@@ -541,7 +1046,7 @@
         "formerName": null,
         "location": "Ep. 3 · Cap. 5 · (I)",
         "paragraph": 1,
-        "revision": "12723511c5c318efd2d79bc524aafe1d51f2c3a704f9cfe21f529e7d7ecadf12",
+        "revision": "1f3cfd7e0606a6e13f46aaee206db620e1096e5967773aba8c29e349bd1fc964",
         "sentence": "Nora e Iris cruzaron El puerto sin hablar, hacia Casa de Nora.",
         "start": 58
       }
@@ -563,10 +1068,32 @@
     "ungrouped": false
   },
   "roots/threads/la-subasta.md": {
-    "groups": 2,
+    "groups": 3,
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 84,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 3,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "El viento había tirado los cartelones de La subasta y alguien los había recogido y apilado contra la fuente.",
+        "start": 74
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-08-nora/part-1.md",
+        "end": 180,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 8 · (I)",
+        "paragraph": 0,
+        "revision": "f9aae104b386b38772e36599a3287e619180c2caec6c756d59c1f18f65a3138e",
+        "sentence": "Tomás la esperaba abajo con un farol y el pregón de La subasta doblado en el bolsillo.",
+        "start": 170
+      },
       {
         "branchId": "branches/ep3-harvest-festival/ch-06-nora/branch.md",
         "end": 18,
@@ -593,10 +1120,32 @@
     "ungrouped": false
   },
   "roots/threads/las-cartas.md": {
-    "groups": 2,
+    "groups": 3,
     "noun": "capítulo",
     "plural": "capítulos",
     "rows": [
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 200,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 4,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Nora pensó en las cartas y tampoco.",
+        "start": 190
+      },
+      {
+        "branchId": "branches/ep4-the-storm/ch-07-iris/part-2.md",
+        "end": 159,
+        "excerpt": null,
+        "formerName": null,
+        "location": "Ep. 4 · Cap. 7 · (II)",
+        "paragraph": 4,
+        "revision": "2303c60c0045c9da9b04b0d7642176d7191f8e7525ee7fe22d46f5b2da1397d1",
+        "sentence": "Iris pensó en las cartas y no dijo nada.",
+        "start": 149
+      },
       {
         "branchId": "branches/ep3-harvest-festival/ch-05-iris/branch.md",
         "end": 74,

@@ -3,17 +3,22 @@
 // text, described for who does not see it, changed or taken away with a notice that undoes it, kept as it is on a published part, told when
 // its file is gone, and named at publishing as what is uploaded by hand. The text stays prose only.
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { launchApp } from '../support/app.mjs';
+import { answer, askToClose, KEEP_WRITING, waitForQuestion, wordsIn } from '../support/forms.mjs';
 import { pngBase64 } from '../support/media.mjs';
 import { clipboard, saveClipboard } from '../support/pasteboard.mjs';
 import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
+import { openHealth } from '../support/metrics.mjs';
 import { markedBytes, makePublishSpace, openDialogFromTitleBar, openPart2 } from '../support/publish.mjs';
-import { removeSpace, splitBranch } from '../support/space.mjs';
+import { git, removeSpace, splitBranch } from '../support/space.mjs';
 import { eventually, expandAll, openBranch, openWork, page } from '../support/ui.mjs';
+import { chooseVersionsTab, launchVersions, panelRows, touch } from '../support/versions.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const PNG = pngBase64();
 const ASSETS = path.join(path.dirname(PART_2), 'part-2.assets');
@@ -57,7 +62,7 @@ const header = (browser) =>
       box: text(host?.querySelector('.vv-cover-box')),
       note: text(host?.querySelector('.vv-cover-note > span')),
       ways: [...(host?.querySelectorAll('.vv-cover-note ki-button') ?? [])].map(text),
-      toast: text(host?.querySelector('ki-toast')),
+      toast: text(document.querySelector('vv-notices ki-toast')),
     };
   });
 
@@ -68,7 +73,7 @@ const press = (browser, words) =>
   eventually(
     () =>
       browser.execute((words) => {
-        const found = [...document.querySelectorAll('vv-part-cover ki-button')].find((button) => button.textContent.trim() === words);
+        const found = [...document.querySelectorAll('vv-part-cover ki-button, vv-notices ki-button')].find((button) => button.textContent.trim() === words);
         found?.click();
         return Boolean(found);
       }, words),
@@ -252,10 +257,11 @@ test('part-cover-4 · the publish step shows the image to upload by hand, the co
         const opened = await eventually(() => (existsSync(log) ? readFileSync(log, 'utf8') : ''), Boolean, { message: 'the Finder asked' });
         assert.match(opened, /^reveal\t.*part-2\.assets\/faro\.png\n$/);
         await page(browser, 'click', 'Copiar el texto para publicar', 'topDialog');
-        const copied = await eventually(() => clipboard(), (board) => Boolean(board.plain), { message: 'the copied text' });
+        // What was on the clipboard before is there until the copy lands.
+        const prose = proseOf(fileOf(space)).trim().split('\n')[0].slice(0, 20);
+        const copied = await eventually(() => clipboard(), (board) => Boolean(board.plain?.includes(prose)), { message: 'the prose on the clipboard' });
         for (const text of [copied.plain, copied.html ?? '']) assert.equal(/cabecera|assets|<img/i.test(text), false, text.slice(0, 200));
-        assert.ok(copied.plain.includes(proseOf(fileOf(space)).trim().split('\n')[0].slice(0, 20)), 'the copy is the prose');
-        await eventually(() => browser.execute(() => document.querySelector('vv-publish-dialog > ki-dialog > vv-toast ki-toast')?.textContent.trim() ?? null), (words) => words === 'Parte (II) copiada, sin la imagen de cabecera', { message: 'the notice of the copy' });
+        await eventually(() => browser.execute(() => document.querySelector('vv-publish-dialog vv-notices ki-toast')?.textContent.trim() ?? null), (words) => words === 'Parte (II) copiada, sin la imagen de cabecera', { message: 'the notice of the copy' });
       },
       { env: { VIVARIUM_DEBUG_OPENER_LOG: log } },
     );
@@ -313,6 +319,15 @@ test('part-cover-6 · a picture that was deleted outside is said, with «Buscarl
     await named(space, (now) => !now.includes('x-vivarium-cover'), 'taken away');
   }));
 
+test('the Salud of a window already open says a header picture that another program deletes', () =>
+  inPart(async ({ browser, space }) => {
+    await put(browser, space);
+    // No text changes with it, and nobody asks on a timer: the engine has to say that the folder changed.
+    rmSync(path.join(space, ASSETS, 'faro.png'));
+    const said = await openHealth(browser);
+    assert.match(said, /imagen de cabecera/);
+  }));
+
 test('part-cover-7 · undo changes nothing once the part changed outside, and the header never shows in focus mode', () =>
   inPart(async ({ browser, space }) => {
     await put(browser, space);
@@ -335,7 +350,10 @@ test('part-cover-7 · undo changes nothing once the part changed outside, and th
 const CHAPTER = `${CHAPTER_5}/branch.md`;
 const CHAPTER_ASSETS = path.join(CHAPTER_5, 'branch.assets');
 
-test('part-cover-8 · a chapter takes a header image in its branch file, described and taken away, and its «⋯» offers only that', async () => {
+/** How many «⋯» the title bar shows: every bar ends with one (PropBarra), never two side by side. */
+const ellipses = (browser) => browser.execute(() => [...document.querySelectorAll('vv-title-bar ki-icon[name="ellipsis"]')].filter((icon) => icon.checkVisibility()).length);
+
+test('part-cover-8 · a chapter takes a header image in its branch file, described and taken away, and the one «⋯» of its bar offers it', async () => {
   const space = makePublishSpace();
   const app = await launchApp(space, { env: { VIVARIUM_DEBUG_NOW: `${DATE}T12:00:00Z` } });
   try {
@@ -351,16 +369,93 @@ test('part-cover-8 · a chapter takes a header image in its branch file, describ
     assert.match(set, /x-vivarium-cover: "branch\.assets\/plaza\.png"/);
     assert.equal(proseOf(set), proseOf(original), 'the text is as it was, byte for byte');
     assert.ok(existsSync(path.join(space, CHAPTER_ASSETS, 'plaza.png')));
-    await page(browser, 'click', MENU, 'titleBar');
-    const items = await eventually(() => browser.execute(() => [...document.querySelectorAll('#cycle-more ~ ki-menu ki-menu-item')].map((item) => item.textContent.trim())), (now) => now.length > 0, { message: 'the chapter menu' });
-    assert.deepEqual(items, ['Cambiar imagen de cabecera…']);
-    await browser.execute(() => (document.querySelector('#cycle-more ~ ki-menu').open = false));
+    assert.equal(await ellipses(browser), 1, 'one «⋯» with a chapter open');
+    await page(browser, 'click', 'Más acciones', 'titleBar');
+    const items = await eventually(() => browser.execute(() => [...document.querySelectorAll('#place-more ~ ki-menu ki-menu-item')].map((item) => item.textContent.trim())), (now) => now.length > 0, { message: 'the chapter menu' });
+    assert.deepEqual(items, ['Cambiar imagen de cabecera…', 'Añadir material…', 'Ajustes del árbol…', 'Publicar la obra…', 'Mostrar en el Finder']);
+    await page(browser, 'click', 'Cambiar imagen de cabecera…', 'titleBar');
+    await shows(browser, (state) => state.box !== null, 'the box of the header image');
+    await browser.execute(() => document.querySelector('.vv-cover-box .close').click());
     await press(browser, 'Quitar');
     await shows(browser, (state) => !state.image, 'the picture gone');
     assert.equal(await named(space, (now) => !now.includes('x-vivarium-cover'), 'the fields cleared', CHAPTER), original);
     assert.ok(existsSync(path.join(space, CHAPTER_ASSETS, 'plaza.png')), 'the file stays in its folder');
+    for (const [label, what] of [['Episodio 3', 'an episode'], ['Parte (II)', 'a part']]) {
+      await openBranch(browser, label);
+      await eventually(() => ellipses(browser), (count) => count === 1, { message: `one «⋯» with ${what} open` });
+    }
   } finally {
     await app.close();
     removeSpace(space);
   }
 });
+
+// Each change of the header is a change of the part's file: «Ahora», in Versiones, says when that was.
+test('part-cover-9 · describing the picture says in Versiones that the part changed just now, as putting it does', async () => {
+  const space = makePublishSpace();
+  mkdirSync(path.join(space, ASSETS), { recursive: true });
+  writeFileSync(path.join(space, ASSETS, 'faro.png'), Buffer.from(PNG, 'base64'));
+  writeFileSync(path.join(space, PART_2), fileOf(space).replace('\n---\n', '\nx-vivarium-cover: "part-2.assets/faro.png"\n---\n'));
+  git(space, 'add', '-A');
+  git(space, 'commit', '-q', '-m', 'The part with its picture');
+  touch(space, PART_2, new Date(Date.now() - 24 * 3_600_000));
+  const app = await launchVersions(space, { pauseMs: 600_000 });
+  try {
+    const { browser } = app;
+    const now = async () => (await panelRows(browser)).find((row) => row.primary === 'Ahora')?.secondary;
+    await openPart2(browser);
+    await chooseVersionsTab(browser);
+    await eventually(now, (when) => when === '', { message: '«Ahora» without a time, for the version below it is newer than the file' });
+    await describe(browser, 'El faro al amanecer');
+    await named(space, (source) => source.includes('x-vivarium-cover-alt'), 'the description saved');
+    await eventually(now, (when) => when?.startsWith('Hoy'), { message: 'the part changed just now' });
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+test('part-cover-10 · a description that could not be written is asked about before the app closes, and is in the card when she comes back to it', () =>
+  inPart(async ({ browser, space }) => {
+    await put(browser, space);
+    const folder = path.join(space, path.dirname(PART_2));
+    chmodSync(folder, 0o555);
+    try {
+      await describe(browser, 'El faro al amanecer');
+      await shows(browser, (state) => state.note !== null, 'the failure said over the text');
+      await askToClose(browser);
+      assert.match((await waitForQuestion(browser)).body, /la descripción de la imagen de cabecera/);
+      await answer(browser, KEEP_WRITING);
+      await press(browser, 'Describir');
+      await eventually(() => wordsIn(browser, '.vv-cover-describe textarea'), (words) => words === 'El faro al amanecer', { message: 'her words in the card' });
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+    await press(browser, 'Listo');
+    await named(space, (now) => now.includes('x-vivarium-cover-alt: "El faro al amanecer"'), 'written once the disk takes it');
+  }));
+
+test('part-cover-11 · words still waiting behind an earlier write when another part is in front of her are not lost', () =>
+  inPart(async ({ browser, space }) => {
+    await put(browser, space);
+    // The first words are on their way for long enough for the part to be another one when the next ones get their turn.
+    await slow(browser, 'describe_part_cover', 9000);
+    await press(browser, 'Describir');
+    const type = (words) => browser.execute((words) => {
+      const field = document.querySelector('.vv-cover-describe textarea');
+      field.value = words;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }, words);
+    await eventually(() => browser.execute(() => Boolean(document.querySelector('.vv-cover-describe textarea'))), Boolean, { message: 'the card' });
+    await type('El faro');
+    await eventually(() => answersHeld(browser), (held) => held === 1, { message: 'the first words on their way' });
+    await type('El faro al amanecer');
+    await press(browser, 'Listo');
+    // Another program gives the file of the open part another name: the part in front is that one now.
+    const moved = path.join(path.dirname(PART_2), 'part-2-bis.md');
+    renameSync(path.join(space, PART_2), path.join(space, moved));
+    await eventually(() => answersHeld(browser), (held) => held === 0, { timeout: 20_000, message: 'the first words answered' });
+    await sleep(500);
+    await press(browser, 'Describir');
+    await eventually(() => wordsIn(browser, '.vv-cover-describe textarea'), (words) => words === 'El faro al amanecer', { message: 'her last words in the card' });
+  }));

@@ -53,6 +53,11 @@ fn e162_days_months_years_eras_and_centuries() {
 }
 
 #[test]
+fn a_century_past_all_reckoning_is_no_date() {
+    assert_eq!(read("siglo 30000000"), None);
+}
+
+#[test]
 fn e162_about_is_approximate_and_a_span_has_two_ends() {
     let about = read("hacia 1920");
     assert_eq!(

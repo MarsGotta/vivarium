@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { dragsFiles, filesOf } from '../../rules/root-media';
+import { dragsFiles, filesOf } from '../../rules/roots/root-media';
 import { MediaImage } from '../../shared/media-image';
-import { RootStore } from '../../state/root.store';
+import { RootStore } from '../../state/roots/root.store';
+import { RootMediaStore } from '../../state/roots/root-media.store';
 
 /** The cover of a root: a calm banner above its title, not full-bleed. It is set from the picture's menu («Añadir portada»). */
 @Component({
@@ -15,6 +16,7 @@ import { RootStore } from '../../state/root.store';
 })
 export class RootCover {
   private readonly roots = inject(RootStore);
+  private readonly media = inject(RootMediaStore);
   protected readonly rootId = computed(() => this.roots.view()?.summary.id ?? '');
   private readonly name = computed(() => this.roots.view()?.summary.name ?? '');
   protected readonly copy = es.rootMedia;
@@ -34,17 +36,17 @@ export class RootCover {
     if (!file) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.roots.takeImage(file, 'cover');
+    void this.media.takeImage(file, 'cover');
   }
 
   protected picked(event: Event): void {
     const input = event.target as HTMLInputElement;
     const [file] = filesOf(input);
     input.value = '';
-    if (file) void this.roots.takeImage(file, 'cover');
+    if (file) void this.media.takeImage(file, 'cover');
   }
 
   protected remove(): void {
-    void this.roots.editMedia({ kind: 'clearCover' });
+    void this.media.editMedia({ kind: 'clearCover' });
   }
 }

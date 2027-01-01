@@ -55,7 +55,7 @@ export const decisionText = (browser) => browser.execute(() => document.querySel
 /** The places listed on the decision's page: their names and sentences. */
 export const listedPlaces = (browser) => browser.execute(() => [...document.querySelectorAll('vv-root-decision .place')].map((place) => ({
   name: place.querySelector('.place-name').textContent.trim(),
-  published: place.textContent.includes('Publicado'),
+  published: place.textContent.includes('Publicada'),
   quotes: [...place.querySelectorAll('.quote')].map((quote) => quote.textContent.replace(/\s+/g, ' ').trim()),
 })));
 

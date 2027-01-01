@@ -9,8 +9,9 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use super::Directory;
-use super::versions::{self, Outcome, SavedFile, Version, files};
+use super::versions::{self, Outcome, Recovery, SavedFile, Version, files};
+use super::{Directory, Stamp, WriteError};
+use crate::base::trouble_log::{Level, Line, note};
 
 /// The close of a part, as a history records it.
 pub(crate) struct Close<'a> {
@@ -32,6 +33,15 @@ pub(crate) trait History: Sync {
     fn bytes_of(&self, root: &Path, id: &str, file: &Path) -> Option<Vec<u8>>;
     /// Records the saved bytes that waited for the pause; says whether some were left out.
     fn record_batch(&self, root: &Path, files: &[SavedFile], expected: bool) -> (Outcome, bool);
+    /// Makes versions of what `current` says a file has and of `selected` in its place, without writing the file.
+    fn recover(
+        &self,
+        root: &Path,
+        current: SavedFile,
+        selected: Vec<u8>,
+    ) -> Result<Recovery, WriteError>;
+    /// Told once a recovery is in its file.
+    fn recovered(&self, _root: &Path, _restored: SavedFile) {}
     /// Records `branch` (or `bytes`) as a version called `subject`.
     fn record_with(
         &self,
@@ -87,6 +97,25 @@ impl History for PhoneSide {
             return (Outcome::Failed, left_out);
         }
         GitSide.record_batch(root, files, expected)
+    }
+
+    fn recover(
+        &self,
+        root: &Path,
+        current: SavedFile,
+        selected: Vec<u8>,
+    ) -> Result<Recovery, WriteError> {
+        if files::record_batch(root, std::slice::from_ref(&current)).0 == Outcome::Failed {
+            return Err(versions::version_refused());
+        }
+        GitSide.recover(root, current, selected)
+    }
+
+    fn recovered(&self, root: &Path, restored: SavedFile) {
+        // The text is back by now: one the Mac is not told of as a version still reaches it as a changed file.
+        if files::record_batch(root, &[restored]).0 == Outcome::Failed {
+            note(Level::Warn, Line::new("versions", "restored-not-noted"));
+        }
     }
 
     fn record_with(
@@ -151,6 +180,15 @@ impl History for GitSide {
         versions::record_batch(root, files, expected)
     }
 
+    fn recover(
+        &self,
+        root: &Path,
+        current: SavedFile,
+        selected: Vec<u8>,
+    ) -> Result<Recovery, WriteError> {
+        versions::recover(root, current, selected)
+    }
+
     fn record_with(
         &self,
         root: &Path,
@@ -211,6 +249,11 @@ impl History for FilesSide {
         files::record_batch(root, files)
     }
 
+    /// Only git takes a version back.
+    fn recover(&self, _: &Path, _: SavedFile, _: Vec<u8>) -> Result<Recovery, WriteError> {
+        Err(versions::version_refused())
+    }
+
     fn record_with(
         &self,
         root: &Path,
@@ -266,6 +309,15 @@ pub(crate) fn on_phone(root: &Path) -> bool {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .contains(root)
+}
+
+/// Puts a recovery in its file and tells the history that made its versions.
+pub(crate) fn put_back(recovery: Recovery) -> Result<Stamp, WriteError> {
+    let space = recovery.space.clone();
+    let restored = SavedFile::new(&recovery.path, recovery.selected.clone());
+    let stamp = recovery.put()?;
+    side(&space).recovered(&space, restored);
+    Ok(stamp)
 }
 
 /// The history the space at `root` uses.

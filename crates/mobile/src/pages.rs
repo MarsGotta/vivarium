@@ -4,7 +4,7 @@
 
 use vivarium_engine::{PropertyChange, RootEdits, TemplatePlace, TemplatePropertyEdit};
 
-use super::{MobileError, Reviewed, Space, clock, json};
+use super::{MobileError, Reviewed, Space, json};
 use crate::review::{decoded, reviewed};
 
 #[uniffi::export]
@@ -37,6 +37,11 @@ impl Space {
     /// What a moment of any work is understood to be (`Understanding | null`), for a property that holds one (E162).
     pub fn understand_moment(&self, work_id: String, text: String) -> Result<String, MobileError> {
         json(&self.engine.understand_moment(&work_id, &text)?)
+    }
+
+    /// What the roots of a work say of the months, all at once (`RootMoments`).
+    pub fn root_moments(&self, work_id: String) -> Result<String, MobileError> {
+        json(&self.engine.root_moments(&work_id)?)
     }
 
     /// Makes one change (`PropertyChange`) to a root's properties or connections (`RootProperties`).
@@ -75,12 +80,8 @@ impl Space {
         blocks_json: String,
     ) -> Result<Reviewed, MobileError> {
         let changes = RootEdits {
-            dropped: None,
             blocks: Some(decoded(&blocks_json)?),
-            fields: Vec::new(),
-            records: Vec::new(),
-            aliases: Vec::new(),
-            confirm: None,
+            ..RootEdits::default()
         };
         Ok(reviewed(
             self.engine
@@ -137,10 +138,9 @@ impl Space {
         base: String,
         other: String,
     ) -> Reviewed {
-        let date = clock::iso_now().chars().take(10).collect::<String>();
         reviewed(
             self.engine
-                .create_connection_root(&work_id, &root_id, &base, &other, &date),
+                .create_connection_root(&work_id, &root_id, &base, &other),
         )
     }
 

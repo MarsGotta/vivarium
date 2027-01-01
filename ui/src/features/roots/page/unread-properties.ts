@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, sig
 import { KiAlert, KiButton } from '@kimen/angular';
 import { es } from '../../../copy/es';
 import { Engine } from '../../../engine/engine.service';
-import { unreadHeading } from '../../../rules/root-page';
-import { RootPageStore } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
+import { unreadHeading } from '../../../rules/roots/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 
 /** Entries of the header that do not read as properties: how many, and their text as it stands, only to read (EstadosRaiz). */
 @Component({
@@ -34,7 +34,7 @@ import { WorkStore } from '../../../state/work.store';
 })
 export class UnreadProperties {
   private readonly page = inject(RootPageStore);
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly engine = inject(Engine);
   protected readonly copy = es.roots.unread;
   protected readonly openWords = es.roots.openFile;
@@ -47,7 +47,7 @@ export class UnreadProperties {
 
   /** The author's own editor opens the file, as for a header that cannot be read at all. */
   protected async openFile(): Promise<void> {
-    const workId = this.work.work()?.id;
+    const workId = this.openWork.id();
     const rootId = this.page.rootId();
     if (!workId || !rootId) return;
     this.failed.set(false);

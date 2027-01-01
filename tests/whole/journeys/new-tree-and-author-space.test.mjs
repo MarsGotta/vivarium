@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { waitForText } from '../support/claude-review.mjs';
+import { answer, askToClose, KEEP_WRITING, stillOpen, waitForQuestion } from '../support/forms.mjs';
 import { authorSession, click, existingSpace, sendIdea, title, treeDetails, typeIn, welcome } from '../support/new-tree.mjs';
 import { git, makeSpace, removeSpace, snapshot, snapshotDiff, text } from '../support/space.mjs';
-import { waitForLibrary } from '../support/ui.mjs';
+import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 test('space-1, space-2, space-8 · choose an existing folder read-only and remember it', async () => {
   const folder = makeSpace({ from: 'plain-notes', gitRepo: false });
@@ -81,6 +82,86 @@ test('space-3, space-5, space-6 · start versions and create only the accepted r
     await app?.close();
     session.close();
     removeSpace(parent);
+  }
+});
+
+test('space-6 · a message she wrote and had not sent is still there when she takes up the conversation she left for later', async () => {
+  const space = makeSpace();
+  const session = authorSession('connected');
+  const unsent = 'Y la marea no baja nunca.';
+  const field = (browser) => browser.execute(() => document.querySelector('vv-new-tree .conversation ki-prompt-input')?.value ?? null);
+  let app;
+  try {
+    app = await session.launch(space, space);
+    await waitForLibrary(app.browser);
+    await treeDetails(app.browser);
+    await click(app.browser, 'Continuar a la conversación');
+    await sendIdea(app.browser);
+    await typeIn(app.browser, 'vv-new-tree .conversation ki-prompt-input', unsent);
+    await click(app.browser, 'Guardar y seguir luego');
+    await click(app.browser, 'Retomar la conversación');
+    await eventually(() => field(app.browser), (words) => words === unsent, { message: 'the message in its field' });
+  } finally {
+    await app?.close();
+    session.close();
+    removeSpace(space);
+  }
+});
+
+const UNSENT = 'Y la marea no baja nunca.';
+
+/** A new tree left for later with a message she had not sent. */
+async function leftUnsent(browser) {
+  await waitForLibrary(browser);
+  await treeDetails(browser);
+  await click(browser, 'Continuar a la conversación');
+  await sendIdea(browser);
+  await typeIn(browser, 'vv-new-tree .conversation ki-prompt-input', UNSENT);
+  await click(browser, 'Guardar y seguir luego');
+}
+
+const savedDrafts = (browser) => browser.execute(() => document.querySelectorAll('vv-library .saved-draft').length);
+
+test('space-6 · a conversation left for later and then discarded is not asked about on closing', async () => {
+  const space = makeSpace();
+  const session = authorSession('connected');
+  let app;
+  try {
+    app = await session.launch(space, space);
+    await leftUnsent(app.browser);
+    // The conversation has a «Descartar» of its own for each root: the library's is waited for.
+    await waitForText(app.browser, 'Retomar la conversación');
+    await click(app.browser, 'Descartar');
+    await eventually(() => savedDrafts(app.browser), (count) => count === 0, { message: 'the draft gone' });
+    await askToClose(app.browser);
+    await eventually(() => stillOpen(app), (open) => !open, { message: 'the app closed, with no question', timeout: 15_000 });
+  } finally {
+    await app?.close();
+    session.close();
+    removeSpace(space);
+  }
+});
+
+test('space-6 · staying after a quit leaves the library with the tree whose conversation was kept, not an empty page', async () => {
+  const space = makeSpace();
+  const session = authorSession('connected');
+  let app;
+  try {
+    app = await session.launch(space, space);
+    await leftUnsent(app.browser);
+    // Another one, open in its conversation: closing keeps it, and the message of the first is still to be asked about.
+    await treeDetails(app.browser, 'Otra travesía');
+    await click(app.browser, 'Continuar a la conversación');
+    await sendIdea(app.browser);
+    await askToClose(app.browser);
+    await waitForQuestion(app.browser);
+    await answer(app.browser, KEEP_WRITING);
+    await eventually(() => savedDrafts(app.browser), (count) => count === 2, { message: 'the two trees left for later, in the library' });
+    assert.ok(stillOpen(app));
+  } finally {
+    await app?.close();
+    session.close();
+    removeSpace(space);
   }
 });
 

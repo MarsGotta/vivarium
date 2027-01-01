@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::{Value, json};
-use vivarium_mobile::{PartView, Reviewed, SaveOutcome, Space};
+use vivarium_mobile::{PartView, Reviewed, SaveOutcome, Space, pin_clock};
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
 
@@ -36,6 +36,8 @@ fn opened() -> Result<(tempfile::TempDir, Space), Box<dyn std::error::Error>> {
         dir.path(),
     )?;
     let space = Space::open(dir.path().to_string_lossy().into_owned())?;
+    // Every test of this file is on 15 December 2026 at 09:41 in Madrid.
+    pin_clock(Some(1_797_324_060), 3_600);
     Ok((dir, space))
 }
 
@@ -73,8 +75,6 @@ fn act(space: &Space, revision: &str, action: &Value) -> Result<Value, String> {
             PART.to_owned(),
             revision.to_owned(),
             action.to_string(),
-            "2026-12-15".to_owned(),
-            "2026-12-15T09:41:00+01:00".to_owned(),
         )
         .map_err(|error| error.to_string())?;
     done(reviewed)
@@ -204,8 +204,6 @@ fn it_says_stale_when_the_text_moved_on() -> Tested {
         PART.to_owned(),
         "an-older-revision".to_owned(),
         json!({"kind": "resolve", "id": "nothing"}).to_string(),
-        "2026-12-15".to_owned(),
-        "2026-12-15T09:41:00+01:00".to_owned(),
     )?;
     assert!(matches!(outcome, Reviewed::Stale));
     assert!(matches!(
@@ -277,7 +275,7 @@ fn it_saves_with_the_places_of_the_comments_in_the_text_she_edited() -> Tested {
 
 /// Checks the second part against the norm.
 fn check_the_norm(space: &Space) -> Result<Value, String> {
-    done(space.check_norm(WORK.to_owned(), SECOND.to_owned(), "2026-12-15".to_owned()))
+    done(space.check_norm(WORK.to_owned(), SECOND.to_owned()))
 }
 
 /// Fixes the first of the five slips, and says what the fix returned.
@@ -418,7 +416,6 @@ fn it_marks_a_part_published_in_one_write() -> Tested {
         SECOND.to_owned(),
         None,
         view.revision,
-        "2026-12-15".to_owned(),
         None,
     )?)?;
     assert_eq!(receipt["outcome"], "marked");

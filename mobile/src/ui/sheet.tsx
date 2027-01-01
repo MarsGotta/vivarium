@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
-import { touched } from '../model/copy';
+import { touched } from '../copy/copy';
 import { usePalette, withAlpha } from '../theme/palette';
 import { useInsets } from './insets';
 import { IconButton } from './kit';

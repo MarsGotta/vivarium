@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { parsePlan } from '../src/e2e/plan';
@@ -25,14 +25,18 @@ describe('the screenshots launch hook', () => {
     }
   });
 
-  it('keeps the writing screen\'s proof runs behind the same flag', () => {
-    const screen = readFileSync(join(__dirname, '../src/screens/Write.tsx'), 'utf8');
+  it('keeps the writing screen\'s launch, with its proof runs, behind the same flag', () => {
+    const folder = join(__dirname, '../src/features/writing');
+    const screen = readFileSync(join(folder, 'Write.tsx'), 'utf8');
     const start = screen.indexOf("process.env.EXPO_PUBLIC_E2E === '1'");
     expect(start).toBeGreaterThan(0);
-    // Every read of the proof files sits in the one expression the flag guards.
+    // Every read of the launch sits in the one expression the flag guards.
     const reads = [...screen.matchAll(/\.\.\/e2e\//g)].map((match) => match.index ?? 0);
-    // The editor's, the save's, the spelling's, the rotation's, the questions' and the header image's proof, each named twice (the require and its type).
-    expect(reads).toHaveLength(12);
+    // Named twice: the require and its type.
+    expect(reads).toHaveLength(2);
     for (const at of reads) expect(at - start).toBeLessThan(700);
+    // The screen's other pieces reach it through no other door. `cover-sources.ts` guards its own planted picture.
+    const others = readdirSync(folder).filter((name) => name !== 'Write.tsx' && name !== 'cover-sources.ts');
+    for (const name of others) expect(readFileSync(join(folder, name), 'utf8')).not.toContain('/e2e/');
   });
 });

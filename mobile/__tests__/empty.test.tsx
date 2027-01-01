@@ -7,14 +7,14 @@ import renderer, { act } from 'react-test-renderer';
 import type { ComponentType } from 'react';
 
 import Index from '../src/app/index';
-import { branches, library, welcome } from '../src/model/copy';
-import { readSpace, type Reading } from '../src/model/reading';
-import { BranchesPage, PhoneBranches } from '../src/screens/Branches';
-import { useNames } from '../src/screens/ConflictSheet';
-import { Cuaderno } from '../src/screens/Cuaderno';
-import { Library } from '../src/screens/Library';
-import { Welcome } from '../src/screens/Welcome';
-import { PhoneRoots, RootsPage } from '../src/screens/Roots';
+import { branches, library, welcome } from '../src/copy/copy';
+import { readSpace, type Reading } from '../src/space/reading';
+import { BranchesPage, PhoneBranches } from '../src/features/tree/Branches';
+import { useNames } from '../src/features/phone/ConflictSheet';
+import { Cuaderno } from '../src/features/notebook/Cuaderno';
+import { Library } from '../src/features/library/Library';
+import { Welcome } from '../src/features/library/Welcome';
+import { PhoneRoots, RootsPage } from '../src/features/roots/Roots';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import status from './payloads/space-status.json';
 import cuentos from './payloads/work-cuentos.json';
@@ -25,10 +25,10 @@ import tidewaterResume from './payloads/resume-tidewater.json';
 let mockReading: Reading | null;
 let mockFailure: string | null = null;
 let mockWidth = 393;
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reading: mockReading, failure: mockFailure, current: mockReading?.works.at(-1) ?? null, choose: jest.fn() }) }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
-jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] }, running: false, progress: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reading: mockReading, failure: mockFailure, current: mockReading?.works.at(-1) ?? null, choose: jest.fn() }) }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null, state: { kind: 'none' } }) }));
+jest.mock('../src/features/phone/PairingSheet', () => ({ PairingSheet: () => null }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ state: { conflicts: [] }, running: false, progress: null }) }));
 jest.mock('expo-router', () => ({ Redirect: ({ href }: { href: string }) => `to ${href}`, useFocusEffect: () => undefined, useGlobalSearchParams: () => ({}), useSegments: () => [], router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,

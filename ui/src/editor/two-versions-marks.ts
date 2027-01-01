@@ -6,10 +6,10 @@ import { DOMSerializer, type Node as ProseNode, type Schema } from '@tiptap/pm/m
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import type { Block } from '../engine/bindings';
-import { toDocJson } from '../rules/blocks';
+import { toDocJson } from '../rules/writing/blocks';
 import { newBlockId } from '../rules/ids';
-import { MARK } from '../rules/release';
-import { differing, type Span, type VersionBox, type VersionPlace } from '../rules/two-versions';
+import { MARK } from '../rules/writing/release';
+import { differing, type Span, type VersionBox, type VersionPlace } from '../rules/writing/two-versions';
 
 export type VersionChoice = 'first' | 'second' | 'both' | 'later';
 

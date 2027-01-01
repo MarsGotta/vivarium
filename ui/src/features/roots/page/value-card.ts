@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { PropertyValueView, TemplatePropertyView } from '../../../engine/bindings';
-import { type Kind, resolvePath, sinceOf } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
-import { wordsOfPart } from '../../../rules/root-page';
+import { type Kind, resolvePath, sinceOf } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { WorkStore } from '../../../state/writing/work.store';
+import { wordsOfPart } from '../../../rules/roots/root-page';
 import { SinceMenu } from './since-menu';
 import { ValueList } from './value-list';
 import { ValueMoment } from './value-moment';

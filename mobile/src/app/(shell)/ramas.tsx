@@ -1,9 +1,9 @@
 import { useWindowDimensions } from 'react-native';
 
-import { shellFor } from '../../model/layout';
-import { BranchesPage, PhoneBranches } from '../../screens/Branches';
+import { shellFor } from '../../platform/layout';
+import { BranchesPage, PhoneBranches } from '../../features/tree/Branches';
 import { WideBar } from '../../shell/bar';
-import { Detail } from '../../shell/wide';
+import { Detail } from '../../ui/wide';
 
 export default function Ramas() {
   const { width } = useWindowDimensions();

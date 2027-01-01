@@ -1,13 +1,13 @@
 // The screenshots' and journeys' way to use the chat without a finger: a launch can ask the Mac's team something, apply the first
 // proposal of the answer, or ask for a draft. It exists only in a build made with `EXPO_PUBLIC_E2E=1`; a normal build holds none of it.
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { proposalView } from '../model/ai';
-import { useAi } from '../lib/ai-context';
+import { proposalView } from '../features/team/ai';
+import { useAi } from '../features/team/ai-context';
 import { note } from './note';
 import type { DraftCursor } from '@engine/bindings';
-import type { ChatController } from '../review/use-chat';
-import type { DraftController } from '../review/use-draft';
+import type { ChatController } from '../features/team/use-chat';
+import type { DraftController } from '../features/writing/use-draft';
 
 export interface LaunchAsks {
   /** A chat message to send once the part is open. */
@@ -25,7 +25,7 @@ export function useLaunchAsks(asks: LaunchAsks, ready: boolean, chat: ChatContro
   const { client } = useAi();
   const asked = useRef(false);
   const applied = useRef(false);
-  useEffect(() => {
+  const askAtLaunch = useEffectEvent(() => {
     if (!ready || asked.current) return;
     asked.current = true;
     if (asks.ask && !already.has(asks.ask)) {
@@ -48,12 +48,15 @@ export function useLaunchAsks(asks: LaunchAsks, ready: boolean, chat: ChatContro
         7000,
       );
     }
-  }, [ready, asks.ask, asks.draft, chat, draft]);
-  useEffect(() => {
+  });
+  useEffect(() => askAtLaunch(), [ready, asks.ask, asks.draft, chat, draft]);
+  const applyAtLaunch = useEffectEvent(() => {
     if (!asks.apply || applied.current || chat.running || !chat.current) return;
     const open = chat.current.turns.flatMap((turn) => turn.proposals).find((proposal) => proposal.status === 'open');
     if (!open) return;
     applied.current = true;
     void chat.decide(proposalView(open), 'apply');
-  }, [asks.apply, chat, chat.current, chat.running]);
+  });
+  const talk = chat.current;
+  useEffect(() => applyAtLaunch(), [asks.apply, chat, talk, chat.running]);
 }

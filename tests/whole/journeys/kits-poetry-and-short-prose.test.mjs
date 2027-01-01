@@ -185,6 +185,7 @@ test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and �
     await eventually(() => page(app.browser, 'shownText', 'editor'), (shown) => shown.includes('La llave seguía en el cajón'), { message: 'the text' });
     const breaks = await app.browser.execute(() => document.querySelectorAll('.vv-prose .vv-scene-break').length);
     assert.equal(breaks, 1, 'one scene break parts the text in two scenes');
+    assert.ok((await page(app.browser, 'shownText', 'editor')).includes('Punto de vista'), 'who tells it can be chosen');
     await goToReview(app.browser);
     const readings = await app.browser.execute(() => [...document.querySelectorAll('vv-review-readings ki-checkbox')]
       .map((item) => item.textContent.trim()));
@@ -197,6 +198,8 @@ test('kits-poetry-and-short-prose-7 · a short text opens with its scenes, and �
 });
 
 test('kits-poetry-and-short-prose-8 · a poem has no timeline and no outline to ask for, and its notebook has no ledger of who knows what', () => inPoem(async ({ browser: view }) => {
+  // DocEscaletaEspecies, «Poemario»: «Sin fechas ni punto de vista».
+  assert.ok(!(await page(view, 'shownText', 'editor')).includes('Punto de vista'), 'nobody tells a poem');
   // E161 and E167: a poem with no date, nothing anyone knows and no material, which comes out together, has no «Vistas».
   assert.equal((await page(view, 'find', 'Vistas', 'navigator')).length, 0, 'no line of views in the Árbol');
   assert.ok((await page(view, 'find', 'Mapa', 'titleBar')).length > 0, 'the map is still there');

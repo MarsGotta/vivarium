@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { KiButton, KiIcon, KiIconButton } from '@kimen/angular';
 import { addToRoot } from '../copy/add-to-root';
 import { es } from '../copy/es';
-import { type SelectionPlace, barPlace } from '../rules/selection-bar';
+import { type SelectionPlace, barPlace } from '../rules/writing/selection-bar';
 
 /** What the bar over a selection offers; the editor says which of its actions work here. */
 export interface SelectionBarState extends SelectionPlace {
@@ -11,7 +11,7 @@ export interface SelectionBarState extends SelectionPlace {
   readonly comment: boolean;
   readonly ask: boolean;
   readonly listen: boolean;
-  /** Over the words of a note: its bar is Negrita, Cursiva, Añadir a una raíz and Preguntar a la IA, with no drawings. */
+  /** Over the words of a note: its bar is Negrita, Cursiva, Añadir a una raíz and Preguntar a la IA, with no drawings and no line. */
   readonly note?: boolean;
 }
 
@@ -32,7 +32,7 @@ export interface SelectionBarState extends SelectionPlace {
         <ki-icon-button variant="quaternary" size="sm" [label]="editor.italic" (pointerdown)="keep($event)" (click)="mark.emit('italic')">
           <ki-icon name="italic" />
         </ki-icon-button>
-        <span class="divider" aria-hidden="true"></span>
+        @if (!point().note) { <span class="divider" aria-hidden="true"></span> }
         @if (point().comment) {
           <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="commented.emit()">
             <ki-icon slot="start" name="message-square-plus" />{{ comments.comment }}
@@ -46,14 +46,14 @@ export interface SelectionBarState extends SelectionPlace {
             @if (!point().note) { <ki-icon slot="start" name="message-circle-question" /> }{{ chat.ask }}
           </ki-button>
         }
-        @if (point().comment) {
-          <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="voiced.emit()">
-            <ki-icon slot="start" name="bookmark-check" />{{ voice.mark }}
-          </ki-button>
-        }
         @if (point().listen) {
           <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="listened.emit()">
             <ki-icon slot="start" name="headphones" />{{ listen.selection }}
+          </ki-button>
+        }
+        @if (point().comment) {
+          <ki-button variant="quaternary" size="sm" (pointerdown)="keep($event)" (click)="voiced.emit()">
+            <ki-icon slot="start" name="bookmark-check" />{{ voice.mark }}
           </ki-button>
         }
       </div>

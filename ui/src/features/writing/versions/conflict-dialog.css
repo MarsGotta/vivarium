@@ -1,0 +1,110 @@
+:host {
+  display: contents;
+}
+
+/* The question as it was drawn: 440 wide, 20 of padding, a 15-point title, 14 of radius; a wider body when the versions show. */
+ki-dialog {
+  --ki-dialog-min-width: 440px;
+  --ki-dialog-max-width: 440px;
+  --ki-dialog-radius: 14px;
+  --ki-dialog-shadow: 0 0 0 1px rgba(var(--vv-ink-rgb), 0.08), 0 12px 32px -8px rgba(var(--vv-shadow-rgb), 0.22);
+  --ki-dialog-heading-font-family: var(--vv-font-ui);
+  --ki-dialog-heading-font-size: 15px;
+  --ki-dialog-heading-line-height: 22px;
+  --ki-dialog-heading-font-weight: 600;
+  --ki-dialog-heading-padding-block-start: 20px;
+  --ki-dialog-heading-padding-block-end: 6px;
+  --ki-dialog-heading-padding-inline: 20px;
+  --ki-dialog-body-padding-block-start: 0;
+  --ki-dialog-body-padding-block-end: 0;
+  --ki-dialog-body-padding-inline: 20px;
+  --ki-dialog-footer-padding-block-start: 14px;
+  --ki-dialog-footer-padding-block-end: 20px;
+  --ki-dialog-footer-padding-inline: 20px;
+  --ki-dialog-gap: 6px;
+  --ki-dialog-fg: var(--vv-ink);
+  font-family: var(--vv-font-ui);
+}
+
+ki-dialog::part(heading),
+ki-dialog::part(body) {
+  text-align: start;
+}
+
+ki-dialog::part(body) {
+  font-weight: 400;
+}
+
+/* Kimen lines the footer up at its end; here the choices start under the words they answer. */
+ki-dialog > .actions {
+  flex: 1;
+  margin: 0;
+}
+
+ki-dialog .versions {
+  margin-top: 12px;
+}
+
+.embedded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vv-s3);
+  padding-top: var(--vv-s3);
+  border-top: 1px solid var(--vv-line);
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.body {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 4px;
+  border-top: 1px solid var(--vv-line);
+}
+
+.version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.version h2 {
+  margin: 12px 0 0;
+}
+
+.version .rich {
+  font-family: var(--vv-font-ui);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink);
+}
+
+.version p,
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink);
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--vv-ink-2);
+}

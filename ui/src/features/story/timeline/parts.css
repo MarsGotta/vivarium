@@ -1,0 +1,46 @@
+.vv-part {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+button {
+  height: var(--vv-s8);
+  padding: 0 var(--vv-s2);
+  border-radius: 999px;
+  background: var(--vv-panel);
+  border: 1px solid rgba(var(--vv-ink-rgb), 0.16);
+  font: inherit;
+  font-size: var(--vv-text-sm);
+  color: var(--vv-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  max-width: var(--part-room, none);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Filled when published, a plain outline when still a draft, drawn as the parts of «En la historia» are (Cronologia, T14). */
+button:not(.draft) { background: var(--vv-moss); border-color: var(--vv-moss); color: var(--vv-paper); }
+button:hover { border-color: var(--vv-moss-ink); }
+button.chosen { box-shadow: 0 0 0 3px var(--vv-moss-tint), 0 0 0 4px var(--vv-moss); }
+button.draft { border: 1.5px solid var(--vv-moss); background: var(--vv-paper); color: var(--vv-ink); }
+/* The part in progress, ringed as «En la historia» rings it. */
+button.now { outline: 2px solid var(--vv-ink); outline-offset: 2px; font-weight: 600; }
+
+button:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 1px;
+}
+
+.chapter-label {
+  position: absolute;
+  white-space: nowrap;
+}
+
+/* The short axis (Cronologia): a part is a pill 14 px wide with no words, named in its title and for a screen reader. */
+button.compact {
+  width: 14px;
+  height: 20px;
+  padding: 0;
+  border-radius: 3px;
+}

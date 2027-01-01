@@ -35,16 +35,6 @@ strong {
   white-space: break-spaces;
 }
 
-.state-change {
-  font-size: var(--vv-text-md);
-  line-height: calc(var(--vv-s6) * var(--vv-text-scale, 1));
-  font-family: var(--vv-font-prose);
-}
-
-.verbatim {
-  white-space: break-spaces;
-}
-
 .accepted, .rejected {
   display: inline-flex;
   align-items: center;

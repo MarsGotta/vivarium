@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ZeedPersonView, ZeedView } from '../../engine/bindings';
-import { initials } from '../../rules/connections';
-import { type ZeedPart, zeedParagraph } from '../../rules/document-views';
-import { documentName } from '../../rules/outline-views';
-import { type NewParagraph, PARAGRAPH_HOST } from '../../state/paragraph-host';
-import { RootStore } from '../../state/root.store';
-import { WorkStore } from '../../state/work.store';
+import { initials } from '../../rules/names';
+import { type ZeedPart, zeedParagraph } from '../../rules/documents/document-views';
+import { documentName } from '../../rules/documents/outline-views';
+import { PARAGRAPH_HOST } from '../../state/writing/paragraph-host';
+import type { NewParagraph } from '../../rules/documents/new-paragraph';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { DaysPipe } from './doc-prose';
 import { InPlace } from './in-place';
 
@@ -17,7 +19,7 @@ abstract class Adds {
   protected readonly copy = es.zeedView;
   private readonly paragraphs = inject(PARAGRAPH_HOST);
   protected readonly pending = signal<NewParagraph | null>(null);
-  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly narrative = inject(OpenWorkStore).narrative;
   protected readonly free = es.freeZeed;
 
   protected open(part: ZeedPart, zeed: ZeedView, title: string): void {
@@ -36,9 +38,9 @@ abstract class Adds {
   imports: [KiButton, KiIcon, DaysPipe, InPlace],
   template: `
     @if (zeed().premise.length) {
-      <p class="ds-log" [vvInPlace]="zeed().premiseBlock ?? ''">@for (segment of zeed().premise; track $index) {@if (segment.root) {<span class="vv-mention">{{ segment.text | vvDays }}</span>} @else {<ng-container>{{ segment.text | vvDays }}</ng-container>}}</p>
+      <p class="ds-log" data-line [vvInPlace]="zeed().premiseBlock ?? ''">@for (segment of zeed().premise; track $index) {@if (segment.root) {<span class="vv-mention">{{ segment.text | vvDays }}</span>} @else {<ng-container>{{ segment.text | vvDays }}</ng-container>}}</p>
     } @else if (pending(); as fresh) {
-      <div class="ds-log" [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="closed()"></div>
+      <div class="ds-log" data-line [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="closed()"></div>
     } @else {
       <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="narrative() ? copy.addPremise : free.addPremise" (click)="open('premise', zeed(), title())"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
     }
@@ -68,7 +70,7 @@ export class ZeedPremise extends Adds {
       <div class="ds-q">
         <span class="vv-eyebrow">{{ narrative() ? copy.question : free.takeaway }}</span>
         @if (pending(); as fresh) {
-          <div [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="closed()"></div>
+          <div data-line [vvInPlace]="''" [vvInPlaceNew]="fresh" (closed)="closed()"></div>
         } @else {
           <ki-button class="add" variant="quaternary" size="xs" [attr.aria-label]="narrative() ? copy.addQuestion : free.addTakeaway" (click)="open('question', zeed(), '')"><ki-icon slot="start" name="plus" />{{ docCopy.add }}</ki-button>
         }
@@ -103,7 +105,7 @@ export class ZeedQuestion extends Adds {
 })
 export class ZeedPerson {
   readonly person = input.required<ZeedPersonView>();
-  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly narrative = inject(OpenWorkStore).narrative;
   /** What someone wants and fears; of a reader, what they already know comes first. */
   protected readonly sayings = computed(() => {
     const { wants, fears } = this.person();
@@ -185,19 +187,20 @@ export class ZeedLeads {
   readonly zeed = input.required<ZeedView>();
   protected readonly copy = es.zeedView;
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   /** What the work calls its outline (P19): its kit's word or the author's. */
-  protected readonly outlineName = computed(() => documentName(this.work.work()?.documents, 'outline'));
+  protected readonly outlineName = computed(() => documentName(this.openWork.work()?.documents, 'outline'));
   protected readonly people = computed(() => {
     const links = this.zeed().links;
     return links.peopleLabel ? fill(this.copy.people_count, { n: String(links.people), label: links.peopleLabel.toLocaleLowerCase('es') }) : null;
   });
 
-  private readonly catalogue = inject(RootStore).catalogue;
+  private readonly catalogue = inject(RootCatalogueStore).catalogue;
   private readonly all = computed(() => (this.catalogue.hasValue() ? this.catalogue.value().roots : []));
   protected readonly firstRoot = computed(() => this.all()[0]?.id ?? '');
   /** «11 raíces»: what another species than a narrative leads to, where a narrative says its people. */
   protected readonly roots = computed(() => {
-    const count = this.work.narrative() ? 0 : this.all().length;
+    const count = this.openWork.narrative() ? 0 : this.all().length;
     if (!count) return null;
     return count === 1 ? this.copy.rootOne : fill(this.copy.rootCount, { n: String(count) });
   });

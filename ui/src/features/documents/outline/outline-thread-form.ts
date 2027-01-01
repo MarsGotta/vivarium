@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewEncapsulation, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { KiButton } from '@kimen/angular';
+import { KiButton, KiIcon } from '@kimen/angular';
 import { agree, es, fill } from '../../../copy/es';
 import type { OutlineView, ThreadAt } from '../../../engine/bindings';
-import { nextStrength } from '../../../rules/outline-edit';
-import { OutlineEditStore } from '../../../state/outline-edit.store';
+import { nextStrength } from '../../../rules/documents/outline-edit';
+import { OutlineEditStore } from '../../../state/documents/outline-edit.store';
 
 /**
  * A new thread (EscaletaEstados, «Un hilo nuevo»): its name and a press on each station where it is. One press it shows,
@@ -13,7 +13,7 @@ import { OutlineEditStore } from '../../../state/outline-edit.store';
   selector: 'vv-outline-thread-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [KiButton],
+  imports: [KiButton, KiIcon],
   template: `
     <form class="de-thread" [attr.aria-label]="copy.addThread" (submit)="add($event)" (keydown.escape)="closed.emit()">
       <input #field class="de-input" type="text" [attr.aria-label]="copy.threadName" [value]="name()" (input)="name.set(field.value)" />
@@ -21,8 +21,14 @@ import { OutlineEditStore } from '../../../state/outline-edit.store';
       <div class="de-picks">
         @for (pick of picks(); track pick.station) {
           <button type="button" class="vv-plain de-pick" [attr.aria-label]="pick.label" (click)="press(pick.station)">
-            <span>{{ pick.number }}</span>
-            <span class="de-lane"><span class="de-mark" [attr.data-v]="pick.strength"></span></span>
+            <span class="vv-meta">{{ pick.number }}</span>
+            <span class="de-lane">
+              @if (pick.strength === 3) {
+                <span class="de-key"><ki-icon name="key-round" aria-hidden="true" /></span>
+              } @else {
+                <span class="de-mk" [attr.data-v]="pick.strength"></span>
+              }
+            </span>
           </button>
         }
       </div>

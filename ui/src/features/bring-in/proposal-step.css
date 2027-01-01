@@ -46,12 +46,6 @@ button.vv-row:focus-visible {
   outline: 2px solid var(--vv-moss);
 }
 
-.vv-row ki-icon {
-  width: 16px;
-  height: 16px;
-  color: var(--vv-ink-2);
-}
-
 .vv-row ki-icon.accepted {
   color: var(--vv-moss);
 }
@@ -125,6 +119,7 @@ h1 {
 }
 
 .foot {
+  flex: none;
   height: 72px;
   box-sizing: border-box;
   display: flex;

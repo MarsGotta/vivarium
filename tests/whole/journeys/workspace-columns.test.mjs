@@ -1,13 +1,15 @@
 // gdd:shell-3, shell-4, shell-5, columns-1 — The navigator and the panel are resized by dragging a handle on their inner edge, from the
-// keyboard, and by a double click that brings back the drawn width; the widths are kept in the space and come back.
+// keyboard, and by a double click that brings back the drawn width; the widths are kept in the space and come back. The panel
+// folds by itself in a document and in a narrow window, and leaves as she had it what she folded herself.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { makeSpace, removeSpace } from '../support/space.mjs';
-import { eventually, openBranch, openWork } from '../support/ui.mjs';
+import { eventually, openBranch, openWork, page } from '../support/ui.mjs';
+import { WORK, ZEED } from '../support/work-documents.mjs';
 
 const SETTINGS = '.vivarium/space.json';
 
@@ -44,8 +46,9 @@ const doubleClick = (browser, column) => browser.execute((column) => {
 
 const within = (actual, expected, message) => assert.ok(Math.abs(actual - expected) <= 1, `${message}: ${actual}, expected ${expected}`);
 
-async function withWork(run) {
+async function withWork(run, prepare = () => {}) {
   const space = makeSpace();
+  prepare(space);
   const app = await launchApp(space, { appearance: 'light' });
   try {
     await openWork(app.browser);
@@ -140,3 +143,37 @@ test('shell-5 · the widths the author chose are kept in the space and come back
     removeSpace(space);
   }
 });
+
+const panelShown = (browser) => browser.execute(() => Boolean(document.querySelector('vv-panel .panel')?.checkVisibility()));
+
+const panelIs = (browser, shown, message) => eventually(() => panelShown(browser), (found) => found === shown, { message });
+
+/** The fixture has no document of the tree: the panel folds only in one. */
+const addSeed = (space) => writeFileSync(path.join(space, WORK, 'zeed.md'), ZEED);
+
+async function openSeed(browser) {
+  await page(browser, 'click', 'Semilla', 'navigator');
+  await panelIs(browser, false, 'the document opens with the panel folded');
+}
+
+test('panel-fold-1 · a panel she opened and folded again in a document stays folded when she leaves it', () => withWork(async ({ browser }) => {
+  await openBranch(browser, 'Parte (II)');
+  await openSeed(browser);
+  await page(browser, 'click', 'Mostrar el panel (⌥⌘0)', 'titleBar');
+  await panelIs(browser, true, 'the panel opened by hand');
+  await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
+  await panelIs(browser, false, 'and folded again');
+  await openBranch(browser, 'Parte (II)');
+  assert.equal(await panelShown(browser), false, 'the part keeps the panel folded, as she left it');
+}, addSeed));
+
+test('panel-fold-2 · leaving a document in a window under 1200 points leaves the panel folded until the window grows', () => withWork(async ({ browser }) => {
+  await sizeViewport(browser, 1440, 900);
+  await openBranch(browser, 'Parte (II)');
+  await openSeed(browser);
+  await sizeViewport(browser, 1100, 900);
+  await openBranch(browser, 'Parte (II)');
+  assert.equal(await panelShown(browser), false, 'there is no room for the panel beside the part');
+  await sizeViewport(browser, 1440, 900);
+  await panelIs(browser, true, 'the panel comes back with the room');
+}, addSeed));

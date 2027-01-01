@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { KiIcon, KiIconButton } from '@kimen/angular';
 import { es, fill, agree } from '../../copy/es';
-import { CloudStore } from '../../state/cloud.store';
-import { WorkStore } from '../../state/work.store';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { RootStore } from '../../state/roots/root.store';
+import { EditorSessionStore } from '../../state/writing/editor-session.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 /** How long the notice stays before it goes by itself. */
 const SHOWN_MS = 8000;
@@ -22,18 +24,21 @@ const SHOWN_MS = 8000;
       </section>
     }
   `,
+  styles: '.vv-cf-h { gap: 8px; padding: 12px 8px 12px 14px; } .vv-cf-h small { color: var(--vv-ink-3); } .said { flex: 1; min-width: 0; }',
 })
 export class CloudArrived {
   private readonly cloud = inject(CloudStore);
-  private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
+  private readonly openWork = inject(OpenWorkStore);
+  private readonly roots = inject(RootStore);
   protected readonly copy = es.cloud.arrived;
   private readonly gone = signal(false);
   protected readonly words = computed(() => {
     const came = this.cloud.arrived();
-    const open = this.work.current();
-    const workId = this.work.work()?.id;
-    if (!came || !open || !workId || this.gone() || this.work.roots.active()) return null;
-    if (this.work.markedPart() !== open.id || !came.paths.includes(`${workId}/${open.id}`)) return null;
+    const open = this.session.current();
+    const workId = this.openWork.id();
+    if (!came || !open || !workId || this.gone() || this.roots.active()) return null;
+    if (this.session.markedPart() !== open.id || !came.paths.includes(`${workId}/${open.id}`)) return null;
     return fill(agree(this.copy.title, open.level.gender), { noun: open.level.noun, device: came.device });
   });
 

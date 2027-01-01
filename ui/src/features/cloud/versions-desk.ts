@@ -3,12 +3,18 @@ import { es } from '../../copy/es';
 import type { VersionChoice, VersionScreen } from '../../editor/two-versions-marks';
 import type { CloudAnswer, CloudQuestion, BranchNode } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { partName } from '../../rules/notebook-lines';
-import { answeredOf, answeredWords, asksAgain, keepsBoth, versionPlaces } from '../../rules/two-versions';
-import { AuthorPages } from '../../state/author-pages';
-import { CloudStore } from '../../state/cloud.store';
-import { EditorBridge } from '../../state/editor-bridge';
-import { WorkStore } from '../../state/work.store';
+import { partName } from '../../rules/notebook/notebook-lines';
+import { answeredOf, answeredWords, asksAgain, keepsBoth, versionPlaces } from '../../rules/writing/two-versions';
+import { AuthorPages } from '../../state/shell/author-pages';
+import { CloudStore } from '../../state/cloud/cloud.store';
+import { EditorBridge } from '../../state/writing/editor-bridge';
+import { RootStore } from '../../state/roots/root.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { VersionsStore } from '../../state/writing/versions.store';
+import { TreeStore } from '../../state/writing/tree.store';
+import { EditorSessionStore } from '../../state/writing/editor-session.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
+import { type Notice, Notices } from '../../state/base/notices.store';
 
 /** A part she eliminated, and whether it was the one in the editor. */
 interface Gone {
@@ -17,19 +23,25 @@ interface Gone {
   readonly open: boolean;
 }
 
-/** How long «Deshacer» waits on the notice of an answer. */
-const NOTICE_MS = 8000;
 const ANSWERS: Readonly<Record<Exclude<VersionChoice, 'later'>, CloudAnswer>> = { first: 'mine', second: 'theirs', both: 'both' };
 
 const keyOf = (question: CloudQuestion): string => `${question.workId ?? ''}/${question.branchId ?? ''}`;
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K): HTMLElementTagNameMap[K] => document.createElement(tag);
 
+/** What she answered and what it took with it, in the words that tell it. */
+type Kept = ReturnType<typeof answeredOf> & { readonly words: string; readonly gone: Gone | null };
+
 /** What she does with a question of the copy on the Mac: seeing the two versions where they are, answering and taking it back. */
 @Injectable({ providedIn: 'root' })
 export class VersionsDesk {
   private readonly cloud = inject(CloudStore);
   private readonly work = inject(WorkStore);
+  private readonly history = inject(VersionsStore);
+  private readonly tree = inject(TreeStore);
+  private readonly session = inject(EditorSessionStore);
+  private readonly openWork = inject(OpenWorkStore);
+  private readonly roots = inject(RootStore);
   private readonly bridge = inject(EditorBridge);
   private readonly pages = inject(AuthorPages);
   private readonly engine = inject(Engine);
@@ -38,20 +50,20 @@ export class VersionsDesk {
   readonly opened = signal<string | null>(null);
   /** Those whose passages the text does not hold as told: their card keeps every answer. */
   readonly unplaced = signal<ReadonlySet<string>>(new Set());
-  /** The notice of her last answer, while it can be taken back. */
-  readonly kept = signal<(ReturnType<typeof answeredOf> & { readonly words: string; readonly gone: Gone | null }) | null>(null);
+  private readonly notices = inject(Notices);
+  /** Her last answer and the notice that offers to take it back. */
+  private readonly said = signal<{ readonly kept: Kept; readonly notice: Notice } | null>(null);
   /** The question whose last answer could not be given. */
   readonly refused = signal<string | null>(null);
   /** An answer, «Deshacer» and «Ver diferencias» go one after another: the next one starts from what the last one left. */
   private turn: Promise<unknown> = Promise.resolve();
-  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   /** The boxes on screen: the question they are of. */
   private drawn: string | null = null;
   private readonly elsewhere = signal<ReadonlyMap<string, { readonly name: string; readonly node: BranchNode }>>(new Map());
 
   /** The part of each question as the app names it elsewhere, «8 (III)». */
   readonly names = computed((): ReadonlyMap<string, string> => {
-    const work = this.work.work();
+    const work = this.openWork.work();
     const here = work ? work.nodes.map((node) => [`${work.id}/${node.id}`, partName(node, work.nodes)] as const) : [];
     const there = [...this.elsewhere()].map(([key, part]) => [key, part.name] as const);
     return new Map([...there, ...here]);
@@ -63,8 +75,8 @@ export class VersionsDesk {
       untracked(() => void this.nameElsewhere(questions));
     });
     effect(() => {
-      const kept = this.kept();
-      if (kept && asksAgain(kept, this.cloud.status().questions)) untracked(() => this.tell(null));
+      const said = this.said();
+      if (said && asksAgain(said.kept, this.cloud.status().questions)) untracked(() => this.notices.drop(said.notice));
     });
   }
 
@@ -74,7 +86,7 @@ export class VersionsDesk {
   }
 
   private async nameElsewhere(questions: readonly CloudQuestion[]): Promise<void> {
-    const open = this.work.work()?.id;
+    const open = this.openWork.id();
     const works = new Set(questions.flatMap((question) => (question.workId && question.workId !== open ? [question.workId] : [])));
     for (const id of works) {
       const tree = await this.engine.treeOnDisk(id).catch(() => null);
@@ -86,7 +98,7 @@ export class VersionsDesk {
 
   /** The part of a question, as its tree has it. */
   private partOf(question: CloudQuestion): BranchNode | undefined {
-    const work = this.work.work();
+    const work = this.openWork.work();
     const here = work?.id === question.workId ? work?.nodes.find((node) => node.id === question.branchId) : undefined;
     return here ?? this.elsewhere().get(keyOf(question))?.node;
   }
@@ -111,8 +123,8 @@ export class VersionsDesk {
     const { id, workId, branchId } = question;
     if (workId === null || branchId === null || !await this.pages.closeAll()) return;
     if (!await this.work.reach(workId)) return;
-    if (this.work.current()?.id !== branchId || this.work.roots.active()) await this.work.openBranch(branchId);
-    if (!await this.work.flushPending()) return;
+    if (this.session.current()?.id !== branchId || this.roots.active()) await this.work.openBranch(branchId);
+    if (!await this.session.flushPending()) return;
     await this.cloud.refresh();
     this.cloud.bringBack(keyOf(question));
     this.opened.set(id);
@@ -120,7 +132,7 @@ export class VersionsDesk {
 
   /** Whether the question's part is the one in the editor. */
   private here(question: CloudQuestion): boolean {
-    return this.work.work()?.id === question.workId && this.work.loaded()?.view.id === question.branchId;
+    return this.openWork.id() === question.workId && this.session.loaded()?.view.id === question.branchId;
   }
 
   /** Puts the boxes over the open text, or takes them away, as things are now. */
@@ -171,20 +183,20 @@ export class VersionsDesk {
 
   /** What goes with an answer that eliminates: a part of the work on screen, or nothing to move. */
   private goneBy({ workId, branchId }: CloudQuestion): Gone | null {
-    if (workId === null || branchId === null || this.work.work()?.id !== workId) return null;
-    return { workId, branchId, open: this.work.loaded()?.view.id === branchId };
+    if (workId === null || branchId === null || this.openWork.id() !== workId) return null;
+    return { workId, branchId, open: this.session.loaded()?.view.id === branchId };
   }
 
   /** The part leaves the tree and the editor, and «Borrados» lists it, as after any deletion. */
   private async leave({ branchId }: Gone): Promise<void> {
-    await this.work.leaveMissing(branchId);
-    await this.work.refreshDeleted();
+    await this.tree.leaveMissing(branchId);
+    await this.history.refreshDeleted();
   }
 
   private async comeBack({ workId, branchId, open }: Gone): Promise<void> {
-    if (this.work.work()?.id !== workId) return;
-    await this.work.readTree();
-    await this.work.refreshDeleted();
+    if (this.openWork.id() !== workId) return;
+    await this.openWork.readTree();
+    await this.history.refreshDeleted();
     if (open) await this.work.openBranch(branchId);
   }
 
@@ -196,7 +208,7 @@ export class VersionsDesk {
   private async give(question: CloudQuestion, answer: CloudAnswer): Promise<void> {
     this.refused.set(null);
     if (!this.cloud.status().questions.some((one) => one.id === question.id)) return;
-    if (!await this.work.flushPending()) return this.refused.set(question.id);
+    if (!await this.session.flushPending()) return this.refused.set(question.id);
     // Read before answering: a part she eliminates is in no tree afterwards.
     const words = answeredWords(question, answer, this.partOf(question));
     const answered = answeredOf(question, this.cloud.status().questions);
@@ -208,23 +220,15 @@ export class VersionsDesk {
     if (gone) await this.leave(gone);
   }
 
-  private tell(kept: ReturnType<VersionsDesk['kept']>): void {
-    this.kept.set(kept);
-    if (this.noticeTimer) clearTimeout(this.noticeTimer);
-    if (kept) this.noticeTimer = setTimeout(() => this.kept.set(null), NOTICE_MS);
+  private tell(kept: Kept): void {
+    const action = { label: this.copy.undo, run: () => void this.inTurn(() => this.takeBack(kept)) };
+    const notice = this.notices.say({ text: kept.words, icon: kept.words === this.copy.failed ? 'info' : 'check', action });
+    this.said.set({ kept, notice });
   }
 
   /** «Deshacer»: the text and the question are back, and the two versions with them. */
-  undo(): Promise<void> {
-    const kept = this.kept();
-    if (!kept) return Promise.resolve();
-    // Gone at once: a second press has nothing to act on.
-    this.tell(null);
-    return this.inTurn(() => this.takeBack(kept));
-  }
-
-  private async takeBack(kept: NonNullable<ReturnType<VersionsDesk['kept']>>): Promise<void> {
-    const saved = await this.work.flushPending();
+  private async takeBack(kept: Kept): Promise<void> {
+    const saved = await this.session.flushPending();
     if (saved) await this.cloud.undo(kept.id);
     // It stays on offer: «Deshacer» is how she tries again.
     if (!saved || this.cloud.failed()) return this.tell({ ...kept, words: this.copy.failed });

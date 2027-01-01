@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { KiAlert, KiButton, KiDiff, KiStatus } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ConflictChoice, ConflictTexts, MigrationConflict } from '../../engine/bindings';
-import { MigrationStore } from '../../state/migration.store';
+import { MigrationStore } from '../../state/bring-in/migration.store';
 
 /**
  * What the author decides before the conversion: what happens to a file that cannot be read, and what

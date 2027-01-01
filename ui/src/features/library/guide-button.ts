@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { AuthorPages } from '../../state/author-pages';
-import { PracticeStore } from '../../state/practice.store';
+import { AuthorPages } from '../../state/shell/author-pages';
+import { PracticeStore } from '../../state/voice/practice.store';
 
 /** «Guía de práctica» in the title bar of the library, once the space holds the guide. */
 @Component({

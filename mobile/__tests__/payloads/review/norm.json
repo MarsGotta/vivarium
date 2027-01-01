@@ -1,1 +1,120 @@
-{"revision":"89cfe40879fc5603b80738001a71a04032a87f164c802d170524a7ef4bcd2e2a","slips":[{"blockId":"b0","kind":"dash","markStart":0,"markEnd":1,"pieces":[{"start":0,"end":2,"replacement":"—"}]},{"blockId":"b2","kind":"dash","markStart":0,"markEnd":1,"pieces":[{"start":0,"end":1,"replacement":"—"}]},{"blockId":"b3","kind":"space","markStart":44,"markEnd":46,"pieces":[{"start":44,"end":46,"replacement":" "}]},{"blockId":"b4","kind":"dots","markStart":27,"markEnd":30,"pieces":[{"start":27,"end":30,"replacement":"…"}]},{"blockId":"b4","kind":"quotes","markStart":0,"markEnd":15,"pieces":[{"start":0,"end":1,"replacement":"«"},{"start":14,"end":15,"replacement":"»"}]}],"craft":{"minutes":1,"rhythm":[[5],[4,13,5],[8,2],[8,11],[12]],"dialogue":0,"repeats":[{"word":"esperaba","count":2}],"flat":[],"crutch":[]},"recorded":true}
+{
+  "craft": {
+    "crutch": [],
+    "dialogue": 0,
+    "flat": [],
+    "minutes": 1,
+    "repeats": [
+      {
+        "count": 2,
+        "word": "esperaba"
+      },
+      {
+        "count": 2,
+        "word": "traía"
+      },
+      {
+        "count": 2,
+        "word": "viento"
+      }
+    ],
+    "rhythm": [
+      [
+        5
+      ],
+      [
+        4,
+        13,
+        5
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        8,
+        11
+      ],
+      [
+        12
+      ],
+      [
+        24
+      ]
+    ]
+  },
+  "recorded": true,
+  "revision": "b3d4d02726e2353bfa00b03f9013f580d72efe99d940535b04b628abc46fbb9d",
+  "slips": [
+    {
+      "blockId": "b0",
+      "kind": "dash",
+      "markEnd": 1,
+      "markStart": 0,
+      "pieces": [
+        {
+          "end": 2,
+          "replacement": "—",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "blockId": "b2",
+      "kind": "dash",
+      "markEnd": 1,
+      "markStart": 0,
+      "pieces": [
+        {
+          "end": 1,
+          "replacement": "—",
+          "start": 0
+        }
+      ]
+    },
+    {
+      "blockId": "b3",
+      "kind": "space",
+      "markEnd": 46,
+      "markStart": 44,
+      "pieces": [
+        {
+          "end": 46,
+          "replacement": " ",
+          "start": 44
+        }
+      ]
+    },
+    {
+      "blockId": "b4",
+      "kind": "dots",
+      "markEnd": 30,
+      "markStart": 27,
+      "pieces": [
+        {
+          "end": 30,
+          "replacement": "…",
+          "start": 27
+        }
+      ]
+    },
+    {
+      "blockId": "b4",
+      "kind": "quotes",
+      "markEnd": 15,
+      "markStart": 0,
+      "pieces": [
+        {
+          "end": 1,
+          "replacement": "«",
+          "start": 0
+        },
+        {
+          "end": 15,
+          "replacement": "»",
+          "start": 14
+        }
+      ]
+    }
+  ]
+}

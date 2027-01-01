@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { KiIcon, KiInput } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { plainName } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
+import { plainName } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootCatalogueStore } from '../../../state/roots/root-catalogue.store';
 import { focusInside } from './focus';
 
 /** «Elegir otra raíz»: a search box with the roots that can be chosen, and one to make when it is not there. */
@@ -40,11 +40,11 @@ export class RootPick {
   readonly make = output<string>();
   readonly closed = output<void>();
   private readonly page = inject(RootPageStore);
-  private readonly roots = inject(RootStore);
+  private readonly rootList = inject(RootCatalogueStore);
   protected readonly copy = es.rootPage.properties;
   protected readonly query = signal('');
   private readonly search = viewChild('search', { read: ElementRef<HTMLElement> });
-  private readonly kinds = computed(() => (this.roots.catalogue.hasValue() ? this.roots.catalogue.value().types : []));
+  private readonly kinds = computed(() => (this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value().types : []));
   protected readonly found = computed(() => {
     const taken = new Set(this.taken());
     const wanted = plainName(this.query());

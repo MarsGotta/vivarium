@@ -75,6 +75,26 @@ fn attributing_and_underlining_change_only_their_line() {
 }
 
 #[test]
+fn underlining_writes_inside_a_header_the_author_closed_with_dots() {
+    let source = "---\ntype: Material\n...\n\nOtra ^l0001\n";
+    let marked = underline(source, "l0001", true);
+    assert_eq!(
+        marked,
+        "---\ntype: Material\nx-vivarium-underlined: \"l0001\"\n...\n\nOtra ^l0001\n"
+    );
+    assert_eq!(underline(&marked, "l0001", false), source);
+}
+
+#[test]
+fn underlining_ends_its_line_as_the_file_ends_its_own() {
+    let source = "---\r\ntype: Material\r\n---\r\n\r\nOtra ^l0001\r\n";
+    assert_eq!(
+        underline(source, "l0001", true),
+        "---\r\ntype: Material\r\nx-vivarium-underlined: \"l0001\"\r\n---\r\n\r\nOtra ^l0001\r\n"
+    );
+}
+
+#[test]
 fn a_name_from_a_file_is_a_name_or_nothing() {
     let blocks = from_subtitles(
         "00:00:01.000 --> 00:00:02.000\n<v ![x](http://a)>Hola.\n\n00:00:03.000 --> 00:00:04.000\n<v **Nora**>Adiós.\n",
@@ -167,7 +187,7 @@ fn texts() -> impl FnMut() -> String {
 
 /// Every mark that could make markup is escaped, or is one the file's form writes itself.
 fn forms_no_markup(written: &str) -> bool {
-    let body = crate::frontmatter::split(written).body;
+    let body = crate::front::frontmatter::split(written).body;
     let mut escaped = false;
     body.chars().all(|c| {
         let bare = !escaped && "[]<`".contains(c);

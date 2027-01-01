@@ -1,51 +1,36 @@
+use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use vivarium_core::{Kit, read_branch_header, split, with_order};
+use serde_json::Value;
+use vivarium_core::{Kit, read_branch_header, split, with_order, with_type};
 
+use super::place::{Going, free_place};
 use super::{Locations, Node};
-use crate::engine::refused;
-use crate::error::EngineError;
-use crate::payload::BranchMove;
+use crate::base::error::EngineError;
+use crate::base::trouble_log::Heeded;
 use crate::store::assets::{self, AssetsMove};
-use crate::store::{Change, Directory, Store, hash};
+use crate::store::branch_records::{self, BranchRecord};
+use crate::store::{Change, Directory, Store, hash, layout, remove_empty_dir};
+use crate::tree::payload::BranchMove;
 
-pub(crate) fn move_branch(
-    store: &mut Store,
-    work: &Directory,
-    kit: &Kit,
-    id: &str,
-    action: &BranchMove,
-    open: Option<(&str, &str)>,
-) -> Result<String, EngineError> {
-    let nodes = super::scan_open(work, kit);
-    let at = find(&nodes, id)?;
-    if !movable(&nodes, at) {
-        return Err(invalid_move());
-    }
-    let Some(place) = destination(&nodes, at, action)? else {
-        return Ok(id.to_owned());
-    };
-    if let Some(file) = file_dropped_into(&nodes, action, &place) {
-        return move_into_file(store, work, kit, (id, file), open);
-    }
-    apply_move(store, work, &nodes, at, &place, open)
-}
-
-/// Makes the references to a branch by its old place, and the names dismissed in it, say the place its file is taken to.
+/// Makes the references to a branch by its old place, and the records that name it, say the place its file is taken to. Says
+/// which files it wrote.
 pub(crate) fn follow_references(
     store: &mut Store,
     work: &Directory,
     from: &str,
     to: &str,
-) -> Result<(), EngineError> {
-    if !super::valid_id(from) || !super::valid_id(to) {
-        return Ok(());
+) -> Result<Vec<PathBuf>, EngineError> {
+    if !layout::valid_id(from) || !layout::valid_id(to) {
+        return Ok(Vec::new());
     }
     let moves = [(from.to_owned(), to.to_owned())];
     let mut changes = vec![Locations::read(work)?.moved_all(&moves)?];
-    changes.extend(crate::index::move_dismissals(work, &moves)?);
-    store.reorder(work, &changes).map_err(refused)
+    changes.extend(renamed_records(work, &moves)?);
+    store.reorder(work, &changes)?;
+    Ok(changes.into_iter().map(|change| change.path).collect())
 }
 
 /// Where a branch would land if it moved as `action` says, without moving it: the branch it would go into (none at
@@ -65,57 +50,30 @@ pub(crate) fn landing(
     Ok(destination(&nodes, at, action)?.map(|place| (place.parent, place.position)))
 }
 
-/// The file a branch is dropped into, when the target is not a folder yet.
-fn file_dropped_into<'a>(
-    nodes: &'a [Node],
-    action: &BranchMove,
-    place: &Placement,
-) -> Option<&'a Node> {
-    let parent = place
-        .parent
-        .filter(|_| matches!(action, BranchMove::Into { .. }))?;
-    nodes[parent].dir.is_none().then(|| &nodes[parent])
-}
-
-/// A move worked out and not yet written: the branch's identifier once it lands, the branches that change identifier
-/// and the files it changes.
+/// A change of the tree worked out and not yet written: the identifier its branch has once it is, the branches that change
+/// identifier and the files it changes. It changes no file when the tree is already as it asks.
+#[derive(Default)]
 pub(crate) struct Planned {
     pub(crate) to: String,
     pub(crate) moves: Vec<(String, String)>,
     pub(crate) changes: Vec<Change>,
-    pictures: Vec<AssetsMove>,
+    pub(super) pictures: Vec<AssetsMove>,
+    /// The folders whose files it takes, the innermost first.
+    pub(super) folders: Vec<PathBuf>,
 }
 
 impl Planned {
-    /// Writes the move, together with `more` changes to other files.
-    pub(crate) fn apply(
-        mut self,
-        store: &mut Store,
-        work: &Directory,
-        more: Vec<Change>,
-    ) -> Result<Vec<Change>, EngineError> {
-        self.changes.extend(more);
-        store.reorder(work, &self.changes).map_err(refused)?;
+    /// Takes away the folders it left empty, once it is written. One that still holds something the author put there stays.
+    pub(crate) fn tidy(&self, work: &Directory) {
         assets::clear_emptied(work.path(), &self.pictures);
-        Ok(self.changes)
+        for folder in &self.folders {
+            let _ = remove_empty_dir(&work.path().join(folder));
+        }
     }
 }
 
-/// Writes a move whose place is known: the new orders, the files that change folders and what hangs from them.
-fn apply_move(
-    store: &mut Store,
-    work: &Directory,
-    nodes: &[Node],
-    at: usize,
-    place: &Placement,
-    open: Option<(&str, &str)>,
-) -> Result<String, EngineError> {
-    let planned = plan(work, nodes, at, place, open)?;
-    let to = planned.to.clone();
-    planned.apply(store, work, Vec::new())?;
-    Ok(to)
-}
-
+/// Works out a move whose place is known: the new orders, the files that change folders and what hangs from them. A branch that
+/// is one file becomes a folder in the same step as another goes into it.
 fn plan(
     work: &Directory,
     nodes: &[Node],
@@ -124,7 +82,16 @@ fn plan(
     open: Option<(&str, &str)>,
 ) -> Result<Planned, EngineError> {
     let mut locations = Locations::read(work)?;
-    let moves = destination_paths(work, nodes, at, place.parent, &locations)?;
+    let leaf = place.parent.filter(|&parent| nodes[parent].dir.is_none());
+    let taken = leaf.map(|leaf| super::folder::taken(work, &nodes[leaf], &locations));
+    let taken = taken.transpose()?;
+    let Relocation { mut moves, folders } = if place.parent == nodes[at].parent {
+        Relocation::default()
+    } else {
+        let into = super::folder::holding(nodes, place.parent, taken.as_ref());
+        destination_paths(work, nodes, at, &into, &locations)?
+    };
+    moves.extend(taken);
     let to = moves
         .iter()
         .find_map(|(from, to)| (*from == nodes[at].id).then(|| to.clone()))
@@ -133,82 +100,137 @@ fn plan(
     let pictures = move_metadata(work, &moves, &mut locations, &mut changes)?;
     Ok(Planned {
         to,
+        folders,
         moves,
         changes,
         pictures,
     })
 }
 
-/// The move `action` asks of the branch `id`, worked out without writing it. None when it would stay where it is. The
-/// target of a drop into a branch must already be a folder.
-pub(crate) fn planned_move(
+/// Where an archived branch whose container is gone comes back: into the folder that container went to, when the tree still has
+/// it, else at the top of the work. With it goes what its folder holds when it is a container. Says which branch it goes into.
+pub(super) fn rehomed(
+    work: &Directory,
+    nodes: &[Node],
+    id: &str,
+) -> Result<(Planned, Option<usize>), EngineError> {
+    let mut locations = Locations::read(work)?;
+    let own = if Path::new(id).ends_with("branch.md") {
+        directory_of(id)
+    } else {
+        id.to_owned()
+    };
+    let above = format!("{}/branch.md", directory_of(&own));
+    let went = locations.current(&above);
+    let parent = nodes.iter().position(|node| node.id == went);
+    let into = super::folder::holding(nodes, parent, None);
+    let Relocation { moves, folders } = brought_back(work, &into, id, &locations)?;
+    let planned = carried(work, &[], moves, &mut locations)?;
+    let to = planned.moves.iter().find(|(from, _)| from == id);
+    Ok((
+        Planned {
+            to: to.ok_or_else(invalid_move)?.1.clone(),
+            folders,
+            ..planned
+        },
+        parent,
+    ))
+}
+
+/// What brings the archived branch `id` into the folder `into`: its own file, or the folder it is the plan of with all it holds.
+fn brought_back(
+    work: &Directory,
+    into: &Path,
+    id: &str,
+    locations: &Locations,
+) -> Result<Relocation, EngineError> {
+    if !Path::new(id).ends_with("branch.md") {
+        return Ok(Relocation {
+            moves: free_place(work, into, &Going::file(id, false)?, locations)?,
+            folders: vec![directory_of(id).into()],
+        });
+    }
+    let own = directory_of(id);
+    let held = super::folder::contents(work, Path::new(&own))?;
+    let ids = held.files.iter().filter_map(|(path, _)| path.to_str());
+    let going = Going::folder(own, ids.map(str::to_owned).collect())?;
+    Ok(Relocation {
+        moves: free_place(work, into, &going, locations)?,
+        folders: held.folders,
+    })
+}
+
+/// What takes the files of `moves` to their new places as they are, with what hangs from them.
+pub(super) fn carried(
+    work: &Directory,
+    nodes: &[Node],
+    moves: Vec<(String, String)>,
+    locations: &mut Locations,
+) -> Result<Planned, EngineError> {
+    let mut changes = rewrite(work, nodes, &[], &moves, None)?;
+    let pictures = move_metadata(work, &moves, locations, &mut changes)?;
+    Ok(Planned {
+        moves,
+        changes,
+        pictures,
+        ..Planned::default()
+    })
+}
+
+/// The move `action` asks of the branch `id`.
+pub(crate) fn move_branch(
     work: &Directory,
     nodes: &[Node],
     id: &str,
     action: &BranchMove,
     open: Option<(&str, &str)>,
-) -> Result<Option<Planned>, EngineError> {
+) -> Result<Planned, EngineError> {
     let at = find(nodes, id)?;
     if !movable(nodes, at) {
         return Err(invalid_move());
     }
-    let Some(place) = destination(nodes, at, action)? else {
-        return Ok(None);
-    };
-    plan(work, nodes, at, &place, open).map(Some)
+    match destination(nodes, at, action)? {
+        Some(place) => plan(work, nodes, at, &place, open),
+        None => Ok(Planned {
+            to: id.to_owned(),
+            ..Planned::default()
+        }),
+    }
 }
 
-/// A branch dropped into a file makes it a folder first, and then goes into it.
-fn move_into_file(
-    store: &mut Store,
-    work: &Directory,
-    kit: &Kit,
-    (id, target): (&str, &Node),
-    open: Option<(&str, &str)>,
-) -> Result<String, EngineError> {
-    let (now, _) = super::folder::make(store, work.path(), target)?;
-    move_branch(
-        store,
-        work,
-        kit,
-        id,
-        &BranchMove::Into { target: now },
-        open,
-    )
+/// The files that take another place when a branch moves, and the folders that leaves behind, the innermost first.
+#[derive(Default)]
+struct Relocation {
+    moves: Vec<(String, String)>,
+    folders: Vec<PathBuf>,
 }
 
-/// The paths a moved branch and what it holds take: none change when the branch stays in its folder.
+/// The paths a branch moved into the folder `into`, and what goes with it, take.
 fn destination_paths(
     work: &Directory,
     nodes: &[Node],
     at: usize,
-    parent: Option<usize>,
+    into: &Path,
     locations: &Locations,
-) -> Result<Vec<(String, String)>, EngineError> {
-    if parent == nodes[at].parent {
-        return Ok(Vec::new());
+) -> Result<Relocation, EngineError> {
+    let id = &nodes[at].id;
+    if nodes[at].dir.is_none() {
+        return Ok(Relocation {
+            moves: free_place(work, into, &Going::file(id, false)?, locations)?,
+            folders: Vec::new(),
+        });
     }
-    let to = unused_destination(work, nodes, at, parent, locations)?;
-    let Some(old_dir) = nodes[at].dir.as_ref().map(|_| directory_of(&nodes[at].id)) else {
-        return Ok(vec![(nodes[at].id.clone(), to)]);
-    };
-    let new_dir = directory_of(&to);
-    let mut moves = Vec::new();
-    for (index, node) in nodes.iter().enumerate() {
-        if index != at && !inside(nodes, at, index) {
-            continue;
-        }
-        let relative = node
-            .id
-            .strip_prefix(&format!("{old_dir}/"))
-            .ok_or_else(invalid_move)?;
-        let target = format!("{new_dir}/{relative}");
-        if !locations.available(&target, Some(&node.id)) {
-            return Err(invalid_move());
-        }
-        moves.push((node.id.clone(), target));
-    }
-    Ok(moves)
+    let old_dir = directory_of(id);
+    let held = super::folder::contents(work, Path::new(&old_dir))?;
+    // A group with no file of its own has a place too, which only the tree's branches say.
+    let branches = (0..nodes.len()).filter(|&index| inside(nodes, at, index));
+    let mut ids: BTreeSet<&str> = branches.map(|index| nodes[index].id.as_str()).collect();
+    ids.extend(held.files.iter().filter_map(|(path, _)| path.to_str()));
+    let going = Going::folder(old_dir, ids.into_iter().map(str::to_owned).collect())?;
+    Ok(Relocation {
+        moves: free_place(work, into, &going, locations)?,
+        folders: held.folders,
+    })
 }
 
 /// The folder a branch's file is in: its own when it is a container's `branch.md`.
@@ -234,8 +256,11 @@ pub(super) fn inside(nodes: &[Node], ancestor: usize, node: usize) -> bool {
 
 /// Whether the branch can be moved: nothing in it, or in what it holds, is published.
 pub(crate) fn movable(nodes: &[Node], at: usize) -> bool {
-    !nodes[at].headless
-        && !(0..nodes.len()).any(|index| inside(nodes, at, index) && nodes[index].published())
+    // In tree order what a branch holds follows it, until one whose parent comes before it: nothing else needs a look.
+    let mut held = nodes[at + 1..]
+        .iter()
+        .take_while(|node| node.parent.is_some_and(|parent| parent >= at));
+    !nodes[at].headless && !nodes[at].published() && !held.any(|node| node.published())
 }
 
 struct Placement {
@@ -386,69 +411,6 @@ pub(super) fn invalid_move() -> EngineError {
     EngineError::Invalid("the branch cannot move to this position".to_owned())
 }
 
-fn unused_destination(
-    work: &Directory,
-    nodes: &[Node],
-    at: usize,
-    parent: Option<usize>,
-    locations: &Locations,
-) -> Result<String, EngineError> {
-    let folder = parent.map_or_else(
-        || Path::new("branches"),
-        |i| {
-            Path::new(&nodes[i].id)
-                .parent()
-                .unwrap_or(Path::new("branches"))
-        },
-    );
-    let original = Path::new(&nodes[at].id);
-    let container = nodes[at].dir.is_some();
-    let name = if container {
-        original.parent().and_then(Path::file_name)
-    } else {
-        original.file_stem()
-    }
-    .and_then(|name| name.to_str())
-    .ok_or_else(invalid_move)?;
-    for suffix in 0..1000 {
-        let stem = if suffix == 0 {
-            name.to_owned()
-        } else {
-            format!("{name}-{suffix}")
-        };
-        let path = if container {
-            folder.join(&stem).join("branch.md")
-        } else {
-            folder.join(format!("{stem}.md"))
-        };
-        let id = path.to_str().ok_or_else(invalid_move)?;
-        if locations.available(id, Some(&nodes[at].id))
-            && !is_taken(work, folder, &stem, container)?
-        {
-            return path
-                .into_os_string()
-                .into_string()
-                .map_err(|_| invalid_move());
-        }
-    }
-    Err(invalid_move())
-}
-
-/// Whether the folder (or the file) a moved branch would take is already there.
-fn is_taken(
-    work: &Directory,
-    folder: &Path,
-    stem: &str,
-    container: bool,
-) -> Result<bool, EngineError> {
-    let name = if container {
-        folder.join(stem)
-    } else {
-        folder.join(format!("{stem}.md"))
-    };
-    Ok(work.has_name(&name)?)
-}
-
 /// The order a branch that is not fixed takes after `previous` and before `ceiling`: the one it has while
 /// it still falls in place, else the next one.
 fn next_order_of(
@@ -542,7 +504,7 @@ fn rewrite(
         let path = PathBuf::from(&moved.id);
         let (before, existed) = read_node(work, moved)?;
         let source = checked_source(&before, moved, open)?;
-        let after = with_order(source, *order)
+        let after = with_order(&source, *order)
             .ok_or_else(invalid_move)?
             .into_bytes();
         let to = moves
@@ -574,21 +536,51 @@ fn carry(
     (from, to): (&str, &str),
     open: Option<(&str, &str)>,
 ) -> Result<(), EngineError> {
-    let path = PathBuf::from(from);
-    let before = work.read(&path)?;
-    if let Some(found) = nodes.iter().find(|candidate| candidate.id == from) {
-        checked_source(&before, found, open)?;
-    }
-    push_change(work, changes, path, to.into(), Some(before.clone()), before)
+    let before = match nodes.iter().find(|candidate| candidate.id == from) {
+        Some(node) => {
+            let (before, existed) = read_node(work, node)?;
+            // A group with no file of its own is wherever what it holds is.
+            if !existed {
+                return Ok(());
+            }
+            checked_source(&before, node, open)?;
+            before
+        }
+        // A text set aside, or the notes beside a plan: no branch of the tree, and hers all the same.
+        None => unlisted(work, from, open)?,
+    };
+    push_change(
+        work,
+        changes,
+        from.into(),
+        to.into(),
+        Some(before.clone()),
+        before,
+    )
 }
 
+/// What a file of a moved folder holds that the tree does not list, when the editor holds nothing older of it.
+fn unlisted(
+    work: &Directory,
+    id: &str,
+    open: Option<(&str, &str)>,
+) -> Result<Vec<u8>, EngineError> {
+    let bytes = work.read(Path::new(id))?;
+    if open.is_some_and(|(open_id, base)| open_id == id && hash(&bytes) != base) {
+        return Err(EngineError::ExternalEditConflict);
+    }
+    Ok(bytes)
+}
+
+/// What the file of `node` holds, when it still says what the tree read.
 pub(super) fn checked_source<'a>(
     before: &'a [u8],
     node: &Node,
     open: Option<(&str, &str)>,
-) -> Result<&'a str, EngineError> {
+) -> Result<Cow<'a, str>, EngineError> {
     let source = std::str::from_utf8(before).map_err(|_| invalid_move())?;
-    let info = read_branch_header(split(source).front).ok_or_else(invalid_move)?;
+    let source = with_its_type(source, node).ok_or_else(invalid_move)?;
+    let info = read_branch_header(split(&source).front).ok_or_else(invalid_move)?;
     if info.status != node.saved_status
         || info.order != node.order
         || info.level != node.stored_level
@@ -602,6 +594,18 @@ pub(super) fn checked_source<'a>(
         return Err(EngineError::ExternalEditConflict);
     }
     Ok(source)
+}
+
+/// The text of `node` saying the type it is read as, which one written before that type existed does not: what it was recognized by, its
+/// place among it, may be what changes.
+fn with_its_type<'a>(source: &'a str, node: &Node) -> Option<Cow<'a, str>> {
+    let says = read_branch_header(split(source).front)?.level;
+    match &node.level.legacy {
+        Some(older) if older.from == says => {
+            with_type(source, Some(&node.stored_level)).map(Cow::Owned)
+        }
+        _ => Some(source.into()),
+    }
 }
 
 /// A branch's file as it is on disk, and whether it is there: a group with no `branch.md` reads as the
@@ -649,21 +653,21 @@ pub(super) fn push_change(
     Ok(())
 }
 
-/// Carries one of the files kept under `.vivarium/<folder>/` for a branch over to its new identifier.
+/// Carries one record of a branch over to its new identifier.
 fn move_sidecar(
     work: &Directory,
     changes: &mut Vec<Change>,
-    folder: &str,
+    record: BranchRecord,
     from: &str,
     to: &str,
 ) -> Result<(), EngineError> {
-    let source = PathBuf::from(format!(".vivarium/{folder}/{from}.json"));
+    let source = record.of(from);
     match work.read(&source) {
         Ok(bytes) => push_change(
             work,
             changes,
             source,
-            format!(".vivarium/{folder}/{to}.json").into(),
+            record.of(to),
             Some(bytes.clone()),
             bytes,
         ),
@@ -672,8 +676,8 @@ fn move_sidecar(
     }
 }
 
-/// Keeps what hangs from a branch's identifier (its place in the locations, its comments, its
-/// dismissed mentions) attached to the branch where it now is.
+/// Keeps what hangs from a branch's identifier (its place in the locations, its records, what
+/// other records say of it and its pictures) attached to the branch where it now is.
 pub(super) fn move_metadata(
     work: &Directory,
     moves: &[(String, String)],
@@ -685,13 +689,11 @@ pub(super) fn move_metadata(
     }
     changes.push(locations.moved_all(moves)?);
     for (from, to) in moves {
-        for folder in ["leaves", "comment-anchors", "comment-decisions"] {
-            move_sidecar(work, changes, folder, from, to)?;
+        for &record in BranchRecord::ALL {
+            move_sidecar(work, changes, record, from, to)?;
         }
     }
-    if let Some(change) = crate::index::move_dismissals(work, moves)? {
-        changes.push(change);
-    }
+    changes.extend(renamed_records(work, moves)?);
     carry_pictures(work, moves, changes)
 }
 
@@ -721,6 +723,60 @@ fn carry_pictures(
         moved.push(one);
     }
     Ok(moved)
+}
+
+/// The records that name branches inside them, with the moved ones called by where they are now.
+fn renamed_records(work: &Directory, moves: &[(String, String)]) -> io::Result<Vec<Change>> {
+    let mut changes = Vec::new();
+    for path in branch_records::naming_branches() {
+        let before = match work.read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        // One that cannot be read stays as it is: it is never written over, and it does not keep a branch where it is.
+        let read = serde_json::from_slice::<Value>(&before).noted("work", "record-unreadable");
+        let Some(mut record) = read else { continue };
+        if !renamed(&mut record, moves) {
+            continue;
+        }
+        let mut after = serde_json::to_vec_pretty(&record)?;
+        after.push(b'\n');
+        changes.push(Change {
+            path,
+            before: Some(before),
+            after: Some(after),
+            permissions: None,
+        });
+    }
+    Ok(changes)
+}
+
+/// Says the new identifier wherever a value or a key is an old one. Whether it said any.
+fn renamed(value: &mut Value, moves: &[(String, String)]) -> bool {
+    let new = |old: &str| moves.iter().find(|(from, _)| from == old).map(|(_, to)| to);
+    match value {
+        Value::String(said) => new(said).is_some_and(|to| {
+            said.clone_from(to);
+            true
+        }),
+        Value::Array(values) => values
+            .iter_mut()
+            .fold(false, |found, value| renamed(value, moves) | found),
+        Value::Object(fields) => {
+            let mut found = false;
+            for (from, to) in moves {
+                if let Some(held) = fields.remove(from) {
+                    fields.insert(to.clone(), held);
+                    found = true;
+                }
+            }
+            fields
+                .values_mut()
+                .fold(found, |found, value| renamed(value, moves) | found)
+        }
+        _ => false,
+    }
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { resolvePath, textPieces } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { WorkStore } from '../../../state/work.store';
+import { resolvePath, textPieces } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { WorkStore } from '../../../state/writing/work.store';
 
 /** A text as the card says it: what it links opens. */
 @Component({

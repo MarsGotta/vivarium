@@ -6,8 +6,8 @@ use std::path::Path;
 
 use vivarium_core::{normalize_name, split};
 
-use crate::payload::RootType;
-use crate::roots::RootFill;
+use crate::kit::payload::RootType;
+use crate::roots::{FilledField, RootFill};
 use crate::store::Directory;
 use crate::tree::Node;
 
@@ -95,7 +95,7 @@ pub(crate) fn clean(kind: &RootType, mut fill: RootFill) -> RootFill {
         .filter_map(|field| {
             let found = fill.fields.iter().find(|given| given.key == field.key)?;
             let value = clean(&found.value);
-            (!value.is_empty()).then(|| crate::roots::FilledField {
+            (!value.is_empty()).then(|| FilledField {
                 key: field.key.clone(),
                 value,
             })
@@ -108,10 +108,11 @@ pub(crate) fn clean(kind: &RootType, mut fill: RootFill) -> RootFill {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kit;
     use crate::roots::FilledField;
 
     fn place() -> RootType {
-        crate::kit::default_kit()
+        kit::default_kit()
             .map(|kit| kit.root_types)
             .unwrap_or_default()
             .into_iter()

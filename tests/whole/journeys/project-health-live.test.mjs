@@ -1,7 +1,7 @@
 // gdd:project-health-live-1, project-health-live-2, project-health-live-3, project-health-live-4, project-health-live-5, project-health-live-6, project-health-live-7, project-health-live-8
 // Owner decision of 2026-12-11: the live checks and the fix buttons that Ajustes draws belong to v1.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchApp } from '../support/app.mjs';
@@ -10,6 +10,7 @@ import { fakeClaude } from '../support/claude-review.mjs';
 import { mentionSpace, openMentionApp } from '../support/mentions.mjs';
 import { DUPLICATE, MALFORMED, TONE, metricsFixture, openHealth as openPopover, openMetrics } from '../support/metrics.mjs';
 import { PART_2 } from '../support/paths.mjs';
+import { chooseFromRootMenu } from '../support/root-actions.mjs';
 import { installCodex } from '../support/settings.mjs';
 import { git, removeSpace, snapshot, snapshotDiff, splitBranch, text } from '../support/space.mjs';
 import { backToEditor, chooseFromSpaceMenu, eventually, page, pageOnce } from '../support/ui.mjs';
@@ -179,4 +180,54 @@ test('project-health-live-8 · an alias that is part of other names is said in p
   await press(browser, 'Quitarlo de Casa de los Calloway');
   await eventually(() => readFileSync(house, 'utf8'), (source) => !source.includes('- Calloway'), { message: 'the alias out of the house' });
   await eventually(() => health(browser), (shown) => !shown.includes(line), { message: 'the row to leave' });
+});
+
+test('project-health-live-9 · what she chooses in Salud and cannot be done is said there', async (t) => {
+  const { browser, space } = await metricsFixture(t, { problems: true });
+  const work = path.join(space, path.dirname(TONE));
+  await openPopover(browser);
+  const popover = () => browser.execute(() => document.querySelector('footer [role=region]')?.innerText.replace(/\s+/g, ' ') ?? '');
+  chmodSync(work, 0o555);
+  try {
+    await eventually(() => browser.execute(() => {
+      const button = [...document.querySelectorAll('footer [role=region] ki-button')].find((item) => item.textContent.trim() === 'Recuperar de una versión');
+      button?.click();
+      return Boolean(button);
+    }), Boolean, { message: '«Recuperar» in the popover' });
+    await eventually(popover, (shown) => shown.includes('No se ha podido arreglar. Nada ha cambiado.'), { message: 'the line that says it' });
+  } finally {
+    chmodSync(work, 0o755);
+  }
+  assert.ok(!existsSync(path.join(space, TONE)));
+});
+
+test('project-health-live-10 · a root that Salud wrote is deleted from the list without being refused', async (t) => {
+  const { browser, space } = await metricsFixture(t, { problems: true });
+  const iris = path.join(space, DUPLICATE);
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await openPopover(browser);
+  for (const label of ['Elegir', 'Dejarlo en Nora Vance']) {
+    await eventually(() => browser.execute((wanted) => {
+      const button = [...document.querySelectorAll('footer [role=region] ki-button')].find((item) => item.textContent.trim() === wanted);
+      button?.click();
+      return Boolean(button);
+    }, label), Boolean, { message: `«${label}» in the popover` });
+  }
+  await eventually(() => readFileSync(iris, 'utf8'), (source) => !source.includes('- NORA'), { message: 'the alias out of Iris' });
+  await browser.execute(() => document.querySelector('footer [popover]').hidePopover());
+  await chooseFromRootMenu(browser, 'Iris Calloway', 'Eliminar…');
+  await eventually(() => page(browser, 'find', 'Eliminar', 'dialog'), (hits) => hits.length > 0, { message: 'the question' });
+  await page(browser, 'click', 'Eliminar', 'dialog');
+  await eventually(() => existsSync(iris), (there) => !there, { message: 'the root deleted at the first try', timeout: 10_000 });
+});
+
+test('«Abrir» on a finding of a root brings the work’s window to that root', async (t) => {
+  const { browser, space } = await metricsFixture(t);
+  const compass = 'tidewater/roots/objects/compass.md';
+  // A link by reference is one the health cannot rewrite, so its finding offers the root itself.
+  writeFileSync(path.join(space, compass), text(space, compass) + '\nEra de [Alguien][falta].\n\n[falta]: no-existe.md\n');
+  const main = await openHealth(browser);
+  await press(browser, 'Abrir');
+  await browser.switchToWindow(main);
+  await eventually(() => browser.execute(() => document.querySelector('vv-root-head')?.innerText ?? ''), (shown) => shown.includes('La brújula'), { message: 'the root of the finding' });
 });

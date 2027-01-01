@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, inject, input, output, signal } from '@angular/core';
 import { es } from '../../../copy/es';
 import type { OutlineView } from '../../../engine/bindings';
-import { WorkStore } from '../../../state/work.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { OutlineHead } from './outline-head';
 import { OutlineLanes } from './outline-lanes';
 import { OutlineLinesLegend } from './outline-lines-legend';
@@ -50,5 +50,5 @@ export class OutlineRecorrido {
   readonly board = output<void>();
   protected readonly label = es.outlineViews.recorridoLabel;
   protected readonly threading = signal(false);
-  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly narrative = inject(OpenWorkStore).narrative;
 }

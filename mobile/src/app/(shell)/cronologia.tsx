@@ -1,6 +1,6 @@
-import { ChronologyScreen } from '../../screens/Chronology';
-import { roots as copy, tabs } from '../../model/copy';
-import { ReadFrame } from '../../screens/ReadFrame';
+import { ChronologyScreen } from '../../features/story/Chronology';
+import { roots as copy, tabs } from '../../copy/copy';
+import { ReadFrame } from '../../features/roots/ReadFrame';
 import { ListGaps } from '../../ui/skeletons';
 
 export default function Screen() {

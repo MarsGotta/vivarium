@@ -6,3 +6,6 @@ export { WhereWeAreView } from './where/where-we-are-view';
 export { PrepareForView } from './prepare-for-view';
 export { ParagraphProposalCard } from './paragraph-proposal-card';
 export { GuideChecklist } from './guide-parts';
+export { DrawnViews } from './drawn';
+export { RichView } from './drawn/rich-view';
+export { OutlineStructureView } from './outline';

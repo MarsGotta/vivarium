@@ -168,7 +168,6 @@ fn it_creates_a_root_of_the_kit_as_a_file_of_its_own() -> Tested {
         "tidewater".to_owned(),
         "Character".to_owned(),
         "Bruno".to_owned(),
-        "2026-12-22".to_owned(),
     )?)?;
     let id = made["summary"]["id"].as_str().ok_or("no id")?;
     assert_eq!(made["summary"]["name"], "Bruno");

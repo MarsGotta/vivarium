@@ -1,12 +1,11 @@
-.box { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
-input, textarea { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-paper); color: var(--vv-ink); font: inherit; font-size: calc(13px * var(--vv-text-scale, 1)); }
-textarea { resize: vertical; font-family: var(--vv-font-prose); font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(24px * var(--vv-text-scale, 1)); }
-input:focus-visible, textarea:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 1px; }
-ul { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
-li button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--vv-ink); font: inherit; font-family: var(--vv-font-prose); font-size: 14px; line-height: 21px; text-align: left; cursor: pointer; }
-li button:hover { background: var(--vv-moss-tint); }
-li small { flex: none; font-family: var(--ki-font-family, inherit); }
-.search { position: relative; display: block; }
-.search ki-icon { position: absolute; left: 10px; top: 50%; width: 14px; height: 14px; translate: 0 -50%; color: var(--vv-ink-3); }
-.search input { padding-left: 30px; }
+/* The card is the shared one of the boards (`.vv-ar`), as wide as the column it opens in. */
+.vv-ar { width: 100%; }
+.close { margin-left: auto; }
+.vv-ar-s input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; }
+.vv-ar-l { max-height: 240px; overflow-y: auto; }
+.vv-ar-i { flex: none; width: 100%; min-height: 44px; padding-block: var(--vv-s1); cursor: pointer; }
+.vv-ar-i span { font-family: var(--vv-font-prose); font-size: 14px; }
+.vv-ar-i small { flex: none; }
+textarea { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-paper); color: var(--vv-ink); resize: vertical; font-family: var(--vv-font-prose); font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(24px * var(--vv-text-scale, 1)); }
+textarea:focus-visible { outline: 2px solid var(--vv-moss); outline-offset: 1px; }
 ki-button { align-self: flex-start; }

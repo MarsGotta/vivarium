@@ -4,23 +4,23 @@ import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import type { ChatController } from '../src/review/use-chat';
+import type { ChatController } from '../src/features/team/use-chat';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 
 const PART = 'branches/ep4-the-storm/ch-07-iris/part-1.md';
 const mockUseChat = jest.fn();
-const controller = { standing: 'ready', conversations: [], current: null, trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(), stop: jest.fn(), pick: jest.fn(), running: false, conversationId: null } as unknown as ChatController;
+const controller = { standing: 'ready', conversations: [], queued: [], current: null, trouble: null, deciding: null, lost: false, load: jest.fn(async () => undefined), send: jest.fn(async () => true), decide: jest.fn(), stop: jest.fn(), pick: jest.fn(), running: false, conversationId: null } as unknown as ChatController;
 
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn() } }));
-jest.mock('../src/review/use-chat', () => ({ useChat: (...args: unknown[]) => mockUseChat(...args) }));
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: {} }) }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ queue: [], client: null, refresh: jest.fn(), standing: 'ready' }) }));
+jest.mock('../src/features/team/use-chat', () => ({ useChat: (...args: unknown[]) => mockUseChat(...args) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: {} }) }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ queue: [], client: null, refresh: jest.fn(), standing: 'ready' }) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
 }));
 
-const { RootChat } = require('../src/screens/RootChat') as typeof import('../src/screens/RootChat');
+const { RootChat } = require('../src/features/roots/RootChat') as typeof import('../src/features/roots/RootChat');
 
 describe('the chat a root’s page opens', () => {
   it('is the part’s chat, told the root is open, with the desktop’s words for the root and no draft to ask for', () => {

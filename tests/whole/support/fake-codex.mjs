@@ -7,6 +7,8 @@ import { createInterface } from 'node:readline';
 
 const file = (name) => new URL(name, import.meta.url);
 const args = process.argv.slice(2);
+// No test lasts this long: one still here was left alone, and nobody will tell it to go on.
+setTimeout(() => process.exit(1), 600_000).unref();
 const PACK_TASKS = { draft: 'write', chat: 'chat', review: 'review' };
 const state = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))).state : 'connected';
 const config = existsSync(file('codex.json')) ? JSON.parse(readFileSync(file('codex.json'))) : {};

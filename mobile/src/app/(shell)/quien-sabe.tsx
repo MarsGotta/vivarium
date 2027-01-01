@@ -1,8 +1,8 @@
 import { discoveries } from '@ui/copy/discoveries';
 
-import { tabs } from '../../model/copy';
-import { DiscoveriesScreen } from '../../screens/Discoveries';
-import { ReadFrame } from '../../screens/ReadFrame';
+import { tabs } from '../../copy/copy';
+import { DiscoveriesScreen } from '../../features/story/discoveries/Discoveries';
+import { ReadFrame } from '../../features/roots/ReadFrame';
 import { ListGaps } from '../../ui/skeletons';
 
 export default function Screen() {

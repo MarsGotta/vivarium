@@ -2,9 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { KiProgress } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { SeasonStop, WhereWeAreView } from '../../../engine/bindings';
-import { type Unit, forecastLine, monthLine, progressLabel, publishedLine, seasonMeta, weekLine } from '../../../rules/where-we-are';
-import { documentName } from '../../../rules/outline-views';
-import { WorkStore } from '../../../state/work.store';
+import { type Unit, forecastLine, monthLine, progressLabel, publishedLine, seasonMeta, weekLine } from '../../../rules/documents/where-we-are';
+import { documentName } from '../../../rules/documents/outline-views';
+import { WorkStore } from '../../../state/writing/work.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 
 /** How a stop of the run is drawn: full when it is out, a ring when it is the one being written, empty when it is to come. */
 const SHAPES = { published: 'pub', current: 'bor', ahead: 'no' } as const;
@@ -26,12 +27,13 @@ export class WhereSeason {
   readonly heading = input('');
   readonly unit = input.required<Unit>();
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.whereView;
   /** «Abrir la escaleta», or the name the kit or the author gives the work's outline (P19). */
   protected readonly openOutlineLabel = computed(() => {
-    const name = documentName(this.work.work()?.documents, 'outline');
+    const name = documentName(this.openWork.work()?.documents, 'outline');
     if (name === this.copy.indexName) return this.copy.openIndex;
-    return name === es.documents.outline ? this.copy.openOutline : fill(this.copy.openNamedOutline, { name });
+    return name === es.documents.outline ? this.copy.openOutline : fill(this.copy.openNamed, { name });
   });
 
   protected readonly meta = computed(() => {

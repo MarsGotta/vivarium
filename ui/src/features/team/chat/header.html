@@ -1,0 +1,13 @@
+@if (folded()) {
+  <ki-icon-button class="unfold" variant="quaternary" [size]="size()" [label]="copy.whole.unfold" [attr.title]="copy.whole.unfold" (click)="unfolded.emit()"><ki-icon name="panel-left" /></ki-icon-button>
+}
+<span class="title" [attr.title]="title()">{{ title() }}</span>
+<vv-conversation-pick class="pick-place" />
+<span class="tools">
+  <ki-icon-button id="chat-memory" variant="quaternary" [size]="size()" [label]="memoryLabel" [attr.title]="memoryLabel" (click)="chat.memoryOpen.set(true)"><ki-icon name="brain" /></ki-icon-button>
+  <ki-icon-button id="chat-tray" variant="quaternary" [size]="size()" [label]="trayLabel" [attr.title]="trayLabel" (click)="openTray()"><ki-icon name="list-checks" /></ki-icon-button>
+  <vv-chat-model [chip]="narrow()" />
+  <ki-tooltip [label]="copy.whole.openTip" placement="bottom">
+    <ki-icon-button id="chat-enlarge" variant="quaternary" [size]="size()" [label]="copy.whole.open" (click)="shell.run('chat')"><ki-icon name="maximize-2" /></ki-icon-button>
+  </ki-tooltip>
+</span>

@@ -3,10 +3,10 @@
 import { AppState } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 
-import { HubProvider, useHub } from '../src/lib/hub-context';
-import { notifySaved } from '../src/lib/sync-events';
-import { SyncProvider } from '../src/lib/sync-context';
-import { AFTER_SAVE_MS, NO_SYNC, RETRY_MS } from '../src/model/sync';
+import { HubProvider, useHub } from '../src/features/phone/hub-context';
+import { notifySaved } from '../src/space/sync-events';
+import { SyncProvider } from '../src/features/phone/sync-context';
+import { AFTER_SAVE_MS, NO_SYNC, RETRY_MS } from '../src/features/phone/sync';
 
 type Answer = 'there' | 'away';
 let mockAnswer: Answer = 'there';
@@ -23,20 +23,20 @@ jest.mock('vivarium-bridge', () => ({
   pairWithMac: () => Promise.resolve({ name: 'El nuevo', fingerprint: 'new', port: 2, addresses: ['10.0.0.2'], via: '10.0.0.2' }),
 }));
 jest.mock('expo-device', () => ({ deviceName: 'iPhone de prueba' }));
-jest.mock('../src/lib/discovery', () => ({ discoverMac: () => Promise.resolve([]) }));
-jest.mock('../src/lib/keep', () => ({
+jest.mock('../src/features/phone/discovery', () => ({ discoverMac: () => Promise.resolve([]) }));
+jest.mock('../src/features/phone/keep', () => ({
   readMac: () => Promise.resolve(OLD),
   readKeys: () => Promise.resolve({ keyDer: '', certificateDer: '', fingerprint: 'me' }),
   keepKeys: () => Promise.resolve(),
   keepMac: (mac: { fingerprint: string }) => Promise.resolve(void mockKept.push(mac)),
 }));
-jest.mock('../src/model/link', () => ({ ...jest.requireActual<object>('../src/model/link'), parsePairingCode: () => ({ ok: true }) }));
+jest.mock('../src/features/phone/link', () => ({ ...jest.requireActual<object>('../src/features/phone/link'), parsePairingCode: () => ({ ok: true }) }));
 const mockSpace = {
   linkedSpace: () => 'a',
   syncState: () => JSON.stringify({ ...NO_SYNC, based: true }),
   syncWithMac: () => mockSync(),
 };
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: { works: [{ id: 'faro' }] }, reload: () => undefined, arrivals: 0 }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockSpace, reading: { works: [{ id: 'faro' }] }, reload: () => undefined, arrivals: 0 }) }));
 
 const said = { name: 'Mac', via: '10.0.0.1', known: true, claude: true, codex: true, space: 'a' };
 let hub: ReturnType<typeof useHub>;

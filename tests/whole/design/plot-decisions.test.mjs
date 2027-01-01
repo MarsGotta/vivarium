@@ -8,6 +8,7 @@ import { checkContrast } from '../support/contrast.mjs';
 import { sizeViewport } from '../support/design-page.mjs';
 import { pressReview, waitForResult } from '../support/norm.mjs';
 import { decisionText, inDecisions, openDecision } from '../support/plot-decisions.mjs';
+import { brokenWords } from '../support/same-measures.mjs';
 import { eventually, openBranch, page } from '../support/ui.mjs';
 
 /** The look of the card whose first line `selector` finds, as the card of «Ris» is measured on the canvas. */
@@ -22,6 +23,12 @@ function measureCard(match) {
     text: [text.fontSize, text.lineHeight, text.color],
     button: [button.getAttribute('variant'), button.getAttribute('size')],
   };
+}
+
+/** The lines under the names and under the values of the open entry, and those of the fields vivarium.css draws: one for each field. */
+function measureFields() {
+  const under = (name) => [...new Set([...document.querySelectorAll(`main .vv-side .fields ${name}`)].filter((item) => item.checkVisibility()).map((item) => getComputedStyle(item).borderBottomWidth))];
+  return { names: under('dt'), values: under('dd') };
 }
 
 function measurePlace() {
@@ -51,7 +58,21 @@ for (const [appearance, artboard] of [['light', 'Comprobar'], ['dark', 'OscuroCo
       await eventually(() => decisionText(browser), (words) => words.includes('Dónde sigue contándose'), { message: "the decision's page" });
       const [surface, line, width, radius] = await browser.execute(measurePlace);
       assert.deepEqual([surface, line, width, radius], [drawn.surface[0], drawn.surface[1], drawn.surface[2], drawn.surface[3]]);
+      assert.deepEqual(await browser.execute(measureFields), { names: ['0px'], values: ['1px', '0px'] }, 'no line stands between a name and its value, and the last has that of the section that follows');
       await checkContrast(browser, 'Decisión', ['Dónde sigue contándose lo anterior', 'Hay 4 lugares que siguen contando lo anterior.', 'Escaleta']);
     }, { appearance });
   });
+
+  test(`decisions-11 · with no AI the form of a decision has no empty band before where it is still told, and nothing there is broken in two lines, in ${appearance}`, () =>
+    inDecisions(async ({ browser }) => {
+      await sizeViewport(browser, 1440, 900);
+      await openDecision(browser);
+      await eventually(() => browser.execute(() => document.querySelector('vv-root-decision .vv-ai-tag') !== null), Boolean, { message: '«Sin IA» beside the button' });
+      const apart = await browser.execute(() => {
+        const [fields, section] = ['.fields', 'vv-root-decision .decision'].map((selector) => document.querySelector(`main .vv-side ${selector}`).getBoundingClientRect());
+        return Math.round(section.top - fields.bottom);
+      });
+      assert.equal(apart, 36);
+      assert.deepEqual(await browser.execute(brokenWords, 'vv-root-decision :is(h2, .propose ki-button, .propose .vv-ai-tag)'), []);
+    }, { appearance, state: 'missing' }));
 }

@@ -8,8 +8,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { VoiceView } from '@engine/bindings';
 
-import { fieldEdits, fieldText } from '../src/model/voice';
-import { Voice } from '../src/screens/Voice';
+import { watchWrites } from '../src/space/space-writes';
+import { fieldEdits, fieldText } from '../src/features/voice/voice-model';
+import { Voice } from '../src/features/voice/Voice';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import voiceJson from './payloads/voice.json';
 
@@ -23,12 +24,16 @@ const mockSpace = {
   voiceSentences: jest.fn(() => JSON.stringify([{ workId: 'tidewater', branchId: 'b', label: '8 (II)', text: 'La barca golpeaba.' }])),
 };
 const mockClient = { ask: jest.fn(), submit: jest.fn(), discard: jest.fn() };
-const mockSyncNow = jest.fn();
+/** Told of each change that was written: it goes to the Mac. */
+const mockWrote = jest.fn();
+const mockWatched = watchWrites(mockSpace, mockWrote);
 let mockStanding = 'ready';
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: mockSpace, reload: jest.fn() }) }));
-jest.mock('../src/lib/use-sync', () => ({ useSync: () => ({ now: mockSyncNow }) }));
-jest.mock('../src/lib/use-work', () => ({ useWork: () => ({ work: { id: 'tidewater', title: 'Tidewater' } }) }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ standing: mockStanding, client: mockClient, queue: [], refresh: jest.fn(), onSent: () => () => undefined }) }));
+jest.mock('expo-file-system', () => require('../jest/files-fake').files);
+jest.mock('../src/platform/record', () => ({ gaveUp: () => undefined }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: mockWatched }) }));
+jest.mock('../src/features/phone/use-sync', () => ({ useSync: () => ({ now: jest.fn() }) }));
+jest.mock('../src/space/use-work', () => ({ useWork: () => ({ work: { id: 'tidewater', title: 'Tidewater' } }) }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ standing: mockStanding, client: mockClient, queue: [], refresh: jest.fn(), onSent: () => () => undefined }) }));
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { navigate: jest.fn(), push: jest.fn(), back: jest.fn(), canGoBack: () => true }, useLocalSearchParams: () => ({}) }));
 let mockWidth = 393;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -100,6 +105,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockView = base;
+  (require('../jest/files-fake') as typeof import('../jest/files-fake')).disk.clear();
   mockStanding = 'ready';
   mockClient.ask.mockResolvedValue({ kind: 'away' });
 });
@@ -114,7 +120,7 @@ describe('E77: a trait', () => {
     await press('trait-narrative-0');
     await press('trait-change');
     expect(actions()).toEqual([{ type: 'markTrait', at: { index: 0, stamp: first.stamp }, change: true }]);
-    expect(mockSyncNow).toHaveBeenCalledWith('saved');
+    expect(mockWrote).toHaveBeenCalledTimes(1);
     expect(found('save-voice')).toHaveLength(0);
   });
 
@@ -183,6 +189,67 @@ describe('E77: a trait', () => {
   });
 });
 
+describe('a text of her voice that cannot be written', () => {
+  const full = (): string => {
+    throw new Error('no space left on device');
+  };
+  const typed = 'Nunca sabe más que ella.';
+
+  it('is not told as changed from outside, and is there to be written when she comes back to it', async () => {
+    await render();
+    await press('trait-narrative-0');
+    mockSpace.changeVoice.mockImplementationOnce(full).mockImplementationOnce(full);
+    await write('trait-how', typed);
+    expect(words()).not.toContain('Este texto ha cambiado');
+    expect(field('trait-how').props.value).toBe(typed);
+    await press('nav-back');
+    mockSpace.changeVoice.mockClear();
+    await press('trait-narrative-0');
+    expect(field('trait-how').props.value).toBe(typed);
+    await act(async () => jest.advanceTimersByTime(800));
+    expect(actions()).toEqual([
+      { type: 'writeTrait', at: { index: 0, stamp: first.stamp }, whenNot: false, was: first.how, edits: fieldEdits(first.howBlocks, typed) },
+    ]);
+  });
+
+  it('does not go over what the file says by then until she writes again', async () => {
+    await render();
+    await press('trait-narrative-0');
+    mockSpace.changeVoice.mockImplementationOnce(full).mockImplementationOnce(full);
+    await write('trait-how', typed);
+    await press('nav-back');
+    const changed = { ...first, how: 'Otra cosa.' };
+    mockView = { ...base, kinds: base.kinds.map((kind, at) => (at === 0 ? { ...kind, items: [changed, ...kind.items.slice(1)] } : kind)) };
+    mockSpace.changeVoice.mockClear();
+    // The app is opened again, and reads what the files say by then.
+    act(() => tree.unmount());
+    await render();
+    await press('trait-narrative-0');
+    expect(field('trait-how').props.value).toBe(typed);
+    expect(words()).toContain('Ahora dice: «Otra cosa.»');
+    await act(async () => jest.advanceTimersByTime(800));
+    await press('nav-back');
+    expect(mockSpace.changeVoice).not.toHaveBeenCalled();
+  });
+});
+
+describe('a pasted passage', () => {
+  it('stays in its sheet when it cannot be saved, and is added on the next press', async () => {
+    await render();
+    await press('trait-narrative-0');
+    await press('trait-add-passage');
+    await act(async () => field('passage-paste').props.onChangeText('La campana sonó una sola vez.'));
+    mockSpace.changeVoice.mockImplementationOnce(() => {
+      throw new Error('disk');
+    });
+    await press('passage-add');
+    expect(field('passage-paste').props.value).toBe('La campana sonó una sola vez.');
+    await press('passage-add');
+    expect(actions().at(-1)).toMatchObject({ type: 'addExample', example: { text: 'La campana sonó una sola vez.' } });
+    expect(found('passage-paste')).toHaveLength(0);
+  });
+});
+
 describe('the ideal voice', () => {
   it('keeps what she declares and the note on a passage', async () => {
     await render();
@@ -190,6 +257,26 @@ describe('the ideal voice', () => {
     await write('declared-narrative', 'Seca y cercana.');
     await write('passage-note', 'El gesto carga la frase.');
     expect(actions().map((action) => action.type)).toEqual(['declare', 'setNote']);
+  });
+
+  it('shows the passage marked last first, and names each by its place in the file', async () => {
+    const [first] = base.kinds;
+    const marked = (date: string, text: string) => ({ date, text, place: '8 (II)', note: '', own: false, at: null });
+    mockView = { ...base, kinds: [{ ...first!, passages: [marked('2026-12-02', 'La marcada antes.'), marked('2026-12-13', 'La marcada después.')] }] } as unknown as VoiceView;
+    await render();
+    await press('seg-ideal');
+    const shown = tree.root.findAll((node) => typeof node.type === 'string' && /^La marcada/.test([node.props.children].join(''))).map((node) => [node.props.children].join(''));
+    expect(shown).toEqual(['La marcada después.', 'La marcada antes.']);
+    await press('passage-remove');
+    expect(actions()).toEqual([{ type: 'removePassage', index: 1, text: 'La marcada después.' }]);
+  });
+
+  it('says no count of the passages when there is none', async () => {
+    const [first] = base.kinds;
+    mockView = { ...base, kinds: [{ ...first!, passages: [] }] };
+    await render();
+    await press('seg-ideal');
+    expect(words()).not.toContain('0 pasajes');
   });
 });
 

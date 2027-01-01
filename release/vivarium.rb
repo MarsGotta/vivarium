@@ -21,6 +21,7 @@ cask "vivarium" do
   zap trash: [
     "~/Library/Application Support/app.vivarium.desktop",
     "~/Library/Caches/app.vivarium.desktop",
+    "~/Library/Logs/Vivarium",
     "~/Library/Preferences/app.vivarium.desktop.plist",
     "~/Library/Saved Application State/app.vivarium.desktop.savedState",
     "~/Library/WebKit/app.vivarium.desktop",

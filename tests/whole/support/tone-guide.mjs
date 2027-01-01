@@ -238,7 +238,7 @@ export function toneGuideHelpers() {
         quote: text(guide.querySelector('.dg-quote .dg-q')),
         who: text(guide.querySelector('.dg-quote .who')),
         checklist: visible(guide, '.dg-check li').map((li) => ({ text: text(li.querySelector('div')), checked: li.querySelector('input').checked })),
-        history: visible(guide, '.dg-hist li').map((li) => ({ title: norm(li.querySelector('i + div')?.firstChild?.textContent), state: text(li.querySelector('small')), when: text(li.querySelector('.vv-meta')), done: li.querySelector('i').hasAttribute('data-done') })),
+        history: visible(guide, '.dg-hist li').map((li) => ({ title: norm(li.querySelector('small')?.parentElement.firstChild.textContent), state: text(li.querySelector('small')), when: text(li.querySelector('.vv-meta')), done: li.querySelector('i').hasAttribute('data-done') })),
         notes: visible(guide, 'vv-doc-notes .note').map(text),
         sections: visible(guide, 'h2.vv-doc-h2').map(text),
       };

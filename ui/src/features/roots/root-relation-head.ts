@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, effect, inject, resource, signal, viewChild } from '@angular/core';
 import { es } from '../../copy/es';
 import { Engine } from '../../engine/engine.service';
-import { initials } from '../../rules/connections';
+import { initials } from '../../rules/names';
 import { MediaImage } from '../../shared/media-image';
-import { RootStore } from '../../state/root.store';
-import { WorkStore } from '../../state/work.store';
-import { relationSince } from '../../rules/root-page';
-import { RootPageStore } from '../../state/root-page.store';
+import { RootStore } from '../../state/roots/root.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
+import { relationSince } from '../../rules/roots/root-page';
+import { RootPageStore } from '../../state/roots/root-page.store';
 
-/** The two people a relationship joins, by a line with its label (PropRelacion): each one opens its own root. */
+/** The two people a relationship joins, by a line with its label (Relacion): each one opens its own root. */
 @Component({
   selector: 'vv-root-relation-head',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,12 +52,13 @@ import { RootPageStore } from '../../state/root-page.store';
 export class RootRelationHead {
   protected readonly roots = inject(RootStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly engine = inject(Engine);
   protected readonly initials = initials;
   protected readonly copy = es.roots;
   private readonly report = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       const view = this.roots.view();
       return work && view ? { work, root: view.summary.id, revision: view.revision } : undefined;
     },

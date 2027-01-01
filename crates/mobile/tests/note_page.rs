@@ -83,6 +83,23 @@ fn a_note_is_written_saved_and_taken_out_through_the_bridge() -> Tested {
 }
 
 #[test]
+fn a_note_is_not_chosen_over_while_no_version_can_be_made_of_it() -> Tested {
+    let (dir, space) = opened()?;
+    let (id, read) = made_note(&space)?;
+    let first = read["entry"]["revision"].clone();
+    let keep = || space.keep_both_notes(WORK.to_owned(), id.clone(), draft(&read, &first, "Ocho."));
+
+    // A join of her own left half done in the folder: git takes no version until it is over.
+    fs::write(dir.path().join(".git/MERGE_HEAD"), "")?;
+    assert!(keep().is_err(), "what she wrote is in no version");
+
+    // Where the space keeps none, none is owed: she chooses, as with the text of a part.
+    fs::remove_dir_all(dir.path().join(".git"))?;
+    keep()?;
+    Ok(())
+}
+
+#[test]
 fn a_conversation_the_mac_told_is_kept_as_a_note_and_taken_back() -> Tested {
     let (_dir, space) = opened()?;
     let turn = |question: &str, answer: &str| {

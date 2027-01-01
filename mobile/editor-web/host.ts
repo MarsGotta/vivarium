@@ -5,8 +5,9 @@ import { actOnBlock, heldBlock, watchHold } from './blocks';
 import { PHONE_DRAWERS } from './drawn';
 import { showFound } from './found';
 import { versionScreen } from './versions';
+import { es } from '../../ui/src/copy/es';
 import { ProseEditor } from '../../ui/src/editor/prose-editor';
-import { MentionLedger } from '../../ui/src/rules/mention-ledger';
+import { MentionLedger } from '../../ui/src/rules/writing/mention-ledger';
 import { applyText } from '../../ui/src/rules/text';
 import type { PositionedParagraph } from '../../ui/src/editor/spelling-marks';
 import type { NormSlip, SpellingRange } from '../../ui/src/engine/bindings';
@@ -30,8 +31,10 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** The paragraphs the last spelling request collected, with where each sits: the answer is drawn against them. */
   const collected: Collected = { token: 0, version: 0, seen: -1, paragraphs: [], underlined: true };
+  /** The number of the text the page has. */
+  let text = 0;
   const send = (request: number | null): void => {
-    post({ type: 'edits', request, edits: editor.edits(), typed: editor.typedCount(), review: editor.reviewEdits() });
+    post({ type: 'edits', text, request, edits: editor.edits(), typed: editor.typedCount(), review: editor.proposals.review() });
   };
   let selected = false;
   /** What the text is to its work, as the screen says; a note and a document are no part. */
@@ -39,8 +42,8 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
   let editable = true;
   const editor: ProseEditor = new ProseEditor({
     element,
-    label: 'Texto de la parte',
-    placeholder: 'Escribe aquí…',
+    label: es.editor.label,
+    placeholder: es.docViews.editorPlaceholder,
     drawers: PHONE_DRAWERS,
     part: () => release.part,
     textOnly: () => release.textOnly,
@@ -54,7 +57,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
       }, pause);
     },
     onSelection: () => {
-      const words = editor.commentSelection() !== null;
+      const words = editor.comments.selection() !== null;
       if (words !== selected) post({ type: 'selected', words });
       selected = words;
     },
@@ -90,11 +93,17 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           if (timer !== null) clearTimeout(timer);
           timer = null;
           editor.load(message.blocks, message.verse);
+          if (message.over) editor.renumber(message.over);
+          text = message.text;
           post({ type: 'loaded', blocks: message.blocks.length });
           break;
         case 'follow':
           editor.followOutside(message.blocks);
+          text = message.text;
           post({ type: 'loaded', blocks: message.blocks.length });
+          break;
+        case 'renumber':
+          editor.renumber(message.blocks);
           break;
         case 'request':
           if (timer !== null) clearTimeout(timer);
@@ -122,10 +131,10 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           break;
         case 'bold':
         case 'italic':
-          editor.toggleMark(message.type);
+          editor.writing.toggleMark(message.type);
           break;
         case 'insert':
-          editor.insertDictation(message.text);
+          editor.writing.dictation(message.text);
           break;
         case 'release':
           Object.assign(release, { part: message.part, textOnly: message.textOnly, dash: message.dash });
@@ -136,16 +145,16 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           actOnBlock(editor, message.act, message.index, release.textOnly);
           break;
         case 'block':
-          editor.insertChosen(message.id, NO_HOOKS);
+          editor.writing.block(message.id, NO_HOOKS);
           break;
         case 'quote':
-          editor.insertQuote(message.words, message.source, message.href);
+          editor.writing.quote(message.words, message.source, message.href);
           break;
         case 'elsewhere':
           sayElsewhere(dom, message.names, message.words);
           break;
         case 'link':
-          editor.insertLink(message.label, message.href);
+          editor.writing.link(message.label, message.href);
           break;
         case 'typeAtEnd':
           typeAtEnd(editor, message.index, message.text);
@@ -154,32 +163,32 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           selectText(editor, message.index, message.from, message.to);
           break;
         case 'comments':
-          editor.showComments(message.cards, message.active);
+          editor.comments.show(message.cards, message.active);
           break;
         case 'activate':
-          editor.activateComment(message.id);
+          editor.comments.activate(message.id);
           if (message.reveal && message.id) dom.querySelector(`[data-comment-id="${message.id}"]`)?.scrollIntoView({ block: 'center' });
           break;
         case 'applyComment':
-          editor.applyCommentBlocks(message.blocks, message.ranges, message.before, message.after);
+          editor.proposals.apply(message.blocks, message.ranges, message.before, message.after);
           break;
         case 'mentions': {
           // The engine looked at every block, so the ledger starts again and draws all of the links.
           const ledger = new MentionLedger();
-          const plan = ledger.plan(editor.mentionBlocks());
+          const plan = ledger.plan(editor.mentions.blocks());
           ledger.apply(plan, message.marks);
-          editor.showMentions(ledger.all());
+          editor.mentions.show(ledger.all());
           break;
         }
         case 'norm':
-          editor.markNorm(message.slips, message.current);
+          editor.norm.mark(message.slips, message.current);
           break;
         case 'applyNorm':
-          editor.clearNorm();
-          editor.applyNormFix(message.slips, message.words);
+          editor.norm.clear();
+          editor.norm.applyFix(message.slips, message.words);
           break;
         case 'unknownNames':
-          editor.showUnknownNames(message.words);
+          editor.spelling.showUnknownNames(message.words);
           break;
         case 'found':
           showFound(dom, message.mark);
@@ -189,7 +198,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           else if (!editor.showVersions(message.places, versionScreen(message.words, (choice) => post({ type: 'version', choice })))) post({ type: 'version', choice: 'refused' });
           break;
         case 'spellGo': {
-          const target = editor.revealSpelled(message.index);
+          const target = editor.spelling.reveal(message.index);
           if (target) post({ type: 'spellMenu', target });
           break;
         }
@@ -198,7 +207,7 @@ export function createEditorHost(element: HTMLElement, post: (message: FromEdito
           break;
       }
     } catch (error) {
-      post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+      post({ type: 'error', request: 'request' in message ? message.request : null, message: error instanceof Error ? error.message : String(error) });
     }
   };
 
@@ -235,21 +244,21 @@ interface Collected {
 function answerOf(editor: ProseEditor, question: Question, collected: Collected): Answer {
   switch (question.kind) {
     case 'selection': {
-      const selection = editor.commentSelection();
+      const selection = editor.comments.selection();
       return { kind: 'selection', selection: selection ? { ranges: selection.ranges, quote: selection.quote } : null };
     }
     case 'mentionBlocks':
-      return { kind: 'mentionBlocks', blocks: editor.mentionBlocks() };
+      return { kind: 'mentionBlocks', blocks: editor.mentions.blocks() };
     case 'normSteps':
       return { kind: 'normSteps', ...normSteps(editor, question.slips, question.guesses) };
     case 'passage':
-      return { kind: 'passage', ranges: editor.reviewSelection() };
+      return { kind: 'passage', ranges: editor.selection.forReview() };
     case 'normPlacements':
-      return { kind: 'normPlacements', placements: editor.normCommentPlacements(question.slips) };
+      return { kind: 'normPlacements', placements: editor.norm.commentPlacements(question.slips) };
     case 'review':
-      return { kind: 'review', review: editor.reviewEdits(), paragraphs: editor.mentionBlocks().length };
+      return { kind: 'review', review: editor.proposals.review(), paragraphs: editor.mentions.blocks().length };
     case 'spellParagraphs': {
-      const { whole, paragraphs } = editor.spellingParagraphs(question.whole);
+      const { whole, paragraphs } = editor.spelling.paragraphs(question.whole);
       collected.token += 1;
       collected.seen = collected.version;
       collected.paragraphs = paragraphs;
@@ -257,33 +266,33 @@ function answerOf(editor: ProseEditor, question: Question, collected: Collected)
     }
     case 'spellShow': {
       // An answer to an older collection describes text that has moved on: it draws nothing.
-      if (question.token !== collected.token || collected.seen !== collected.version) return { kind: 'spellShow', drawn: false, count: editor.spellingWords().length, words: editor.spellingWords() };
+      if (question.token !== collected.token || collected.seen !== collected.version) return { kind: 'spellShow', drawn: false, count: editor.spelling.words().length, words: editor.spelling.words() };
       collected.underlined = question.underlined;
-      editor.underlineSpelling(question.underlined);
+      editor.spelling.underline(question.underlined);
       const ranges = new Map<string, SpellingRange[]>(question.results.map(({ id, ranges: found }) => [id, found]));
-      const count = editor.showSpelling(question.whole, collected.paragraphs, ranges);
-      return { kind: 'spellShow', drawn: true, count, words: editor.spellingWords() };
+      const count = editor.spelling.show(question.whole, collected.paragraphs, ranges);
+      return { kind: 'spellShow', drawn: true, count, words: editor.spelling.words() };
     }
     case 'spellReplace':
-      return { kind: 'spellReplace', done: editor.replaceSpelled(question.target, question.text) };
+      return { kind: 'spellReplace', done: editor.spelling.replace(question.target, question.text) };
     case 'spellTargets':
-      return { kind: 'spellTargets', targets: editor.spellingTargets() };
+      return { kind: 'spellTargets', targets: editor.spelling.targets() };
     case 'draftCursor':
-      return { kind: 'draftCursor', cursor: editor.draftCursor() };
+      return { kind: 'draftCursor', cursor: editor.slots.draftCursor() };
   }
 }
 
 /** The sentences «Uno a uno» shows: a marked word with no guess is left to its own menu, as on the desktop. */
 function normSteps(editor: ProseEditor, slips: readonly NormSlip[], guesses: Record<string, string>) {
-  const spelled = editor.spellingTargets().flatMap((target) => {
+  const spelled = editor.spelling.targets().flatMap((target) => {
     const correction = guesses[target.word];
-    const passage = correction === undefined ? null : editor.spelledPassage(target, correction);
+    const passage = correction === undefined ? null : editor.norm.spelledPassage(target, correction);
     return passage && correction !== undefined ? [{ target, correction, passage }] : [];
   });
   return {
     spelled,
     slips: slips.flatMap((slip) => {
-      const passage = editor.normPassage(slip);
+      const passage = editor.norm.passage(slip);
       return passage ? [{ slip, passage }] : [];
     }),
   };
@@ -304,7 +313,7 @@ function typeAtEnd(editor: ProseEditor, index: number, text: string): void {
   selection.addRange(range);
   // The page reports a moved selection with this event; ProseMirror reads the caret from it.
   document.dispatchEvent(new Event('selectionchange'));
-  editor.insertDictation(text);
+  editor.writing.dictation(text);
 }
 
 /** The text node and the offset in it where the `at`th character of a block's text sits. */

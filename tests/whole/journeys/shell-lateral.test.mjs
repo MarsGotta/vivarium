@@ -3,7 +3,7 @@
 // is open, the panel has Chat and Comentarios and gives itself to the versions for a while, the author goes back and forward,
 // and with no AI the shell is calm. Each test opens the prepared work and does what the author does.
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -12,8 +12,11 @@ import { openPart2 as openPart } from '../support/norm.mjs';
 import { launchApp } from '../support/app.mjs';
 import { storyApp, storySpace } from '../support/scene-story.mjs';
 import { makeSpace, removeSpace, giveViews } from '../support/space.mjs';
-import { ROOTS } from '../support/roots.mjs';
-import { eventually, openView, openWork, page, typeAtEnd } from '../support/ui.mjs';
+import { ROOTS, choosePlace, inRoots, openRoot } from '../support/roots.mjs';
+import { inSearch, row, searchFor } from '../support/search.mjs';
+import { eventually, openBranch, openView, openWork, page, typeAtEnd } from '../support/ui.mjs';
+import { chooseVersionsTab } from '../support/versions.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 async function inPart(run, prepare = () => undefined) {
   const space = makeSpace();
@@ -29,7 +32,7 @@ async function inPart(run, prepare = () => undefined) {
   }
 }
 
-const mode = (browser) => browser.execute(() => document.querySelector('nav[aria-label="Navegador del árbol"] .vv-seg [aria-selected="true"]')?.textContent.trim() ?? null);
+const mode = (browser) => browser.execute(() => document.querySelector('nav[aria-label="Navegador del árbol"] .vv-seg .chosen')?.textContent.trim() ?? null);
 const lateralShown = (browser) => page(browser, 'regionExists', 'navigator');
 const bar = (browser) => browser.execute(() => ({
   trail: [...document.querySelectorAll('header .trail .level')].map((level) => level.textContent.trim()),
@@ -78,11 +81,18 @@ test('shell-lateral-3 · the panel has Chat and Comentarios only, and the versio
   await page(browser, 'click', 'Ver versiones de esta rama', null);
   await eventually(() => page(browser, 'find', 'Versiones de esta rama', 'panel'), (hits) => hits.length > 0, { message: 'the versions in the panel' });
   assert.deepEqual(await tabs(), [], 'no tabs over the versions');
-  await page(browser, 'click', 'Volver al chat', 'panel');
+  await page(browser, 'click', 'Cerrar y volver al chat', 'panel');
   await eventually(tabs, (found) => found.length === 2, { message: 'the tabs of the panel again' });
   const menu = await browser.execute(() => document.querySelector('vv-cycle-actions')?.textContent ?? '');
   assert.ok(!menu.includes('Preparar'), 'Preparar is not an entry of the cycle');
+  // A panel that is folded, by her or by a narrow window, opens for them.
+  await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
+  await eventually(() => browser.execute(() => document.querySelector('vv-panel .panel').checkVisibility()), (shown) => !shown, { message: 'the panel folded' });
+  await chooseVersionsTab(browser);
 }));
+
+/** A walk ends a frame after the place it leads to is on screen: another press before that is not taken, and what is opened belongs to it. */
+const arrived = (browser) => browser.execute(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
 
 test('shell-lateral-4 · «Atrás» and «Adelante» walk through the places, ⌘[ and ⌘] do the same, and going somewhere new forgets what was ahead', () => inPart(async (browser) => {
   const forward = () => browser.execute(() => document.querySelector('header ki-icon-button[label="Adelante"]')?.disabled === true);
@@ -92,15 +102,20 @@ test('shell-lateral-4 · «Atrás» and «Adelante» walk through the places, �
   await page(browser, 'click', 'Atrás', 'titleBar');
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: 'the part, going back' });
   await eventually(forward, (disabled) => disabled === false, { message: '«Adelante» available after going back' });
+  await arrived(browser);
   await page(browser, 'click', 'Adelante', 'titleBar');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: 'the map again, going forward' });
+  await arrived(browser);
   await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', metaKey: true, bubbles: true, cancelable: true })));
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === 'Parte (II)', { message: '⌘[ back to the part' });
+  await arrived(browser);
   await browser.execute(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: ']', metaKey: true, bubbles: true, cancelable: true })));
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-map main'))), Boolean, { message: '⌘] forward to the map' });
+  await arrived(browser);
   // Going somewhere new (another view) forgets what was ahead.
   await page(browser, 'click', 'Atrás', 'titleBar');
   await eventually(() => page(browser, 'editor'), (editor) => editor.exists, { message: 'the part' });
+  await arrived(browser);
   await openView(browser, 'Métricas');
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-metrics-pane main'))), Boolean);
   assert.equal(await forward(), true, 'after going somewhere new nothing is ahead');
@@ -220,6 +235,10 @@ test('shell-lateral-9 · S37: the types of Raíces stand on the board\'s 29 px p
       if (!type.open) assert.equal(found[at + 1].top - type.top, 29, `«${type.name}» and the next type stand 29 px apart`);
     });
     assert.ok(found.every(({ inSight }) => inSight), `every type is in sight: ${JSON.stringify(found.filter(({ inSight }) => !inSight).map(({ name }) => name))}`);
+    // A «+» adds a root of one type: the heading that gathers two has none, not even under the pointer.
+    const adds = await browser.execute(() => [...document.querySelectorAll('nav .group-row')].filter((row) => row.querySelector('.group-name').textContent.trim() === 'Hilos y arcos')
+      .map((row) => getComputedStyle(row.querySelector('.vv-row-add')).display));
+    assert.deepEqual(adds, ['none'], 'no «+» on «Hilos y arcos»');
     await browser.execute(() => [...document.querySelectorAll('nav .group-toggle')].find((toggle) => toggle.textContent.includes('Hilos y arcos')).click());
     const rows = await eventually(() => browser.execute(() => [...document.querySelectorAll('nav [role="group"][aria-label="Hilos y arcos"] .root-row')]
       .map((row) => [row.textContent.trim(), [...row.querySelectorAll('ki-icon')].find((icon) => !icon.closest('.vv-grip'))?.name])), (list) => list.length === 2, { message: 'the thread and the arc under one heading' });
@@ -300,5 +319,99 @@ test('shell-lateral-13 · the chevron at the end of a part with scenes has a nam
   for (const [label, title] of found) {
     assert.match(label, /^(Mostrar|Ocultar) las escenas de /);
     assert.equal(title, label);
+  }
+});
+
+/** Runs `ask`, which makes her wait for `command`, chooses the tab `chosen` while it is held, and waits for what she asked for. */
+async function chooseMeanwhile(browser, command, ask, chosen) {
+  await slow(browser, command, 3000);
+  await ask();
+  await eventually(() => answersHeld(browser), (held) => held > 0, { message: `the answer of ${command} on its way` });
+  await page(browser, 'click', chosen, 'navigator');
+  await eventually(() => answersHeld(browser), (held) => held === 0, { message: `the answer of ${command}` });
+  await sleep(500);
+  assert.equal(await mode(browser), chosen, 'the tab she chose meanwhile stays when what she asked for arrives');
+}
+
+const NAME = 'input[aria-label="Nombre de la raíz"]';
+const titled = (browser, title) => eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === title, { message: `«${title}» in the centre` });
+const escape = (browser) => browser.execute((css) => {
+  document.querySelector(css).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+}, NAME);
+
+test('shell-lateral-14 · the tab she chooses after Escape on a new root stays when the text arrives, and with nothing pressed the tab follows the text', () => inRoots(async (browser) => {
+  await choosePlace(browser);
+  await escape(browser);
+  await titled(browser, 'Parte (II)');
+  await eventually(() => mode(browser), (now) => now === 'Ramas', { message: 'the lateral with the text' });
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await choosePlace(browser);
+  await chooseMeanwhile(browser, 'open_branch', () => escape(browser), 'Raíces');
+  await titled(browser, 'Parte (II)');
+}));
+
+test('shell-lateral-15 · the tab she chooses while a root is read stays when the root arrives', () => inRoots(async (browser) => {
+  await chooseMeanwhile(browser, 'open_root', () => page(browser, 'click', 'Nora Vance', 'navigator'), 'Ramas');
+  await titled(browser, 'Nora Vance');
+}));
+
+test('shell-lateral-16 · the tab she chooses while a note of the Cuaderno is on its way stays when it arrives', () => inSearch(async ({ browser }) => {
+  await searchFor(browser, 'barca');
+  await chooseMeanwhile(browser, 'knowledge_view', () => row(browser, 'Notas', 'dblclick'), 'Raíces');
+  await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-notes-page'))), Boolean, { message: 'the page of the note' });
+}));
+
+test('shell-lateral-4 · «Adelante» after «Atrás» passed over a root that is gone goes to the view she left, with no step through the text under it', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    const map = () => browser.execute(() => Boolean(document.querySelector('vv-map main')));
+    const part = (title) => eventually(() => page(browser, 'editor'), (editor) => editor.exists && editor.title === title, { message: title });
+    await sizeViewport(browser, 1440, 900);
+    await openPart(browser);
+    await page(browser, 'click', 'Raíces', 'navigator');
+    await openRoot(browser, 'Nora Vance');
+    await openView(browser, 'Mapa');
+    await eventually(map, Boolean, { message: 'the map' });
+    await page(browser, 'click', 'Ramas', 'navigator');
+    await openBranch(browser, 'Parte (I)');
+    await page(browser, 'click', 'Atrás', 'titleBar');
+    await eventually(map, Boolean, { message: 'the map again' });
+    rmSync(path.join(space, 'tidewater/roots/characters/nora-vance.md'));
+    await page(browser, 'click', 'Atrás', 'titleBar');
+    await part('Parte (II)');
+    await page(browser, 'click', 'Adelante', 'titleBar');
+    await eventually(map, Boolean, { message: 'the view she left, at once' });
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+
+test('shell-lateral-17 · in dark, of the headings that stay on top only the lowest draws its edge, however far the list has gone', async () => {
+  const space = makeSpace({ additions: [['roots', ROOTS]] });
+  const app = await launchApp(space, { appearance: 'dark' });
+  try {
+    const { browser } = app;
+    await sizeViewport(browser, 1440, 520);
+    await openWork(browser);
+    await page(browser, 'click', 'Raíces', 'navigator');
+    await eventually(() => browser.execute(() => document.querySelectorAll('nav .group-toggle').length), (count) => count >= 5, { message: 'the types of roots' });
+    await browser.execute(() => { for (const toggle of document.querySelectorAll('nav .group-toggle[aria-expanded="false"]')) toggle.click(); });
+    await sleep(500);
+    const stuck = () => browser.execute(() => [...document.querySelectorAll('nav [data-stuck]')].map((head) => head.getAttribute('data-stuck')));
+    const scrollTo = (at) => browser.execute((at) => { document.querySelector('nav[aria-label="Navegador del árbol"] .scroll').scrollTop = at; }, at);
+    await scrollTo(2);
+    await eventually(stuck, (marks) => marks.includes('last'), { message: 'the lowest heading on top' });
+    await scrollTo(30);
+    await sleep(500);
+    const marks = await stuck();
+    assert.ok(marks.length >= 2, `two headings on top: ${JSON.stringify(marks)}`);
+    assert.deepEqual(marks.filter((mark) => mark === 'last'), ['last'], `one edge: ${JSON.stringify(marks)}`);
+  } finally {
+    await app.close();
+    removeSpace(space);
   }
 });

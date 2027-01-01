@@ -9,7 +9,7 @@ mod push;
 
 use git2::Repository;
 
-use super::super::cloud::{Copy, RemoteError};
+use crate::store::remote::{Copy, RemoteError};
 
 /// The arguments of the command, its own settings left out.
 struct Asked<'a> {
@@ -28,7 +28,7 @@ fn asked<'a>(args: &[&'a str]) -> Option<(&'a str, Asked<'a>)> {
 }
 
 /// Answers a git command that talks to the copy, as the Mac's git would.
-pub(in crate::store) fn talk(
+pub(crate) fn talk(
     root: &std::path::Path,
     copy: &Copy,
     args: &[&str],

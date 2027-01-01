@@ -34,7 +34,7 @@
     }
     <div class="actions">
       <ki-button variant="quaternary" size="sm" [waits]="busy()" (click)="close()">{{ cancel }}</ki-button>
-      <ki-button variant="primary" size="sm" [waits]="busy()" (click)="remove()">{{ removal.confirm }}</ki-button>
+      <ki-button variant="primary" tone="danger" size="sm" [waits]="busy()" (click)="remove()">{{ removal.confirm }}</ki-button>
     </div>
   } @else {
     <span class="vv-meta">{{ obsolete.detail }}</span>

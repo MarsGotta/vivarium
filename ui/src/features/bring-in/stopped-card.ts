@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { KiButton, KiCard } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { startedWords } from '../../rules/bring-in';
+import { startedWords } from '../../rules/bring-in/bring-in';
 import { Waits } from '../../shared/waits';
 
 /** "La migración se detuvo": a conversion that was cut off, to resume where it stopped or to go back. */

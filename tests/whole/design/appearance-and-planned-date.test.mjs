@@ -12,20 +12,23 @@ const BRANCH_DATE = 'button[aria-label^="Entrega prevista:"]';
 // PropBiblioteca: the delivery is the last line of the card's quiet footer, a short date with no icon.
 const DELIVERY = 'vv-tree-card .featured .delivery';
 const THEME = '[role="group"][aria-label="Tema"]';
+const APP_THEME = 'ki-segmented-control[label="Tema"]';
 
 function styles(selector) {
   const elements = [...document.querySelectorAll(selector)];
   return elements.map((element) => {
-    const css = getComputedStyle(element);
     const icon = element.querySelector('ki-icon');
+    // A segment draws its button inside itself.
+    const drawn = element.localName === 'ki-segment' ? element.shadowRoot.querySelector('button') : element;
+    const css = getComputedStyle(drawn);
     return {
       text: element.textContent.replace(/\s+/g, ' ').trim(),
       color: css.color, background: css.backgroundColor, fontSize: css.fontSize,
       fontWeight: css.fontWeight, radius: css.borderTopLeftRadius,
       gap: css.columnGap, padding: [css.paddingTop, css.paddingRight, css.paddingBottom, css.paddingLeft],
-      height: css.height === 'auto' ? null : Math.round(element.getBoundingClientRect().height),
+      height: css.height === 'auto' ? null : Math.round(drawn.getBoundingClientRect().height),
       icon: icon && [icon.getAttribute('name'), getComputedStyle(icon).width, getComputedStyle(icon).height],
-      pressed: element.getAttribute('aria-pressed'),
+      pressed: element.getAttribute('aria-pressed') ?? drawn.getAttribute('aria-checked'),
     };
   });
 }
@@ -144,12 +147,12 @@ for (const appearance of ['light', 'dark']) {
     const theme = appearance === 'dark' ? 'Oscuro' : 'Claro';
     await page(browser, 'click', theme);
     await eventually(() => browser.execute((theme) =>
-      document.querySelector('[aria-pressed="true"]')?.textContent.trim() === theme, theme), Boolean);
+      document.querySelector('ki-segment.chosen')?.textContent.trim() === theme, theme), Boolean);
     const settings = (await renderer.render(`${prefix}AjustesSecciones`, { height: 1500 })).page;
     // In the dark the chosen choice is a lighter pill on its track than the drawn one, so that it never shows by bold text alone
     // (the design review of December, kept in panel.css): that one colour is left out.
     const choices = (found) => found.map((item) => (appearance === 'dark' && item.pressed === 'true' ? { ...item, background: null } : item));
-    assert.deepEqual(choices(await browser.execute(styles, `${THEME}, ${THEME} button`)), choices(await settings.evaluate(styles, `${THEME}, ${THEME} button`)));
+    assert.deepEqual(choices(await browser.execute(styles, `${APP_THEME}, ${APP_THEME} ki-segment`)), choices(await settings.evaluate(styles, `${THEME}, ${THEME} button`)));
     await checkContrast(browser, 'Settings', ['Ajustes', 'Apariencia', 'Tema', 'Claro', 'Oscuro', 'Como el sistema']);
 
     await browser.switchToWindow('main');

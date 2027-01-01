@@ -23,13 +23,14 @@ export function cardSignature(root, map) {
   };
 }
 
-/** The two rows of the memory panel that lead to the tray and prepare the team, with the line that explains the second. */
+/** The two rows of the memory panel that lead to the tray and prepare the team, how far apart they are, and the line that explains the second. */
 export function teamSignature(root) {
   const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]);
   const norm = (text) => text.replace(/\s+/g, ' ').trim().replace(/(una|dos|tres) cosas?/, 'N cosas');
   const read = (node, name) => node[name] ?? node.getAttribute(name);
+  const pieceOf = (name) => [...root.querySelectorAll('.mp-piece, .piece')].find((item) => item.querySelector('.mp-name, .name')?.textContent.trim() === name);
   const rowOf = (name) => {
-    const row = [...root.querySelectorAll('.mp-piece, .piece')].find((item) => item.querySelector('.mp-name, .name')?.textContent.trim() === name);
+    const row = pieceOf(name);
     const label = row.querySelector('.mp-name, .name');
     const meta = row.querySelector('.vv-meta');
     return {
@@ -43,25 +44,35 @@ export function teamSignature(root) {
   return {
     tray: rowOf('Por revisar'),
     prepare: rowOf('Preparar el equipo'),
+    apart: Math.round(pieceOf('Preparar el equipo').getBoundingClientRect().top - pieceOf('Por revisar').getBoundingClientRect().bottom),
     about: [norm(about.textContent), ...pick(about, ['fontSize', 'color'])],
   };
 }
 
-/** The calm offer: its box, its sentence and its two buttons. */
+/** The calm offer: how far it stands from the side of the panel, its box, its sentence and its two buttons. */
 export function offerSignature(root) {
   const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]);
   const read = (node, name) => node[name] ?? node.getAttribute(name);
   const sentence = root.querySelector('span');
+  const panel = root.closest('.mp, .panel');
   return {
+    inset: Math.round(root.getBoundingClientRect().left - panel.getBoundingClientRect().left - panel.clientLeft),
     box: pick(root, ['display', 'flexDirection', 'rowGap', 'paddingTop', 'paddingLeft', 'borderTopWidth', 'borderTopLeftRadius', 'backgroundColor', 'borderTopColor', 'fontSize']),
     sentence: [sentence.textContent.replace(/\s+/g, ' ').trim().replace(/(una|dos|tres) cosas?/, 'N cosas'), ...pick(sentence, ['color'])],
     buttons: [...root.querySelectorAll('ki-button')].map((button) => [button.textContent.trim(), read(button, 'variant'), read(button, 'size')]),
   };
 }
 
-/** The group of a root's menu that says how the root goes to the team: its label and its radio items. */
+/** The group of a root's menu that says how the root goes to the team: its label and its radio items, and the room each takes. */
 export function contextGroup(menu) {
   const pick = (node, keys) => keys.map((key) => getComputedStyle(node)[key]);
+  const frame = menu.getBoundingClientRect();
+  /** How wide and high a row is, and how far its note ends from the side of the menu. */
+  const room = (item) => {
+    const box = item.getBoundingClientRect();
+    const note = item.querySelector('.vv-mi-key').getBoundingClientRect();
+    return [box.width, box.height, frame.right - note.right].map(Math.round);
+  };
   const label = [...menu.querySelectorAll('.vv-menu-label')].find((item) => item.textContent.trim() === 'Contexto del equipo');
   const items = [...menu.querySelectorAll('[role="menuitemradio"]')];
   return {
@@ -73,5 +84,23 @@ export function contextGroup(menu) {
       ...pick(item, ['fontSize', 'color', 'paddingTop', 'columnGap']),
     ]),
     checked: items.map((item) => Boolean(item.querySelector('.vv-mi-check ki-icon'))),
+    width: Math.round(frame.width),
+    rooms: items.map(room),
   };
+}
+
+/** The rows that carry a label of how their root goes to the team: what it says, its size, and how far it stands from the name. */
+export function contextRows(rows) {
+  return rows.filter((row) => row.querySelector('ki-badge')).map((row) => {
+    const badge = row.querySelector('ki-badge');
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    let name;
+    while (walker.nextNode() && !badge.contains(walker.currentNode)) if (walker.currentNode.data.trim()) name = walker.currentNode;
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    const box = badge.getBoundingClientRect();
+    // A long name is cut with «…»: it ends where its own element does.
+    const end = Math.min(range.getBoundingClientRect().right, name.parentElement.getBoundingClientRect().right);
+    return [badge.textContent.trim(), badge.size ?? badge.getAttribute('size'), Math.round(box.left - end), Math.round(box.height)];
+  });
 }

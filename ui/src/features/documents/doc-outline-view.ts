@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { es } from '../../copy/es';
 import type { GenericView, OutlineView } from '../../engine/bindings';
-import { changedUnits, unitsSeen } from '../../rules/outline-edit';
-import { OutlineEditStore } from '../../state/outline-edit.store';
-import { type OutlineMode, OutlineViewsStore } from '../../state/outline-views.store';
+import { changedUnits, unitsSeen } from '../../rules/documents/outline-edit';
+import { OutlineEditStore } from '../../state/documents/outline-edit.store';
+import { type OutlineMode, OutlineViewsStore } from '../../state/documents/outline-views.store';
 import { DocCards } from './doc-cards';
 import { DocNotes } from './doc-notes';
 import { OutlineBoard } from './outline/outline-board';
@@ -31,7 +31,7 @@ import { OutlineRecorrido } from './outline/outline-recorrido';
         <vv-outline-empty [outline]="outline" />
         <vv-doc-notes [notes]="view().notes" />
       } @else if (mode() === 'tablero') {
-        <vv-outline-board [workId]="workId()" [outline]="outline" />
+        <vv-outline-board [outline]="outline" />
       } @else {
         <vv-outline-recorrido [workId]="workId()" [outline]="outline" (board)="choose('tablero')" />
         <vv-doc-notes [notes]="view().notes" />
@@ -44,8 +44,10 @@ import { OutlineRecorrido } from './outline/outline-recorrido';
   `,
   styles: `
     :host { display: block; }
+    :host(.fills) { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
     .failed { margin: 10px 24px 0; }
   `,
+  host: { '[class.fills]': "mode() === 'tablero'" },
 })
 export class DocOutlineView {
   readonly workId = input.required<string>();

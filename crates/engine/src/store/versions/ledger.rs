@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::files::replace;
 use crate::store::Directory;
-use crate::sync::Agreed;
+use crate::store::places::Agreed;
 
 /// What is about to be done at a path of this side: what it holds now and what it will.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,9 +1,10 @@
 // gdd:maps-1 maps-2 maps-3 maps-4 maps-5 maps-13 maps-14
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { inMaps, nodes, openChapterMap, openMap, selectChapter, showDetail, toggleType, write } from '../support/maps.mjs';
+import { inMaps, nodes, openChapterMap, openMap, selectChapter, showDetail, tellChapter, toggleType, write } from '../support/maps.mjs';
 import { openRootView } from '../support/roots.mjs';
 import { snapshot, snapshotDiff } from '../support/space.mjs';
 import { press, pointAt, pointAway, pointOver } from '../support/views.mjs';
@@ -52,17 +53,29 @@ test('maps-1 · the card of a root lists its lines, and each one opens the panel
   await eventually(() => browser.execute(() => document.querySelector('vv-map-edge .root-title')?.textContent.trim() ?? ''), (title) => title.length > 0, { message: 'the panel of that line' });
 }));
 
-test('maps-2 · a chapter contains only the roots mentioned there and their relationships', () => inMaps(async (browser) => {
+test('maps-2 · a chapter contains only the roots mentioned there and what joins them, around who tells it', () => inMaps(async (browser) => {
+  const linked = () => browser.execute(() => {
+    const box = (name) => [...document.querySelectorAll('vv-map .vv-node')].find((node) => node.querySelector('.name').textContent === name).getBoundingClientRect();
+    return [...document.querySelectorAll('vv-map svg path.look-link')].map(({ dataset: { from, to } }) => {
+      const [one, other] = [box(from), box(to)];
+      return { ends: `${from} > ${to}`, apart: Math.max(one.left - other.right, other.left - one.right, one.top - other.bottom, other.top - one.bottom) };
+    }).sort((a, b) => (a.ends < b.ends ? -1 : 1));
+  });
   await openMap(browser);
   await openChapterMap(browser);
   await eventually(() => nodes(browser), (names) => names.length === 5, { message: 'only the roots from chapter 5' });
   assert.deepEqual(await nodes(browser), ['Iris', 'La campana', 'Las cartas', 'Nora Vance', 'Theo']);
   assert.ok((await edges(browser)).includes('allies'));
+  const links = await linked();
+  assert.deepEqual(links.map(({ ends }) => ends), ['Iris > La campana', 'Iris > Las cartas', 'Nora Vance > Las cartas', 'Theo > Las cartas'], 'the links of its places and secrets, with nothing pointed at');
+  assert.ok(links.every(({ apart }) => apart >= 50), `with room for their line to be seen: ${JSON.stringify(links)}`);
+  assert.equal((await chosen(browser)).centre, 'Iris', 'who tells the chapter, in the middle');
   await selectChapter(browser, 'Capítulo 2');
   await eventually(() => nodes(browser), (names) => names.length === 3, { message: 'only the roots from chapter 2' });
   assert.deepEqual(await nodes(browser), ['Iris', 'Las cartas', 'Nora Vance']);
   assert.ok(!(await edges(browser)).includes('allies'));
-}));
+  assert.equal((await chosen(browser)).centre, null, 'nobody tells this one');
+}, undefined, (space) => tellChapter(space, 'iris')));
 
 test('maps-1 · the open map updates a relationship label and its branch provenance', () => inMaps(async (browser, space) => {
   await openMap(browser);
@@ -115,7 +128,7 @@ const chosen = (browser) => browser.execute(() => ({
   camera: document.querySelector('vv-map .graph')?.style.transform ?? null,
   places: [...document.querySelectorAll('vv-map .vv-node')].map((node) => `${Math.round(node.getBoundingClientRect().left)},${Math.round(node.getBoundingClientRect().top)}`).join(' '),
 }));
-const mode = (browser) => browser.execute(() => document.querySelector('vv-map-controls .vv-seg [aria-pressed="true"]')?.textContent.trim());
+const mode = (browser) => browser.execute(() => document.querySelector('vv-map-controls .vv-seg .chosen')?.textContent.trim());
 const foldPanel = async (browser) => {
   await page(browser, 'click', 'Ocultar el panel (⌥⌘0)', 'titleBar');
   await eventually(() => browser.execute(() => document.querySelector('vv-panel aside.panel').getBoundingClientRect().width === 0), Boolean, { message: 'the panel folded' });
@@ -173,7 +186,8 @@ test('maps-14 · a click draws the map again around the root, in every view, and
   await press(browser, 'vv-map .vv-node button', 'Theo');
   const around = await eventually(() => chosen(browser), (now) => now.centre === 'Theo' && now.detail === 'Theo', { message: 'the map around Theo' });
   assert.equal(await mode(browser), 'Alrededor de');
-  assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-root-card, vv-root-view'))), false, 'no root opened');
+  assert.match(await browser.execute(() => document.querySelector('.around-note')?.textContent.trim() ?? ''), /^Alrededor de Theo: .+\. «Todo» dibuja todas\.$/);
+  assert.equal(await browser.execute(() => Boolean(document.querySelector('vv-root-pane'))), false, 'no root opened');
   await press(browser, 'vv-map .vv-node button', 'Nora Vance');
   await eventually(() => chosen(browser), (now) => now.centre === 'Nora Vance' && now.detail === 'Nora Vance', { message: 'the map around Nora' });
   await openChapterMap(browser);
@@ -244,8 +258,9 @@ test('maps-7 · the legend always names the three kinds of line, and the card of
   assert.match(named, /^\d+ en 3 capítulos y 1 víspera$/, 'chapters and eves apart, as the root page says it');
 }, undefined, (space) => write(space, 'tidewater/branches/ep3-harvest-festival/eve-pier.md', 'type: Branch\nx-vivarium-level: eve\nx-vivarium-order: 0\nstatus: draft', 'Nora esperaba en el muelle.')));
 
-/** A chapter whose characters are nearly all related to one another and to one of them (the hub), each with a note of what it knows. */
+/** A chapter whose characters are nearly all related to one another and to the one who tells it, each with a note of what it knows. */
 function crowdChapter(space) {
+  tellChapter(space, 'nora');
   const names = ['Ana', 'Beto', 'Carla', 'Dani', 'Edu', 'Flor', 'Gus', 'Hugo'];
   names.forEach((name) => write(space, `tidewater/roots/characters/${name.toLowerCase()}.md`, `type: Character\ntitle: ${name}`));
   const all = ['nora', 'iris', 'theo', ...names.map((name) => name.toLowerCase())];
@@ -375,3 +390,155 @@ test('maps-12 · the map of a chapter says beside it what each one knows when it
   await browser.execute(() => document.querySelector('vv-map-chapter-knows ki-icon-button').shadowRoot.querySelector('button').click());
   await eventually(() => chapterPanel(browser), (panel) => panel === null, { message: 'the panel put away' });
 }));
+
+test('maps-1 · with every type of root switched off, «Todo» does not say that the map is empty', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await eventually(() => browser.execute(() => {
+    const chip = document.querySelector('vv-map-controls .chips button.vv-chip[aria-pressed="true"]');
+    chip?.click();
+    const item = [...document.querySelectorAll('vv-map-controls ki-menu-item')].find((row) => row.checked);
+    item?.click();
+    return !chip && !item;
+  }), Boolean, { message: 'every type switched off' });
+  const heading = () => browser.execute(() => document.querySelector('vv-map ki-empty-state.message')?.heading ?? '');
+  await eventually(heading, (words) => words === 'Aquí no sale ninguna raíz', { message: 'what the empty drawing says' });
+}));
+
+const character = (space, name) => path.join(space, `tidewater/roots/characters/${name}.md`);
+
+/** Writes in the file of a character a link to Theo with words of her own. */
+function owesTheo(space, name, words = 'deben dinero') {
+  const file = character(space, name);
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/\n---\n/, '\nx-vivarium-links: [{to: /roots/characters/theo.md, label: ' + words + '}]\n---\n'));
+}
+
+/** Presses the line with these words that has `end` at one of its ends. */
+const openLine = (browser, words, end) => browser.execute((words, end) => {
+  const label = [...document.querySelectorAll('vv-map .vv-edge-label')].find((label) => {
+    const line = document.getElementById(label.dataset.edge);
+    return label.textContent.trim() === words && [line.dataset.from, line.dataset.to].includes(end);
+  });
+  label.click();
+}, words, end);
+
+const pressInLine = (browser, words) => eventually(() => browser.execute((words) => {
+  const button = [...document.querySelectorAll('vv-map-edge ki-button')].find((one) => one.textContent.trim() === words);
+  // «Guardar extremo» is off until the page has drawn what was just chosen, and the button inside it a frame later still.
+  const inner = button?.shadowRoot?.querySelector('button');
+  if (!inner || button.disabled || inner.disabled) return false;
+  inner.click();
+  return true;
+}, words), Boolean, { message: `«${words}» in the panel of the line` });
+
+const lineSays = (browser) => browser.execute(() => document.querySelector('vv-map-edge')?.textContent.replace(/\s+/g, ' ') ?? '');
+const chosenEnds = (browser) => browser.execute(() => [...document.querySelectorAll('vv-map-edge .end ki-select')].map((select) => select.value));
+
+/** Opens «Cambiar un extremo» on the line and chooses which end goes and what takes its place. */
+async function chooseEnds(browser, old, next) {
+  await pressInLine(browser, 'Cambiar un extremo');
+  await eventually(() => chosenEnds(browser), (ends) => ends.length === 2, { message: 'the two ends to choose' });
+  await browser.execute((ids) => {
+    document.querySelectorAll('vv-map-edge .end ki-select').forEach((select, at) => {
+      select.value = `roots/characters/${ids[at]}.md`;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }, [old, next]);
+}
+
+test('maps-1 · a link moved to another root that cannot be taken from the first one is said to have stayed in both', () => inMaps(async (browser, space) => {
+  await openMap(browser);
+  await eventually(() => edges(browser), (labels) => labels.includes('deben dinero'), { message: 'the labelled link' });
+  await openLine(browser, 'deben dinero', 'Nora Vance');
+  await chooseEnds(browser, 'nora', 'iris');
+  // Nothing can take the place of this file, as when the disk refuses the second write.
+  execFileSync('chflags', ['uchg', character(space, 'nora')]);
+  try {
+    await pressInLine(browser, 'Guardar extremo');
+    await eventually(() => lineSays(browser),
+      (words) => words.includes('El enlace se ha quedado en las dos raíces: no se ha podido quitar de «Nora Vance».'), { message: 'she is told' });
+    assert.ok(readFileSync(character(space, 'iris'), 'utf8').includes('deben dinero'));
+    assert.ok(readFileSync(character(space, 'nora'), 'utf8').includes('deben dinero'));
+  } finally {
+    execFileSync('chflags', ['nouchg', character(space, 'nora')]);
+  }
+}, {}, (space) => owesTheo(space, 'nora')));
+
+test('maps-1 · the ends being chosen for a line stay while the map reads it again', () => inMaps(async (browser, space) => {
+  await openMap(browser);
+  await eventually(() => edges(browser), (labels) => labels.includes('deben dinero'), { message: 'the labelled link' });
+  await openLine(browser, 'deben dinero', 'Nora Vance');
+  await chooseEnds(browser, 'theo', 'iris');
+  // Another program renames the root that keeps the link: the panel says the new name once it has read its line again.
+  const nora = character(space, 'nora');
+  writeFileSync(nora, readFileSync(nora, 'utf8').replace('title: Nora Vance', 'title: Nora Valle'));
+  await eventually(() => lineSays(browser), (words) => words.includes('guardado en «Nora Valle»'), { message: 'the line read again' });
+  assert.deepEqual(await chosenEnds(browser), ['roots/characters/theo.md', 'roots/characters/iris.md']);
+  await pressInLine(browser, 'Guardar extremo');
+  await eventually(() => readFileSync(nora, 'utf8'), (source) => source.includes('iris.md') && !source.includes('theo.md'), { message: 'the link where it was asked' });
+}, {}, (space) => owesTheo(space, 'nora')));
+
+// Two links with the same words: what was read of one would pass for the other's.
+test('maps-1 · another line chosen says nothing of the one before it, and has nothing chosen', () => inMaps(async (browser) => {
+  await openMap(browser);
+  await eventually(() => edges(browser), (labels) => labels.filter((label) => label === 'deben dinero').length === 2, { message: 'the two links' });
+  await openLine(browser, 'deben dinero', 'Nora Vance');
+  await chooseEnds(browser, 'theo', 'iris');
+  await browser.execute(() => {
+    const panel = document.querySelector('vv-map-edge');
+    globalThis.saidSince = [];
+    new MutationObserver(() => globalThis.saidSince.push(panel.textContent)).observe(panel, { subtree: true, childList: true, characterData: true });
+  });
+  await openLine(browser, 'deben dinero', 'Iris');
+  await eventually(() => lineSays(browser), (words) => words.includes('guardado en «Iris»'), { message: 'the other line' });
+  assert.deepEqual(await browser.execute(() => globalThis.saidSince.filter((words) => words.includes('Nora Vance'))), []);
+  assert.deepEqual(await chosenEnds(browser), []);
+}, {}, (space) => {
+  owesTheo(space, 'nora');
+  owesTheo(space, 'iris');
+}));
+
+const fieldWords = (browser) => browser.execute(() => document.querySelector('vv-map-edge ki-input')?.value ?? null);
+
+/** Two lines with different words, from Nora and from Iris to Theo, with the panel of Nora's open. */
+async function openFirstOfTwo(browser) {
+  await openMap(browser);
+  await eventually(() => edges(browser), (labels) => labels.includes('deben dinero') && labels.includes('le teme'), { message: 'the two links' });
+  await openLine(browser, 'deben dinero', 'Nora Vance');
+  await eventually(() => fieldWords(browser), (words) => words === 'deben dinero', { message: 'the words of the first line' });
+}
+const twoDebts = (space) => {
+  owesTheo(space, 'nora');
+  owesTheo(space, 'iris', 'le teme');
+};
+
+test('maps-1 · words typed for one line and not saved are not in the field of another', () => inMaps(async (browser, space) => {
+  await openFirstOfTwo(browser);
+  await browser.execute(() => {
+    const input = document.querySelector('vv-map-edge ki-input').shadowRoot.querySelector('input');
+    input.value = 'se deben un barco';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  });
+  await openLine(browser, 'le teme', 'Iris');
+  await eventually(() => lineSays(browser), (words) => words.includes('guardado en «Iris»'), { message: 'the other line' });
+  const field = await fieldWords(browser);
+  await browser.execute(() => document.querySelector('vv-map-edge ki-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  // Nothing says that nothing was written: a moment for a write that should not happen.
+  await browser.executeAsync((done) => setTimeout(done, 500));
+  const kept = readFileSync(character(space, 'iris'), 'utf8').includes('label: le teme');
+  assert.deepEqual({ field, kept }, { field: 'le teme', kept: true });
+}, {}, twoDebts));
+
+test('maps-1 · a label saved by pressing another line is written in its own file, and that other line stays open', () => inMaps(async (browser, space) => {
+  await openFirstOfTwo(browser);
+  await browser.execute(() => {
+    const input = document.querySelector('vv-map-edge ki-input').shadowRoot.querySelector('input');
+    input.focus();
+    input.select();
+  });
+  await browser.keys([...'se deben un barco']);
+  const other = await browser.execute(() => [...document.querySelectorAll('vv-map .vv-edge-label')].find((label) => label.textContent.trim() === 'le teme').dataset.edge);
+  await (await browser.$(`vv-map .vv-edge-label[data-edge="${other}"]`)).click();
+  await eventually(() => readFileSync(character(space, 'nora'), 'utf8'), (source) => source.includes('se deben un barco'), { message: 'the words in the first file' });
+  await eventually(() => browser.execute(() => !document.querySelector('vv-map-edge aside[aria-busy="true"]')), Boolean, { message: 'the saving ended' });
+  await eventually(() => fieldWords(browser), (words) => words === 'le teme', { message: 'the second line still open, with its own words' });
+}, {}, twoDebts));

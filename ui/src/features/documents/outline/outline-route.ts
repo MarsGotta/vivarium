@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import type { OutlineStation, OutlineView } from '../../../engine/bindings';
-import { stationTip } from '../../../rules/outline-edit';
-import { type Shape, capitalized, reached, shapeOf, stateWord, stopDay, visibleLines } from '../../../rules/outline-views';
+import { stationTip } from '../../../rules/documents/outline-edit';
+import { type Shape, capitalized, reached, shapeOf, stateWord, stopDay, visibleLines } from '../../../rules/documents/outline-views';
 import { Tip } from '../../../shared/tip';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { WorkStore } from '../../../state/work.store';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { gridColumns, selectedStation } from './outline-shared';
 
 /** The three shapes of the legend, in the order of the kit's state words. */
@@ -70,7 +70,7 @@ export class OutlineRoute {
   protected readonly copy = es.outlineViews;
   protected readonly shapes = SHAPES;
   private readonly views = inject(OutlineViewsStore);
-  protected readonly narrative = inject(WorkStore).narrative;
+  protected readonly narrative = inject(OpenWorkStore).narrative;
   protected readonly columns = computed(() => gridColumns(this.outline()));
   protected readonly reached = computed(() => reached(this.outline()));
   protected readonly selected = computed(() => selectedStation(this.outline(), this.views.station(this.workId())));

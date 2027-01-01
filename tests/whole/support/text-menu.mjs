@@ -69,9 +69,12 @@ export const waitForMenu = (browser) =>
 export const waitForNoMenu = (browser) =>
   eventually(() => textMenu(browser), (groups) => groups.length === 0, { interval: 50, message: 'the menu of the text to close' });
 
-/** Opens the menu on a word and reads it. */
+/**
+ * Opens the menu on a word with one press of the right button and reads it. Only a press the page did not hear, as in the first
+ * moments of its window, is made again: a page that heard it and opens nothing has swallowed hers.
+ */
 export async function menuOn(browser, word, options) {
-  await rightClick(browser, word, options);
+  await eventually(() => rightClick(browser, word, options), Boolean, { interval: 100, message: `the page hearing the right button on «${word}»` });
   return waitForMenu(browser);
 }
 

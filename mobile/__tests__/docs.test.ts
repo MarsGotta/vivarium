@@ -2,10 +2,10 @@ import type { DocumentViewData, WhereWeAreView, WorkView } from '@engine/binding
 
 import { readZoneFrom } from '@ui/rules/time';
 
-import { dayAt, pinClock } from '../src/model/clock';
-import { dropAt, endOf, gapBefore, hideLabel, shownUnits, toOpen } from '../src/model/outline';
-import { dialValueAt, guideModel, noteText, parseView, practiceName, toneModel, whereModel, zeedModel } from '../src/model/docs';
-import { unitOf } from '../src/model/library';
+import { dayAt, pinClock } from '../src/platform/clock';
+import { dropAt, endOf, gapBefore, hideLabel, shownUnits, toOpen } from '../src/features/documents/outline/outline';
+import { dialValueAt, guideModel, noteText, parseView, practiceName, toneModel, whereModel, zeedModel } from '../src/features/documents/docs';
+import { unitOf } from '../src/features/library/library-model';
 import guideJson from './payloads/doc-guide.json';
 import outlineJson from './payloads/doc-outline-tidewater.json';
 import toneJson from './payloads/doc-tone-tidewater.json';
@@ -84,12 +84,22 @@ describe('the Tono', () => {
     expect(dialValueAt(400, 200, 10)).toBe(10);
   });
 
-  it('says how each head narrates, with its example in quotes, and what Comprobar finds of each «nunca»', () => {
+  it('says how each head narrates, with its example as written, and what Comprobar finds of each «nunca»', () => {
     expect(model.heads.map((head) => head.name)).toEqual(['Iris', 'Nora', 'Tomás', 'Marta']);
-    expect(model.heads[1]?.example).toBe('«Abrió. Cerró. Volvió a abrir.»');
-    expect(model.never?.map((rule) => rule.found)).toEqual(['0', null, '0']);
+    expect(model.heads[1]?.example).toBe('Abrió. Cerró. Volvió a abrir.');
+    expect(model.never?.map((rule) => rule.found)).toEqual(['1 aviso', null, '1 aviso']);
     expect(model.yes?.map((rule) => rule.found)).toEqual([null, null, null]);
   });
+});
+
+it('names each person by the same two letters as the Mac: of the whole name, the first word and the last', () => {
+  const zeed = read(zeedJson).view;
+  const tone = read(toneJson).view;
+  if (zeed.kind !== 'zeed' || tone.kind !== 'tone') throw new Error('other views');
+  const people = zeed.zeed.people.map((person, at) => ({ ...person, name: ['Marta del Faro', 'Iris'][at] ?? person.name }));
+  expect(zeedModel({ ...zeed.zeed, people }, SAVED, NOW).people.map((person) => person.initials)).toEqual(['MF', 'I']);
+  const heads = [{ ...tone.tone.heads[0]!, name: 'Nora', fullName: 'Nora Vance' }];
+  expect(toneModel({ ...tone.tone, heads }, 'Tidewater', 'Lía Montero', SAVED, NOW).heads).toEqual([expect.objectContaining({ name: 'Nora', initials: 'NV' })]);
 });
 
 describe('the Guía de práctica', () => {
@@ -111,6 +121,12 @@ describe('the Guía de práctica', () => {
       ['Fechas y horas que no se contradicen', 'sep – oct'],
     ]);
     expect(model.quote?.who).toBe('Una lectora, sobre 4 (I) · 7 oct');
+  });
+
+  it('keeps the capital of a root of the work at the start of what settled', () => {
+    if (data.view.kind !== 'guide') throw new Error('not a guide');
+    const settled = [{ ...data.view.guide.settled[0]!, text: 'Iris ya no lo explica.' }];
+    expect(guideModel({ ...data.view.guide, settled }, 'Lía Montero', SAVED, NOW, ['Iris Calloway']).settled[0]?.line).toBe('Asentado: Iris ya no lo explica');
   });
 });
 
@@ -144,6 +160,15 @@ describe('the Escaleta', () => {
 
   it('says how to open a station and how much is published, in the kit’s words', () => {
     expect(toOpen(outline)).toBe('Toca un episodio para ver sus partes. 7 de 14, publicadas.');
+  });
+
+  it('adds between the eve and the first part into the chapter of that part, as the Mac does', () => {
+    const units = [
+      { id: 'eve', eve: true, group: null, state: 'toWrite' },
+      { id: 'part', eve: false, group: 0, state: 'draft' },
+    ];
+    const station = { id: 'episode', groups: [{ id: 'first' }, { id: 'last' }], units } as unknown as Parameters<typeof gapBefore>[0];
+    expect(gapBefore(station, 1)).toEqual({ parent: 'first', before: 'part' });
   });
 
   it('puts a «+» only before what is not published, in the group the desktop would', () => {
@@ -199,7 +224,7 @@ describe('Dónde estamos', () => {
 
   it('lists what is pending, each with what it is about, and the note she left', () => {
     expect(model.pending.decisions).toMatchObject({ count: 1, title: 'Decisiones por llevar al texto' });
-    expect(model.pending.threads).toMatchObject({ count: 3, title: 'Hilos que se abrieron' });
+    expect(model.pending.threads).toMatchObject({ count: 4, title: 'Hilos que se abrieron' });
     expect(model.pending.practice?.short).toBe('Subtexto');
     expect(model.note).toEqual({ text: 'Falta decidir si Marta ya sabe lo de las cartas.', when: '· tu nota al cerrar ayer' });
   });

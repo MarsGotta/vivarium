@@ -1,10 +1,10 @@
 // E82: the chat at the whole screen of the iPad: the work's conversations, and her place kept on the way there and back.
 import renderer, { act } from 'react-test-renderer';
 
-import { ChatPlace } from '../src/review/chat-place';
+import { ChatPlace } from '../src/features/team/chat-place';
 
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
-jest.mock('../src/review/chat', () => ({ ChatBody: (props: { hold: string; chip: string | null }) => {
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reload: () => undefined }) }));
+jest.mock('../src/features/team/chat', () => ({ ChatBody: (props: { hold: string; chip: string | null }) => {
   mockBody = props;
   return null;
 } }));
@@ -19,7 +19,7 @@ jest.mock('../src/ui/kit', () => {
 });
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { WholeChat } = require('../src/review/chat-window') as typeof import('../src/review/chat-window');
+const { WholeChat } = require('../src/features/team/chat-window') as typeof import('../src/features/team/chat-window');
 
 const now = new Date('2026-12-15T12:00:00Z');
 const conversation = (id: string, title: string, updatedAt: string, question: string, pinned = false) => ({
@@ -41,7 +41,7 @@ const said = () => JSON.stringify(tree.toJSON());
 const find = (testID: string) => tree.root.findAll((one) => one.props.testID === testID && typeof one.type === 'string');
 const press = (testID: string) => act(() => tree.root.findAll((one) => one.props.testID === testID && typeof one.props.onPress === 'function')[0]!.props.onPress());
 const draw = () => act(() => {
-  tree = renderer.create(<WholeChat chat={chat as never} space={space} place={new ChatPlace()} hold="w/p" part="8 (III)" quoted={null} onClearQuote={() => undefined} prefill={null} onBack={back} pages={[]} />);
+  tree = renderer.create(<WholeChat chat={chat as never} space={space} place={new ChatPlace()} hold="w/p" part="8 (III)" quoted={null} onClearQuote={() => undefined} onSent={() => undefined} prefill={null} onBack={back} pages={[]} />);
 });
 
 beforeEach(() => {

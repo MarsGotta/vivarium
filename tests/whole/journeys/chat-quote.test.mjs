@@ -126,13 +126,15 @@ test('chat-5 · at the narrowest panel the long title and the model selector do 
       return {
         panel: Math.round(document.querySelector('vv-panel .panel').getBoundingClientRect().width),
         title: box(shown), model: box(header.querySelector('#chat-model')), header: box(header),
-        clipped: (() => { const text = document.createRange(); text.selectNodeContents(label); return text.getBoundingClientRect().width > shown.getBoundingClientRect().width; })(), tooltip: shown.getAttribute('title'),
+        // Only a box that clips its own text ends it in «…»: an inline element has no width of its own (clientWidth is 0).
+        ellipsis: label.clientWidth > 0 && label.scrollWidth > label.clientWidth && getComputedStyle(label).textOverflow === 'ellipsis',
+        tooltip: shown.getAttribute('title'),
       };
     });
     const found = await eventually(boxes, (now) => now.title.width > 0 && now.panel <= 282, { message: 'the narrowest panel' });
     assert.ok(found.title.right <= found.model.left + 0.5, `the title ends at ${found.title.right}, the selector starts at ${found.model.left}`);
     assert.ok(found.model.right <= found.header.right + 0.5, 'the selector stays inside the row');
-    assert.ok(found.clipped, 'the long title is cut with an ellipsis');
+    assert.ok(found.ellipsis, 'the long title ends in an ellipsis');
     assert.ok(found.tooltip.startsWith('¿Hola, hola'), 'the full title is its tooltip');
   }, 'chat-documents');
 });
@@ -169,4 +171,16 @@ test('chat-4 · a question about a selection keeps its fragment and its words wh
       assert.equal(await browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input').value), '¿Y si');
     });
   }
+});
+
+test('chat-4 · a fragment quoted for the next question is let go when she leaves the work, and her words stay', async () => {
+  await withChat(async (browser) => {
+    await quoteSelection(browser, QUOTE, QUOTE, QUOTE.length);
+    await (await browser.$('vv-chat-composer ki-prompt-input')).click();
+    await browser.keys('¿Y si');
+    await closeWork(browser);
+    await openWork(browser);
+    await eventually(() => browser.execute(() => document.querySelector('vv-chat-composer ki-prompt-input')?.value), (words) => words === '¿Y si', { message: 'her words in the composer' });
+    assert.equal((await composer(browser)).quote, null, 'the fragment was of the text as it was on screen then');
+  });
 });

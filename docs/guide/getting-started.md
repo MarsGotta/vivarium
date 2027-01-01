@@ -57,10 +57,10 @@ No file in an existing folder changes until you import a tree.
 | «Libre» | anything else: a manual, a course, notes for a book | you choose the levels and how it comes out |
 
 4. With «Libre», choose «Cómo se divide» ("how it is divided"): «Solo textos» (texts only), «Capítulos» (chapters), «Bloques y temas» (blocks and topics), «Secciones y poemas» (sections and poems) or «Con mis palabras» (your own words). Then choose «Cómo sale» ("how it comes out"): «Todo junto, cuando esté» (all at once, when ready) or «Por entregas» (in installments).
-5. Press «Continuar a la conversación» ("go on to the conversation"). With AI, the assistant asks what the work is about. As you answer, the «Semilla» and some proposed roots take shape beside the chat. You can edit the seed, and «Aceptar» (accept) or «Descartar» (discard) each root.
+5. Press «Continuar a la conversación» ("go on to the conversation"). With AI, the assistant asks what the work is about. As you answer, the «Semilla» and some proposed roots take shape beside the chat. You can edit the seed, and «Aceptar» (accept) or «Descartar» (discard) each root. «Parar» (stop) ends an answer that takes too long, and what you wrote stays in the field.
 6. Press «Crear el árbol» ("create the tree"). The tree opens.
 
-Without AI, step 5 shows a form where you write the seed by hand. «Guardar y seguir luego» ("save and continue later") keeps a half-finished conversation in the library, where «Retomar la conversación» resumes it.
+Without AI, the button of step 5 says «Continuar» and you write the seed by hand. «Guardar y seguir luego» ("save and continue later") keeps a half-finished conversation in the library, where «Retomar la conversación» resumes it.
 
 ## Write the first text
 
@@ -85,7 +85,7 @@ A folder that already is a tree is added as it is. A folder of texts goes throug
 3. «Propuesta de la IA» (AI proposal): you accept, correct or discard it group by group.
 4. «Aplicar» (apply): Vivarium saves a version first, then converts the folder and archives the originals.
 
-Nothing is touched before step 4. The grouped proposal needs AI. «Deshacer la migración» ("undo the migration") goes back; files you edited afterwards stay as they are.
+In the texts you bring in, a line with `---` starts a scene, as one with `***` does. Nothing is touched before step 4. The grouped proposal needs AI. «Deshacer la migración» ("undo the migration") goes back; files you edited afterwards stay as they are.
 
 ## Bring your space from another device
 

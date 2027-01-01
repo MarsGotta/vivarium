@@ -38,7 +38,6 @@ import {
   panelWords,
   pressReview,
   pressInPanel,
-  pressUndo,
   replaceOnce,
   slipsOf,
   waitForLine,
@@ -344,12 +343,16 @@ test('norm-6 · Command-Z once brings back both "-" lines and the straight quote
     // handler, not whatever held the button.
     assert.ok((await page(browser, 'editor')).focused, 'after the fix the editor holds the focus, so Command-Z can undo the fix');
 
-    await pressUndo(browser);
     const pressedAt = Date.now();
-    const shown = async () => (await blocksOf(browser)).map((b) => b.text);
-    const now = await eventually(shown, (texts) => texts.some((t) => t.includes('"el Faro"')), {
-      timeout: 1000, interval: 40, message: 'the editor showing the straight quotes right after Command-Z (before the pause that saves)',
+    // The keys and the reading in one turn of the page: what one Command-Z brings back is there with the press, long before
+    // the pause that saves, however busy the Mac is.
+    const now = await browser.execute(() => {
+      const text = document.querySelector('main [contenteditable="true"]');
+      text.focus();
+      for (const type of ['keydown', 'keyup']) text.dispatchEvent(new KeyboardEvent(type, { key: 'z', code: 'KeyZ', metaKey: true, bubbles: true, cancelable: true }));
+      return [...text.children].map((block) => block.textContent.replace(/\s+/g, ' ').trim());
     });
+    assert.ok(now.some((t) => t.includes('"el Faro"')), `the editor shows the straight quotes with the press; it shows ${JSON.stringify(now)}`);
     assert.ok(now.some((t) => t.startsWith('-Esta noche no subo al faro')), 'one Command-Z brings back the first "-" line');
     assert.ok(now.some((t) => t.startsWith('- ¿Piensas quedarte callada')), 'one Command-Z brings back the second "-" line');
     assert.ok(!now.some((t) => t.includes('«el Faro»')), 'the editor still shows the fixed quotes');

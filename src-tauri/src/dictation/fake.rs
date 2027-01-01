@@ -3,27 +3,30 @@
 
 use std::{
     path::PathBuf,
-    sync::mpsc::{Receiver, RecvTimeoutError},
+    sync::mpsc::Receiver,
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 use vivarium_engine::{DictationEvent, DictationFailure, Engine, ModelManifest};
 
+use super::{hand_over, hear};
+
 pub(super) enum Mode {
-    /// The microphone gives fixed words.
-    Words(String),
+    /// The microphone gives fixed words. When it is unplugged, that is half a second after it opens.
+    Words { text: String, unplugged: bool },
     /// macOS refuses the microphone.
     Denied,
 }
 
 pub(super) fn mode() -> Option<Mode> {
     match std::env::var("VIVARIUM_DEBUG_DICTATION").as_deref() {
-        Ok("fake") => Some(Mode::Words(
-            std::env::var("VIVARIUM_DEBUG_DICTATION_TEXT")
+        Ok(mode @ ("fake" | "unplugged")) => Some(Mode::Words {
+            text: std::env::var("VIVARIUM_DEBUG_DICTATION_TEXT")
                 .unwrap_or_else(|_| "Esto lo dicté sin teclado.".into()),
-        )),
+            unplugged: mode == "unplugged",
+        }),
         Ok("denied") => Some(Mode::Denied),
         _ => None,
     }
@@ -54,23 +57,23 @@ pub(super) fn session(engine: &Engine, mode: Mode, stop: &Receiver<()>) {
                 reason: DictationFailure::PermissionDenied,
             });
         }
-        Mode::Words(text) => {
+        Mode::Words { text, unplugged } => {
             trace(&json!({ "phase": "listening" }));
-            engine.report_dictation(DictationEvent::Listening);
             // A steady voice, so that a check can see the level move without a microphone.
             let mut step = 0u8;
-            while let Err(RecvTimeoutError::Timeout) = stop.recv_timeout(Duration::from_millis(100))
-            {
+            let level = || {
                 step = step.wrapping_add(1);
-                engine.report_dictation(DictationEvent::Level {
-                    level: 0.2 + f32::from(step % 5) * 0.15,
-                });
-            }
+                0.2 + f32::from(step % 5) * 0.15
+            };
+            let opened = Instant::now();
+            let cut = hear(engine, stop, level, || {
+                unplugged && opened.elapsed() > Duration::from_millis(500)
+            });
             trace(&json!({ "phase": "transcribing" }));
             engine.report_dictation(DictationEvent::Transcribing);
             thread::sleep(Duration::from_millis(150));
             trace(&json!({ "phase": "text", "text": text }));
-            engine.report_dictation(DictationEvent::Text { text });
+            hand_over(engine, Some(text), cut);
         }
     }
 }

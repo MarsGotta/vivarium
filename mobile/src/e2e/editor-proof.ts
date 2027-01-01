@@ -8,8 +8,8 @@ import { composeMarkdown, markdownBlocks } from 'vivarium-bridge';
 
 import type { EditorHandle } from '../editor/EditorView';
 import corpus from '../generated/editor-corpus.json';
-import type { Block, BlockEdit } from '../model/blocks';
-import { chunkText, differingChunks, sameBytes, utf8Bytes } from '../model/proof';
+import type { Block, BlockEdit } from '../platform/blocks';
+import { chunkText, differingChunks, sameBytes, utf8Bytes } from './proof';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const compose = (bytes: ArrayBuffer, edits: BlockEdit[]): ArrayBuffer => composeMarkdown(bytes, false, JSON.stringify(edits));

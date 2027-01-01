@@ -1,5 +1,6 @@
 // gdd:relations-7 who-knows-1 — polish 5 (roots): the detail of a scene of a relation, the old notes of Quién sabe qué with their
 // «Quién» and «Quitar», and the question before taking one out are drawn as EstadosEscena draws them, in light and dark.
+import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -76,6 +77,10 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await sizeViewport(browser, 1440, 900);
         await openRoot(browser, 'Nora e Iris');
         await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-together-latest .scene-detail-toggle'))), Boolean, { message: 'the latest scenes' });
+        // Relacion draws «Juntas a lo largo de la historia» 28 under what comes before it: here, the paragraph of the text.
+        const gap = await browser.execute(() => Math.round(document.querySelector('.together-heading').getBoundingClientRect().top
+          - document.querySelector('.root-prose .ProseMirror > p').getBoundingClientRect().bottom));
+        assert.equal(gap, 28);
         await browser.execute(() => document.querySelector('vv-together-latest .scene-detail-toggle').click());
         await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-together-latest vv-scene-detail .scene-detail'))), Boolean, { message: 'the detail' });
         compare(await browser.execute(measureDetail, false), drawn, 'The detail of a scene');

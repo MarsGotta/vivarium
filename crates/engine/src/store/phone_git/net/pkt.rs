@@ -2,7 +2,7 @@
 
 use std::io::Read;
 
-use super::super::super::cloud::RemoteError;
+use crate::store::remote::RemoteError;
 
 /// The end of a message.
 pub(super) const FLUSH: &[u8] = b"0000";

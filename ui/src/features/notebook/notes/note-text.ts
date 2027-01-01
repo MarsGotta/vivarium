@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { ProseEditor, type ProseEditorOptions } from '../../../editor/prose-editor';
 import type { Block, BlockEdit } from '../../../engine/bindings';
 import { Engine } from '../../../engine/engine.service';
-import { InsertMenuStore } from '../../../state/insert-menu.store';
-import { SpellingStore } from '../../../state/spelling.store';
-import { DrawnViews } from '../../drawn';
+import { InsertMenuStore } from '../../../state/shell/insert-menu.store';
+import { SpellingStore } from '../../../state/language/spelling.store';
+import { DrawnViews } from '../../documents';
 
 /** What is written in one place of a note: the edits that say it, and the blocks the editor holds. */
 export interface NoteWords {
@@ -55,7 +55,7 @@ export class NoteText {
   }
 
   focus(): void {
-    this.prose?.refocus();
+    this.prose?.focusCaret();
   }
 
   private make(): void {

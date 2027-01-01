@@ -1,5 +1,5 @@
 // The rules of what takes time: when something is said, how a button's work ends and what the button says then.
-import { appearsAtEnd, LONG_AFTER, nextLook, REST, settled, SHOW_AFTER, stageOf, STUCK_AFTER, wordOf } from '../src/model/waits';
+import { appearsAtEnd, LONG_AFTER, nextLook, REST, settled, SHOW_AFTER, stageOf, STUCK_AFTER, wordOf } from '../src/platform/waits';
 
 describe('where a wait stands', () => {
   it('says nothing before 200 milliseconds, then draws what comes, and over ten seconds says what it is doing', () => {

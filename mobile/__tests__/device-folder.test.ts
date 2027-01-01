@@ -3,7 +3,7 @@ import { disk } from '../jest/files-fake';
 
 jest.mock('expo-file-system', () => require('../jest/files-fake').files);
 
-const { deviceFolder } = require('../src/lib/device-folder') as typeof import('../src/lib/device-folder');
+const { deviceFolder } = require('../src/platform/device-folder') as typeof import('../src/platform/device-folder');
 
 const OLD = 'device-container/Documents/device';
 const HOME = 'device-container/Library/Application Support/device';

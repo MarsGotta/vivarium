@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { artboardRenderer } from '../support/artboard.mjs';
 import { openPart2 } from '../support/design-page.mjs';
+import { slipShown } from '../support/drag-slip.mjs';
 import { eventually, page } from '../support/ui.mjs';
 
 function measure(selector) {
@@ -32,6 +33,7 @@ for (const theme of ['Light', 'Dark']) {
       const grip = { width: 12, height: 14 };
       const { page: states } = await renderer.render(`${dark}EstadosNavegador`);
       const target = await states.evaluate(measure, '.vv-drop-line');
+      const drawnSlip = await states.evaluate(slipShown, { drawn: 0 });
       const { page: focus } = await renderer.render(`${dark}Foco`);
       const prose = await focus.evaluate(measure, 'main .vv-prose');
       const paper = await focus.evaluate(measure, '.vv-window');
@@ -49,6 +51,11 @@ for (const theme of ['Light', 'Dark']) {
       assert.deepEqual([body.color, body.size, body.lineHeight], [ink2, '13px', '20px']);
       const handle = await browser.execute(measure, '[draggable="true"] ki-icon');
       assert.deepEqual([handle.width, handle.height], [grip.width, grip.height]);
+      // What follows the pointer is the slip of EstadosNavegador, not the row: the grip and the name, 180 wide.
+      const slip = await browser.execute(slipShown, { handle: '[draggable="true"]' });
+      const label = await browser.execute(() => document.querySelector('[draggable="true"]').closest('[data-branch]').querySelector('.vv-row-open').textContent.trim());
+      assert.deepEqual(slip, [label, ...drawnSlip.slice(1)]);
+      await eventually(() => browser.execute(() => document.querySelectorAll('.vv-dragging').length), (left) => left === 0, { message: 'the slip is taken away' });
       await browser.execute(() => {
         const grip = document.querySelector('[draggable="true"]');
         const row = document.querySelector('[data-branch$="/part-1.md"]');
@@ -71,7 +78,7 @@ for (const theme of ['Light', 'Dark']) {
       }
       assert.equal((await browser.execute(measure, '.focus-mode')).background, paper.background);
       assert.ok(Math.abs(await browser.execute(centre, '.focus-top .vv-meta') - drawnTitle) <= 1, 'the focus title sits where it is drawn');
-      assert.equal(await browser.execute(() => [...document.querySelectorAll('.focus-bottom ki-kbd')].filter((kbd) => kbd.keys === 'esc').length), 1);
+      assert.equal(await browser.execute(() => [...document.querySelectorAll('.focus-bottom .vv-kbd')].filter((key) => key.textContent.trim() === 'esc').length), 1);
     } finally {
       await opened?.close();
       await renderer.close();

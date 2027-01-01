@@ -1,6 +1,6 @@
 // The editor's headings, lists, quotes, tables, code and the marks beyond bold and italic. Each block
 // at the top of the document remembers the id of the block of the file it came from, like a paragraph.
-import { type AnyExtension, Node, mergeAttributes } from '@tiptap/core';
+import { type AnyExtension, InputRule, Node, mergeAttributes } from '@tiptap/core';
 import Blockquote from '@tiptap/extension-blockquote';
 import Code from '@tiptap/extension-code';
 import CodeBlock from '@tiptap/extension-code-block';
@@ -9,9 +9,10 @@ import Link from '@tiptap/extension-link';
 import { BulletList, ListItem, ListKeymap, OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import Strike from '@tiptap/extension-strike';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { Plugin } from '@tiptap/pm/state';
 import { es, fill } from '../copy/es';
-import { BLOCK_ID } from '../rules/blocks';
-import { VERSE } from '../rules/rich';
+import { BLOCK_ID } from '../rules/writing/blocks';
+import { VERSE } from '../rules/writing/rich';
 import { cellLines } from './cell-lines';
 import { Details, DetailsContent, DetailsSummary } from './details-node';
 import { DrawnBlock, type DrawnBlockOptions } from './drawn-node';
@@ -42,9 +43,19 @@ const IdentifiedBulletList = BulletList.extend({
   },
 });
 
+/** Only a number a file can hold opens a list, typed or pasted: «D. Theo» and a line with a telephone are words. */
 const IdentifiedOrderedList = OrderedList.extend({
   addAttributes() {
     return { ...this.parent?.(), [BLOCK_ID]: ID };
+  },
+  addInputRules() {
+    return (this.parent?.() ?? []).map(({ handler }) => new InputRule({ find: /^(\d{1,9})\.\s$/, handler }));
+  },
+  addProseMirrorPlugins() {
+    const isNumbered = (event: ClipboardEvent) => /^\s*\d{1,9}[.)]\s/.test(event.clipboardData?.getData('text/plain') ?? '');
+    return (this.parent?.() ?? []).map(
+      (plugin) => new Plugin({ props: { handlePaste: (view, event, slice) => isNumbered(event) && plugin.props.handlePaste?.call(plugin, view, event, slice) } }),
+    );
   },
 });
 
@@ -91,11 +102,42 @@ const VerseBlock = Node.create({
   },
 });
 
+/**
+ * A file has no merged cells: one that is pasted keeps its words in its first place, and the others it took are empty cells. A page
+ * may give one more columns than its table has: those are left out.
+ */
+function unmerged(table: HTMLTableElement): HTMLTableElement {
+  const rows = [...table.rows];
+  const taken = new Set<unknown>();
+  let width = 0;
+  rows.forEach((row, at) => {
+    for (let column = 0; column < row.cells.length; column += 1) {
+      const cell = row.cells[column]!;
+      if (taken.has(cell)) continue;
+      width = Math.max(width, column + 1);
+      const { colSpan, rowSpan } = cell;
+      cell.colSpan = 1;
+      cell.rowSpan = 1;
+      rows.slice(at, at + rowSpan).forEach((below, down) => {
+        const own = down === 0 ? 1 : 0;
+        const empty = Array.from({ length: colSpan - own }, () => cell.cloneNode(false));
+        const next = below.cells[column + own];
+        if (next) next.before(...empty);
+        else below.append(...empty);
+        empty.forEach((one) => taken.add(one));
+      });
+    }
+  });
+  for (const row of rows) [...row.cells].slice(width).forEach((cell) => cell.remove());
+  return table;
+}
+
 /** A table keeps the alignment its columns had in the file, even though the editor draws none. */
 const IdentifiedTable = Table.extend({
   addAttributes() {
     return { ...this.parent?.(), [BLOCK_ID]: ID, align: { default: [], rendered: false } };
   },
+  parseHTML: () => [{ tag: 'table', contentElement: (table) => unmerged(table as HTMLTableElement) }],
   addNodeView() {
     return ({ node, editor, getPos }) => new TableBlock(node, editor, getPos);
   },

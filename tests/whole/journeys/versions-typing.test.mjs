@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { TypingSignal, TYPING_SIGNAL_MS } = await import('../../../ui/src/rules/typing-signal.ts');
+const { TypingSignal, TYPING_SIGNAL_MS } = await import('../../../ui/src/rules/writing/typing-signal.ts');
 
 test('versions-12 · typing sends one light signal at the first edit and at most one in each stretch after it', () => {
   const sent = [];

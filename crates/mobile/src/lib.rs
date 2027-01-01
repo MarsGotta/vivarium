@@ -9,7 +9,7 @@ use std::sync::mpsc;
 
 use vivarium_engine::{
     BlockEdit, BranchStatus, CanonSearchQuery, CommentEditState, Engine, EngineError, EngineEvent,
-    NamedOutcome, SpaceStatus,
+    NamedOutcome, SaveReceipt, SpaceStatus,
 };
 
 mod additions;
@@ -26,7 +26,7 @@ mod sync;
 
 pub use ai::MacLink;
 pub use bring_in::bring_in_progress;
-pub use clock::zone_at;
+pub use clock::{pin_clock, zone_at};
 pub use cloud::PhoneKeys;
 pub use link::{
     DeviceIdentity, LinkError, LinkedMac, MacStatus, check_pairing_code, confirmation_digits,
@@ -187,6 +187,8 @@ pub struct PartView {
     pub published_on: Option<String>,
     /// The blocks the editor is shown (`Block[]`), as JSON.
     pub blocks_json: String,
+    /// Whether the blocks were read as verse: a line break is a line of the poem.
+    pub verse: bool,
     /// The words of its prose.
     pub words: u32,
     /// Reading time in minutes.
@@ -217,8 +219,6 @@ pub enum SaveOutcome {
     Saved {
         revision: String,
         reading_minutes: u32,
-        words: u32,
-        modified_at: u32,
     },
     /// The file changed on disk since it was read: nothing was written.
     Conflict,
@@ -226,6 +226,15 @@ pub enum SaveOutcome {
     Locked,
     /// The folder did not take the file: nothing was written.
     Failed { detail: String },
+}
+
+impl From<SaveReceipt> for SaveOutcome {
+    fn from(receipt: SaveReceipt) -> Self {
+        Self::Saved {
+            revision: receipt.revision,
+            reading_minutes: receipt.reading_minutes,
+        }
+    }
 }
 
 /// One version of a part, as the phone keeps it: a snapshot under `.vivarium/phone/`.
@@ -343,6 +352,11 @@ impl Space {
     /// Where a root is named, as the desktop's `root_mentions` returns it, as JSON (`RootMentions`).
     pub fn root_mentions(&self, work_id: String, root_id: String) -> Result<String, MobileError> {
         json(&self.engine.root_mentions(&work_id, &root_id, None)?)
+    }
+
+    /// Where each root is first named, as the desktop's `first_mentions` returns it (`FirstMention[]`).
+    pub fn first_mentions(&self, work_id: String) -> Result<String, MobileError> {
+        json(&self.engine.first_mentions(&work_id)?)
     }
 
     /// What a root knows, or who knows it, as the desktop's `root_knowledge` returns it, as JSON (`RootKnowledge[]`).
@@ -506,6 +520,7 @@ impl Space {
             narrator: self.narrator(&work_id, &part_id),
             published_on: view.published_on.clone(),
             blocks_json: json(&view.blocks)?,
+            verse: view.level.verse,
             words,
             reading_minutes: view.reading_minutes,
             revision: view.revision.clone(),
@@ -559,24 +574,31 @@ impl Space {
             .engine
             .save_branch(&work_id, &part_id, edits, &revision, keep_mine, review)
         {
-            Ok(receipt) => {
-                let words = self.engine.part_words(&work_id, &part_id)?;
-                let modified_at = self
-                    .engine
-                    .peek_branch(&work_id, &part_id)
-                    .map_or(0, |view| view.modified_at);
-                Ok(SaveOutcome::Saved {
-                    revision: receipt.revision,
-                    reading_minutes: receipt.reading_minutes,
-                    words,
-                    modified_at,
-                })
-            }
+            Ok(receipt) => Ok(SaveOutcome::from(receipt)),
             Err(EngineError::ExternalEditConflict) => Ok(SaveOutcome::Conflict),
             Err(EngineError::Locked) => Ok(SaveOutcome::Locked),
             Err(EngineError::SaveFailed(detail)) => Ok(SaveOutcome::Failed { detail }),
             Err(other) => Err(other.into()),
         }
+    }
+
+    /// Puts what she typed and is not saved (`BlockEdit[]` as JSON) into a version, without writing the file: she goes on with the
+    /// text that somebody else left in it. Whether one was recorded. Refused when the space keeps versions and none could be made,
+    /// so that nothing is chosen over words that are nowhere else.
+    pub fn keep_unsaved_text(
+        &self,
+        work_id: String,
+        part_id: String,
+        edits_json: String,
+    ) -> Result<bool, MobileError> {
+        let edits = docs::parsed(&edits_json)?;
+        let kept = self.engine.keep_unsaved_text(&work_id, &part_id, edits)?;
+        if !kept && self.engine.keeps_versions()? {
+            return Err(MobileError::Failed {
+                detail: "no version could be made of the text".to_owned(),
+            });
+        }
+        Ok(kept)
     }
 
     /// The author is typing: the pause that groups what she saved into a version counts from now.

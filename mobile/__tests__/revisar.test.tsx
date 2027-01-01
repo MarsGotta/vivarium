@@ -4,12 +4,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { NormReport } from '@engine/bindings';
 
-import { ReviewBody } from '../src/review/check';
-import { useNow, type NowController, type ReviewPorts } from '../src/review/use-review';
-import type { ReadingController } from '../src/review/use-reading';
-import { SpellingMenu } from '../src/review/spelling-menu';
-import type { SpellingState } from '../src/model/spelling';
-import { nowSteps } from '../src/model/check';
+import { ReviewBody } from '../src/features/review/check';
+import { useNow, type NowController } from '../src/features/review/use-review';
+import { type ReviewPorts } from '../src/editor/part-ports';
+import type { ReadingController } from '../src/features/review/use-reading';
+import { SpellingMenu } from '../src/features/writing/spelling-menu';
+import type { SpellingState } from '../src/features/review/check-model';
+import { nowSteps } from '../src/features/review/check-model';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import normJson from './payloads/review/norm.json';
 
@@ -109,11 +110,30 @@ describe('«Revisar» in one place', () => {
     expect(stepping.leave).toHaveBeenCalled();
   });
 
+  it('reads the sentence of a step aloud with what goes and what comes', () => {
+    const changed = [{ kind: 'same' as const, text: 'Dijo ' }, { kind: 'del' as const, text: '-no' }, { kind: 'add' as const, text: '—no' }, { kind: 'same' as const, text: '.' }];
+    const steps = nowSteps({ spelled: [], slips: slips.map((slip) => ({ slip, passage: changed })) }, new Set());
+    const tree = render(body(controller({ steps, at: 0 }), reader()));
+    expect(byId(tree, 'step-passage')[0]?.props.accessibilityLabel).toBe('Dijo Se quita: -no Se pone: —no .');
+  });
+
   it('E35: says what is being read, that she can keep writing, and stops when she asks', () => {
     const news = { running: true, asked: ['story', 'proof'], progress: [], last: null, writers: [] };
     const tree = render(body(controller(), reader({ news, running: true })));
     expect(texts(tree)).toEqual(expect.arrayContaining(['leyendo…', 'después', 'Detener', 'Puedes seguir escribiendo mientras lee.']));
     expect(byId(tree, 'read-part')).toHaveLength(0);
+  });
+
+  it('E06: goes on with Codex from where Claude’s limit stopped it, and only when the Mac has it', () => {
+    const news = { running: false, asked: ['story', 'proof'], progress: [{ reading: 'proof', stage: 'usageLimit', provider: 'claude', commentsByLens: [], resetAt: null }], last: null, writers: [] };
+    const reading = reader({ news, codex: true });
+    const tree = render(body(controller(), reading));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['La lectura se detuvo en Corrección', 'Seguir con Codex', 'Más tarde']));
+    press(tree, 'reading-go-on');
+    expect(reading.goOn).toHaveBeenCalledWith(1, 'codex');
+    const alone = render(body(controller(), reader({ news, codex: false })));
+    expect(texts(alone)).toContain('Más tarde');
+    expect(byId(alone, 'reading-go-on')).toHaveLength(0);
   });
 
   it('E60: with no AI says so and how to connect one, and what needs none keeps working', () => {

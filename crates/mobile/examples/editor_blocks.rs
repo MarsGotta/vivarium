@@ -1,4 +1,4 @@
-//! A command for the editor's byte-stability test (`mobile/__tests__/editor-roundtrip.test.ts`): it reaches the bridge's two pure
+//! A command for the editor's byte-stability test (`mobile/__tests__/editor/roundtrip.test.ts`): it reaches the bridge's two pure
 //! functions from Node, one file at a time, and reads or writes nothing of its own.
 //!
 //! `editor_blocks blocks <file>` prints the blocks of a Markdown file as JSON; `editor_blocks compose <file> <edits.json>` prints the

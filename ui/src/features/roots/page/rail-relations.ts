@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
 import { Engine } from '../../../engine/engine.service';
-import { type Joined, type PlainConnection, joinedLines, joinedNote, linkedNow, plainConnections } from '../../../rules/root-page';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { WorkStore } from '../../../state/work.store';
+import { type Joined, type PlainConnection, joinedLines, joinedNote, linkedNow, plainConnections } from '../../../rules/roots/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { WorkStore } from '../../../state/writing/work.store';
+import { CentreStore } from '../../../state/shell/centre.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 import { ConnectDialog } from './connect-dialog';
 import { ConnectionDetail } from './connection-detail';
 import { RootMark } from './root-mark';
@@ -23,6 +25,8 @@ export class RailRelations {
   readonly name = input.required<string>();
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  private readonly centre = inject(CentreStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly roots = inject(RootStore);
   private readonly page = inject(RootPageStore);
   protected readonly side = es.rootPage.side;
@@ -30,12 +34,11 @@ export class RailRelations {
   protected readonly shown = signal<string | null>(null);
   /** The connection whose label is being written again. */
   protected readonly changing = signal<{ from: string; to: string } | null>(null);
-  protected readonly copy = es.roots.connections;
 
   /** The relationships the root belongs to, read from their files: the rail never waits for the map. */
   private readonly related = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       return work ? { work, root: this.rootId() } : undefined;
     },
     loader: ({ params }) => this.engine.rootRelations(params.work, params.root),
@@ -58,9 +61,9 @@ export class RailRelations {
   /** How many scenes each shown relationship has, counted as its own page counts them. */
   private readonly scenes = resource({
     params: () => {
-      const work = this.work.work()?.id;
+      const work = this.openWork.id();
       const ids = this.within().flatMap((line) => (line.relationId ? [line.relationId] : []));
-      const plans = (this.work.work()?.nodes ?? []).filter((node) => node.level.holdsPlan).map((node) => node.id);
+      const plans = (this.openWork.work()?.nodes ?? []).filter((node) => node.level.holdsPlan).map((node) => node.id);
       return work && ids.length ? { work, ids, plans } : undefined;
     },
     loader: async ({ params }) => new Map(await Promise.all(params.ids.map(async (id) => {
@@ -77,17 +80,18 @@ export class RailRelations {
   });
   protected readonly moreRelations = computed(() => this.joined().length - this.within().length);
   protected showOnMap(): void {
-    this.work.showOnMap(this.rootId());
+    void this.centre.goTo({ kind: 'view', view: 'map', root: this.rootId() });
   }
 
   /** The line whose detail is open, as the files stand now: a connection that was removed closes it. */
   protected readonly detail = computed(() => this.lines().find((line) => line.id === this.shown() && line.plain.length) ?? null);
 
-  /** «Crear su raíz»: the connection becomes a relationship that keeps its label and since when. */
+  /** «Crear su raíz»: the connection becomes a relationship that keeps its label and since when. It opens if she is still here. */
   protected async makeRoot(one: PlainConnection): Promise<void> {
     this.shown.set(null);
+    const from = this.rootId();
     const made = await this.roots.rootOfConnection(one.file, one.reference);
-    if (made) await this.roots.open(made);
+    if (made && this.roots.view()?.summary.id === from) await this.work.openMentionRoot(made);
   }
 
   protected disconnect(one: PlainConnection): void {

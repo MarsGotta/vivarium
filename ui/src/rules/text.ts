@@ -25,7 +25,7 @@ export function sizeAt(zoom: number): number {
 }
 
 /**
- * The width of the column, as CSS: the medium one is the measure PropEscribir draws, 640 points, for every tab of the panel; on a
+ * The width of the column, as CSS: the medium one is the measure Main.dc.html draws, 640 points, for every tab of the panel; on a
  * small window it fills the pane, which keeps its own side margins. It grows with the text, so that a line keeps its words.
  */
 const MEASURES: Readonly<Record<Width, (points: (drawn: number) => string) => string>> = {

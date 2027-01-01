@@ -7,7 +7,7 @@
 //! of free text: the mark keeps back a root, what refers to it and what was copied from it, not every
 //! mention of its name.
 
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 use std::collections::BTreeSet;
 
 use vivarium_core::{Data, RootHeader, read_front, split, write_front};
@@ -18,6 +18,28 @@ use crate::store::Directory;
 /// The file of the root `id` without what its header says of roots kept from the team. A header that
 /// cannot be read does not go at all.
 pub(crate) fn for_the_team<'s>(work: &Directory, id: &str, source: &'s str) -> Cow<'s, str> {
+    told_to_the_team(source, || Kept::read(work, id))
+}
+
+/// [`for_the_team`] of each of `files`, a file's id and its text, in their order: the roots kept back are read
+/// once for all of them.
+pub(crate) fn each_for_the_team<'a>(
+    work: &'a Directory,
+    files: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<Cow<'a, str>> {
+    let mut kept = Kept::read(work, "");
+    let told = files.into_iter().map(|(id, source)| {
+        kept.id = id;
+        told_to_the_team(source, || &kept)
+    });
+    told.collect()
+}
+
+/// `source` as it goes to the team. `kept` is asked for only when there is a header to hold against it.
+fn told_to_the_team<'s, 'k, K: Borrow<Kept<'k>>>(
+    source: &'s str,
+    kept: impl FnOnce() -> K,
+) -> Cow<'s, str> {
     let parts = split(source);
     if parts.front.is_empty() {
         return Cow::Borrowed(source);
@@ -25,7 +47,8 @@ pub(crate) fn for_the_team<'s>(work: &Directory, id: &str, source: &'s str) -> C
     let Some(Data::Map(entries)) = read_front(parts.front) else {
         return Cow::Owned(format!("{}{}", parts.bom, parts.body));
     };
-    let kept = Kept::read(work, id);
+    let kept = kept();
+    let kept = kept.borrow();
     let told = kept.entries(&entries);
     // A comment is not an entry: one that names them goes with the header written again.
     if told == entries && !kept.mentioned(parts.front) {

@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { KiButton, KiDialog, KiInput, KiOption, KiSelect } from '@kimen/angular';
 import { es, fill } from '../../../copy/es';
-import { branchChoices, referenceTo } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
-import { WorkStore } from '../../../state/work.store';
+import { branchChoices, referenceTo } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { EditorSessionStore } from '../../../state/writing/editor-session.store';
 
 /** «Conectar dos raíces»: a label and since when, and no root of its own (E141). The page and the Map ask with it. */
 @Component({
@@ -61,7 +61,7 @@ export class ConnectDialog {
   readonly connected = output<void>();
   private readonly page = inject(RootPageStore);
   private readonly roots = inject(RootStore);
-  private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
   protected readonly copy = es.rootPage.connect;
   protected readonly always = es.rootPage.since.always;
   protected readonly first = linkedSignal(() => this.from());
@@ -72,7 +72,7 @@ export class ConnectDialog {
   protected readonly failed = signal(false);
   protected readonly failure = computed(() => (this.roots.issue() === 'conflict' ? es.roots.conflict : es.roots.saveFailed));
   protected readonly ready = computed(() => !this.sending() && Boolean(this.first() && this.second() && this.label().trim()));
-  protected readonly parts = computed(() => branchChoices(this.page.nodes(), this.work.loaded()?.view.id ?? null).slice(0, 12));
+  protected readonly parts = computed(() => branchChoices(this.page.nodes(), this.session.loaded()?.view.id ?? null).slice(0, 12));
 
   protected choices(taken: string): { id: string; name: string }[] {
     return this.page.catalogue().filter((root) => root.id !== taken && !root.deprecated);

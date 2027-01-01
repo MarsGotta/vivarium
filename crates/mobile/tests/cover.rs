@@ -11,7 +11,6 @@ type Tested = Result<(), Box<dyn std::error::Error>>;
 const WORK: &str = "mareas";
 const PART: &str = "branches/part-1.md";
 const TEXT: &str = "---\ntype: Branch\nx-vivarium-level: part\ntitle: Parte (I)\n---\n\nPrimera frase.\n\n***\n\nSegunda frase.\n";
-const DATE: &str = "2026-12-15";
 
 struct Opened {
     dir: tempfile::TempDir,
@@ -187,7 +186,6 @@ fn saved(opened: &Opened, folder: Option<&Path>) -> Result<Reviewed, Box<dyn std
         PART.into(),
         opened.revision()?,
         folder.map(|folder| folder.to_string_lossy().into_owned()),
-        DATE.into(),
     ))
 }
 

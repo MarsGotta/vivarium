@@ -2,8 +2,8 @@
 import renderer, { act } from 'react-test-renderer';
 import { useEffect } from 'react';
 
-import { SpaceProvider, useSpace } from '../src/lib/space-context';
-import { lostLines } from '../src/model/start-over';
+import { SpaceProvider, useSpace } from '../src/space/space-context';
+import { lostLines } from '../src/features/settings/start-over';
 
 const mockOpened: { appearance: string; text: string }[] = [];
 jest.mock('vivarium-bridge', () => ({
@@ -20,7 +20,7 @@ jest.mock('vivarium-bridge', () => ({
     },
   },
 }));
-jest.mock('../src/lib/space', () => ({ prepareSpace: () => '/space' }));
+jest.mock('../src/space/space', () => ({ prepareSpace: () => '/space' }));
 
 let held: ReturnType<typeof useSpace>;
 let mounted = 0;

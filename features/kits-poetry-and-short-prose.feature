@@ -70,7 +70,8 @@ Feature: Two more kits, «Poemario» and «Texto breve», so the author's poems 
     @id:kits-poetry-and-short-prose-8
     Scenario: A poem has no timeline, no plan and no consistency pass
       When she opens the work "Orillas" and its poem
-      Then the title bar offers no «Cronología», the navigator's menu and the chat suggest no outline, and «Preparar» says nothing about a plan
+      Then its head does not ask who tells it
+      And the title bar offers no «Cronología», the navigator's menu and the chat suggest no outline, and «Preparar» says nothing about a plan
       And «Comprobar» runs the norm and the copy-editing pass and never starts a consistency pass
       And the notebook has «Decisiones» and «Revisiones» and no «Quién sabe qué»
 

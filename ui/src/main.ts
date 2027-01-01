@@ -1,22 +1,21 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import './kimen';
-import './state/words';
+import './state/writing/words';
 import { client } from './engine/client';
-import { App } from './app/app';
 import { appConfig } from './app/app.config';
 import { es } from './copy/es';
-import { unexpected } from './rules/trouble';
-import { Settings } from './features/settings';
+import { unexpected } from './engine/trouble';
 import { dropSplash } from './shared/splash';
 
-// The Settings window is the app's own page, told which screen to show by its address.
-const root = new URLSearchParams(window.location.search).has('settings') ? Settings : App;
+// The Settings window is the app's own page, told which screen to show by its address. Each window loads only its own screen.
+const settings = new URLSearchParams(window.location.search).has('settings');
 // The picture of the start is the main window's: the Settings window never shows it.
-if (root === Settings) dropSplash(document);
+if (settings) dropSplash(document);
 const splashWord = document.querySelector('#vv-splash p');
 if (splashWord) splashWord.textContent = es.starting;
 
-void bootstrapApplication(root, appConfig).catch((error: unknown) => {
+const screen = settings ? import('./features/settings').then((module) => module.Settings) : import('./app/app').then((module) => module.App);
+void screen.then((root) => bootstrapApplication(root, appConfig)).catch((error: unknown) => {
   client.noteTrouble(unexpected('error', error));
   console.error(error);
 });

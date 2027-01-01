@@ -1,0 +1,22 @@
+<button #control type="button" class="control" [class.without]="tells() === null" [attr.aria-label]="name()"
+  [attr.aria-expanded]="state.open()" (click)="toggle()">
+  <ki-icon name="user" aria-hidden="true" />{{ words() }}
+</button>
+@if (state.open()) {
+  <vv-field-popover [state]="state" [heading]="copy.dialog" [failure]="copy.failed" [from]="control" (submitted)="save()">
+    <ki-select [label]="copy.field" size="sm" [value]="chosen()" [disabled]="state.busy()" (change)="pick($event)">
+      <ki-option value="">{{ copy.nobody }}</ki-option>
+      @for (root of characters.hasValue() ? characters.value() : []; track root.id) {
+        <ki-option [value]="root.id">{{ root.name }}</ki-option>
+      }
+    </ki-select>
+    @if (inherited(); as line) {
+      <span class="vv-meta">{{ line }}</span>
+    }
+    <span class="vv-meta">{{ copy.note }}</span>
+    <ki-button type="button" variant="primary" size="sm" [waits]="state.busy()" (click)="save()">{{ copy.save }}</ki-button>
+    @if (own() !== null) {
+      <ki-button type="button" variant="quaternary" size="sm" [waits]="state.busy()" (click)="clear()">{{ copy.clear }}</ki-button>
+    }
+  </vv-field-popover>
+}

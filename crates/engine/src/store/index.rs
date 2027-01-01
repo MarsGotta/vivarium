@@ -1,14 +1,21 @@
 //! SQLite cache writes bypass the version queue. The cache can always be regenerated.
 
-use crate::trouble_log::{Heeded, Level, Line, note};
-use std::{io, os::fd::AsFd, path::Path};
+mod excluded;
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+use std::os::fd::AsFd;
+use std::path::Path;
+
+use excluded::Rules;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use rustix::fs::{AtFlags, FileType, statat, unlinkat};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
-use crate::index::{Edge, IndexedCraft};
-
-use super::{Directory, create_new, git::Git, hash, write_stamped};
+use super::git::Git;
+use super::{Directory, create_new, hash, write_stamped};
+use crate::base::trouble_log::{Heeded, Level, Line, note};
 
 const FILE: &str = ".vivarium/index.sqlite";
 const SUFFIXES: [&str; 4] = ["", "-journal", "-wal", "-shm"];
@@ -16,6 +23,16 @@ const EXCLUDE: &str = ".git/info/exclude";
 /// What git is told to leave out: the index and its journals, and the pictures made smaller for the
 /// screen (`.vivarium/cache/`), which can all be made again.
 const RULES: [&[u8]; 2] = [b"**/.vivarium/index.sqlite*", b"**/.vivarium/cache/"];
+
+/// The tables with a row for each branch.
+const TABLES: [&str; 2] = ["appearance_cache", "craft_cache"];
+
+/// What a branch's row was made from.
+struct Row {
+    table: &'static str,
+    branch: String,
+    revision: String,
+}
 
 pub(super) fn is_cache_file(path: &Path) -> bool {
     path.to_str()
@@ -117,38 +134,62 @@ impl Cache {
             .collect()
     }
 
-    /// The branches whose cached rows were made from text the file no longer has. A fingerprint ends
-    /// holds the hash of the branch it was made from (its second part), so freshness is that hash against the file's now.
-    pub(crate) fn stale_branches(&self, work: &Directory) -> Vec<String> {
-        let mut stale = Vec::new();
-        for table in ["appearance_cache", "craft_cache"] {
-            let Ok(mut query) = self
-                .0
-                .prepare(&format!("SELECT branch, fingerprint FROM {table}"))
-            else {
-                continue;
-            };
-            let Ok(rows) = query.query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            }) else {
-                continue;
-            };
-            for (branch, fingerprint) in rows.flatten() {
-                // `rules:revision`, and for the craft rows `rules:revision:tracked-words`: the revision is always the second part.
-                let revision = fingerprint.split(':').nth(1).unwrap_or_default();
-                let current = work.read(Path::new(&branch)).ok().map(|bytes| hash(&bytes));
-                if current.as_deref() != Some(revision) && !stale.contains(&branch) {
-                    stale.push(branch);
-                }
+    /// The branches whose rows were made from a text their file no longer has. A row whose file is not there has nothing to be read
+    /// again.
+    pub(crate) fn stale_branches(&self, bytes: &impl Fn(&str) -> Option<Vec<u8>>) -> Vec<String> {
+        let mut made: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for row in self.rows() {
+            made.entry(row.branch).or_default().insert(row.revision);
+        }
+        let changed = |branch: &str, revisions: &BTreeSet<String>| {
+            let now = bytes(branch).map(|bytes| hash(&bytes));
+            now.is_some_and(|now| revisions.iter().any(|made| *made != now))
+        };
+        made.into_iter()
+            .filter(|(branch, revisions)| changed(branch, revisions))
+            .map(|(branch, _)| branch)
+            .collect()
+    }
+
+    /// Forgets the rows of any text but the ones just `read`, each branch with its revision.
+    pub(crate) fn keep_only(&self, read: &BTreeMap<String, String>) {
+        for row in self.rows() {
+            if read.get(&row.branch) != Some(&row.revision) {
+                let _ = self.0.execute(
+                    &format!("DELETE FROM {} WHERE branch = ?1", row.table),
+                    [row.branch],
+                );
             }
         }
-        stale
+    }
+
+    fn rows(&self) -> Vec<Row> {
+        TABLES
+            .into_iter()
+            .flat_map(|table| self.rows_of(table).unwrap_or_default())
+            .collect()
+    }
+
+    fn rows_of(&self, table: &'static str) -> rusqlite::Result<Vec<Row>> {
+        let mut query = self
+            .0
+            .prepare(&format!("SELECT branch, fingerprint FROM {table}"))?;
+        let rows = query.query_map([], |row| {
+            let fingerprint: String = row.get(1)?;
+            Ok(Row {
+                table,
+                branch: row.get(0)?,
+                // Whatever else the row was made with, the revision of its text is always the second part.
+                revision: fingerprint.split(':').nth(1).unwrap_or_default().to_owned(),
+            })
+        })?;
+        rows.collect()
     }
 
     /// Forgets the rows of `branches`: the cache fills them again from the files when it is asked.
     pub(crate) fn forget(&self, branches: &[String]) {
         for branch in branches {
-            for table in ["appearance_cache", "craft_cache"] {
+            for table in TABLES {
                 let _ = self
                     .0
                     .execute(&format!("DELETE FROM {table} WHERE branch = ?1"), [branch]);
@@ -156,7 +197,11 @@ impl Cache {
         }
     }
 
-    pub(crate) fn read(&self, branch: &str, fingerprint: &str) -> Option<Vec<Edge>> {
+    pub(crate) fn read<T: DeserializeOwned>(
+        &self,
+        branch: &str,
+        fingerprint: &str,
+    ) -> Option<Vec<T>> {
         let edges: String = self
             .0
             .query_row(
@@ -170,7 +215,7 @@ impl Cache {
         serde_json::from_str(&edges).ok()
     }
 
-    pub(crate) fn replace(&self, branch: &str, fingerprint: &str, edges: &[Edge]) {
+    pub(crate) fn replace(&self, branch: &str, fingerprint: &str, edges: &[impl Serialize]) {
         if let Ok(encoded) = serde_json::to_string(edges) {
             let _ = self.0.execute(
                 "INSERT INTO appearance_cache VALUES (?1, ?2, ?3)
@@ -179,7 +224,11 @@ impl Cache {
             );
         }
     }
-    pub(crate) fn read_craft(&self, branch: &str, fingerprint: &str) -> Option<IndexedCraft> {
+    pub(crate) fn read_craft<T: DeserializeOwned>(
+        &self,
+        branch: &str,
+        fingerprint: &str,
+    ) -> Option<T> {
         let craft: String = self
             .0
             .query_row(
@@ -193,7 +242,7 @@ impl Cache {
         serde_json::from_str(&craft).ok()
     }
 
-    pub(crate) fn replace_craft(&self, branch: &str, fingerprint: &str, craft: &IndexedCraft) {
+    pub(crate) fn replace_craft(&self, branch: &str, fingerprint: &str, craft: &impl Serialize) {
         if let Ok(encoded) = serde_json::to_string(craft) {
             let _ = self.0.execute(
                 "INSERT INTO craft_cache VALUES (?1, ?2, ?3)
@@ -206,6 +255,9 @@ impl Cache {
 
 /// Makes git leave the cache out, and says whether it does: a space that keeps no versions has nothing to leave it out of.
 fn exclude_cache(space: &Path, work: &Path) -> io::Result<bool> {
+    if Rules::read(space, work).excluded(work) {
+        return Ok(true);
+    }
     let git = Git::new(space);
     if !git.keeps() {
         return if git.unavailable() {
@@ -223,7 +275,13 @@ fn exclude_cache(space: &Path, work: &Path) -> io::Result<bool> {
         .to_str()
         .ok_or_else(|| io::Error::other("invalid index path"))?;
     let paths = SUFFIXES.map(|suffix| format!("{name}{suffix}"));
-    Ok(git.ignores(&paths.each_ref().map(String::as_str)))
+    // Read before git is asked: a rule that changes meanwhile is seen the next time.
+    let rules = Rules::read(space, work);
+    let excluded = git.ignores(&paths.each_ref().map(String::as_str));
+    if excluded {
+        rules.keep(work);
+    }
+    Ok(excluded)
 }
 
 /// Takes away the cache's files, only ordinary files under their own names: a link or a folder there is not the cache's.
@@ -299,6 +357,7 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+    use crate::base::reads;
 
     fn git(space: &Path, args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
         let out = Command::new("git")
@@ -332,7 +391,7 @@ mod tests {
         let (space, work) = versioned_space(temp.path())?;
         let directory = Directory::open(&work)?;
         let cache = Cache::open_checked(&space, &directory)?;
-        cache.replace("branches/part.md", "fingerprint", &[]);
+        cache.replace("branches/part.md", "fingerprint", &[""; 0]);
         drop(cache);
         assert!(work.join(FILE).is_file());
         assert_eq!(
@@ -352,8 +411,38 @@ mod tests {
         Ok(())
     }
 
+    /// Git is asked once: not again while HEAD and the files its rules are read from are as they were. The mentions, the map
+    /// and the counts each open the index, again and again.
+    #[test]
+    fn the_index_opened_again_asks_git_nothing_until_a_rule_or_a_version_changes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let (space, work) = versioned_space(temp.path())?;
+        let directory = Directory::open(&work)?;
+        let author = ["-c", "user.name=A", "-c", "user.email=a@example.invalid"];
+        let version = [&author[..], &["commit", "-q", "--allow-empty", "-m", "Una"]].concat();
+        git(&space, &version)?;
+        let opened = || {
+            let (cache, cost) = reads::of(|| Cache::open(&space, &directory));
+            (cache.is_some(), cost.processes)
+        };
+        assert!(opened().0);
+        assert_eq!(opened(), (true, 0));
+
+        git(&space, &version)?;
+        assert!(opened().1 > 0, "a version was made since git answered");
+
+        fs::write(work.join(".vivarium/.gitignore"), "!index.sqlite*\n")?;
+        assert!(!opened().0, "git sees the cache now");
+        Ok(())
+    }
+
     /// A branch whose rows were made from the file as it is now is not stale, whether the row is an appearance row
     /// (`rules:revision`) or a craft row (`rules:revision:tracked-words`); one made from other text is.
+    fn stale(cache: &Cache, directory: &Directory) -> Vec<String> {
+        cache.stale_branches(&|branch: &str| directory.read(Path::new(branch)).ok())
+    }
+
     #[test]
     fn a_row_is_stale_only_when_its_branch_text_changed() -> Result<(), Box<dyn std::error::Error>>
     {
@@ -364,24 +453,18 @@ mod tests {
         let directory = Directory::open(&work)?;
         let revision = hash(b"Un texto.\n");
         let cache = Cache::open_checked(&space, &directory)?;
-        cache.replace("branches/part.md", &format!("rules:{revision}"), &[]);
+        cache.replace("branches/part.md", &format!("rules:{revision}"), &[""; 0]);
         cache.replace_craft(
             "branches/part.md",
             &format!("rules:{revision}:words"),
-            &IndexedCraft {
-                sound: None,
-                minutes: 1,
-                rhythm: Vec::new(),
-                dialogue: 0,
-                repeats: Vec::new(),
-                flat: Vec::new(),
-                crutch: Vec::new(),
-            },
+            &serde_json::json!({ "minutes": 1 }),
         );
-        assert!(cache.stale_branches(&directory).is_empty());
+        assert!(stale(&cache, &directory).is_empty());
 
         fs::write(work.join("branches/part.md"), "Otro texto.\n")?;
-        assert_eq!(cache.stale_branches(&directory), ["branches/part.md"]);
+        assert_eq!(stale(&cache, &directory), ["branches/part.md"]);
+        fs::remove_file(work.join("branches/part.md"))?;
+        assert!(stale(&cache, &directory).is_empty(), "it is gone");
         Ok(())
     }
 

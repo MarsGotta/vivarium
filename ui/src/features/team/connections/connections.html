@@ -1,0 +1,63 @@
+<div class="vv-window screen" [class.welcome]="store.screen() === 'welcome'">
+  <header class="bar" data-tauri-drag-region><div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div></header>
+  @if (store.screen() === 'welcome') {
+    <main class="intro-page">
+      <div class="intro-column">
+        <vv-copa [size]="60" tile />
+        <div class="intro-heading">
+          <h1><vv-wordmark [label]="welcome.title" /></h1>
+          <p class="motto">{{ welcome.motto }}</p>
+          <p>{{ welcome.body }}</p>
+        </div>
+        <ul class="promises">
+          @for (promise of welcome.promises; track promise.icon) {
+            <li><ki-icon [name]="promise.icon" aria-hidden="true" />{{ promise.text }}</li>
+          }
+        </ul>
+        <section class="vocabulary" [attr.aria-label]="welcome.vocabulary">
+          <p class="vv-eyebrow">{{ welcome.vocabulary }}</p>
+          <dl>
+            @for (entry of welcome.terms; track entry.term) {
+              <div><dt>{{ entry.term }}</dt><dd>{{ entry.meaning }}</dd></div>
+            }
+          </dl>
+          <span class="vv-meta">{{ welcome.help }}</span>
+        </section>
+        <ki-button variant="primary" (click)="store.open()">{{ welcome.start }}</ki-button>
+      </div>
+    </main>
+  } @else {
+    <main class="connections-page" [class.connected]="store.anyConnected()">
+      <div class="connection-column">
+        <div class="connection-heading">
+          @if (store.anyConnected()) {
+            <vv-copa [size]="48" tile />
+          } @else if (store.firstUse()) {
+            <p class="vv-eyebrow">{{ copy.firstStep }}</p>
+          } @else {
+            <p class="vv-eyebrow">{{ copy.open }}</p>
+          }
+          <h1>{{ copy.heading }}</h1>
+          <p class="description">{{ store.anyConnected() ? copy.connectedIntro : copy.intro }}</p>
+        </div>
+        <div class="services">
+          <vv-claude-card />
+          @if (store.codexState()) {
+            <vv-codex-card />
+          }
+          <vv-dictation-card />
+        </div>
+        @if (!store.anyConnected()) {
+          <p class="one-is-enough">{{ copy.oneIsEnough }}</p>
+        } @else if (!store.codexConnected()) {
+          <ki-alert tone="info">{{ copy.codexTrial }}</ki-alert>
+        }
+        <div class="continue">
+          <ki-button variant="primary" [disabled]="!store.anyConnected()" (click)="store.close()">{{ copy.next }}</ki-button>
+          <ki-button variant="quaternary" (click)="store.close(true)">{{ copy.without }}</ki-button>
+          <span class="vv-meta">{{ copy.withoutNote }}</span>
+        </div>
+      </div>
+    </main>
+  }
+</div>

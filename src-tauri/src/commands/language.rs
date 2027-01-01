@@ -1,30 +1,25 @@
-//! Language, craft and publishing: norm, spelling, listening, metrics and the copy for publishing.
+//! Spelling, the norm, the Mac's dictionary, reading aloud and dictation.
 
-use super::{Reply, blocking};
-use crate::{clipboard, dictionary, finder, shell, speech, spelling};
+use super::{Reply, blocking, failed, off_thread};
+use crate::dictation::Dictation;
+use crate::mac::{finder, spelling};
+use crate::{clipboard, dictionary, speech};
 use tauri::{AppHandle, State, WebviewWindow};
 use vivarium_engine::{
-    ApiError, BlockEdit, CommentEditState, CommentPlacement, CopyReceipt, EditAction, Engine,
-    ErrorCode, IgnoreEdit, IgnoredWords, ListenSettings, LookUpIn, NormReport, NormSlip,
-    PasteOffer, PreferenceEdit, PreferencesView, PublishInfo, PublishReceipt, SaveReceipt,
+    CommentPlacement, DictationModel, DictationSettings, EditAction, Engine, IgnoreEdit,
+    IgnoredWords, ListenSettings, LookUpIn, NormReport, NormSlip, PasteOffer, SaveReceipt,
     SpeechControl, SpeechVoice, SpellingCheck, SpellingEdit, SpellingParagraph, SpellingSettings,
-    StyleCapsView, StyleReport, UnknownNameCard, WordEntry,
+    UnknownNameCard, WordEntry,
 };
 
 area! {
-    copy_for_publishing,
-    copy_part,
     check_norm,
     fix_norm,
-    publish_info,
-    publish_branch,
     spelling_settings,
     check_spelling,
     listen_settings,
     speech_voices,
     speech_control,
-    work_metrics,
-    set_metrics_aside,
     spelling_suggestions,
     ignore_spelling,
     look_up_word,
@@ -33,51 +28,13 @@ area! {
     edit_text,
     unknown_names,
     crutch_words,
-    style_caps,
-    edit_style_caps,
-    style_report,
-    preferences,
-    add_preference,
-    edit_preference,
-    remove_preference,
-    decide_preference,
-}
-
-#[tauri::command]
-async fn copy_for_publishing(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-    revision: String,
-) -> Reply<CopyReceipt> {
-    blocking(&engine, move |engine| {
-        engine.copy_for_publishing(
-            &work_id,
-            &branch_id,
-            &revision,
-            &shell::decision_date(),
-            clipboard::write,
-        )
-    })
-    .await
-}
-
-/// Puts a part's saved text on the clipboard from Entregas, without opening it.
-#[tauri::command]
-async fn copy_part(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-) -> Reply<CopyReceipt> {
-    blocking(&engine, move |engine| {
-        engine.copy_part(
-            &work_id,
-            &branch_id,
-            &shell::decision_date(),
-            clipboard::write,
-        )
-    })
-    .await
+    dictation_settings,
+    dictation_model,
+    dictation_download,
+    dictation_pause,
+    dictation_remove,
+    dictation_start,
+    dictation_stop,
 }
 
 #[tauri::command]
@@ -89,7 +46,7 @@ async fn check_norm(
 ) -> Reply<NormReport> {
     blocking(&engine, move |engine| {
         if noted {
-            engine.check_norm(&work_id, &branch_id, &shell::decision_date())
+            engine.check_norm(&work_id, &branch_id)
         } else {
             engine.norm_now(&work_id, &branch_id)
         }
@@ -113,34 +70,6 @@ async fn fix_norm(
 }
 
 #[tauri::command]
-async fn publish_info(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-) -> Reply<PublishInfo> {
-    blocking(&engine, move |engine| {
-        engine.publish_info(&work_id, &branch_id)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn publish_branch(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-    blocks: Option<Vec<BlockEdit>>,
-    base: String,
-    review: Option<CommentEditState>,
-) -> Reply<PublishReceipt> {
-    let date = shell::decision_date();
-    blocking(&engine, move |engine| {
-        engine.publish_branch(&work_id, &branch_id, blocks, &base, &date, review)
-    })
-    .await
-}
-
-#[tauri::command]
 async fn spelling_settings(
     engine: State<'_, Engine>,
     edit: Option<SpellingEdit>,
@@ -150,15 +79,12 @@ async fn spelling_settings(
 
 #[tauri::command]
 async fn check_spelling(
-    app: AppHandle,
     engine: State<'_, Engine>,
     work_id: Option<String>,
     paragraphs: Vec<SpellingParagraph>,
 ) -> Reply<SpellingCheck> {
     blocking(&engine, move |engine| {
-        let context = engine.spelling_context(work_id.as_deref())?;
-        let results = spelling::check(&app, &context, paragraphs)?;
-        Ok(context.checked(results))
+        engine.check_spelling(work_id.as_deref(), paragraphs)
     })
     .await
 }
@@ -182,34 +108,10 @@ fn speech_control(engine: State<'_, Engine>, control: SpeechControl) -> Reply<()
     speech::control(&engine, control).map_err(|error| error.to_api())
 }
 
-#[tauri::command]
-async fn set_metrics_aside(
-    engine: State<'_, Engine>,
-    work_id: String,
-    change: vivarium_engine::AsideChange,
-) -> Reply<()> {
-    blocking(&engine, move |engine| {
-        engine.set_metrics_aside(&work_id, change)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn work_metrics(
-    engine: State<'_, Engine>,
-    work_id: String,
-    draft: Option<vivarium_engine::MetricsDraft>,
-) -> Reply<vivarium_engine::WorkMetrics> {
-    blocking(&engine, move |engine| engine.work_metrics(&work_id, draft)).await
-}
-
 // The system checker runs on the main thread, off the async threads that wait for it.
 #[tauri::command]
 async fn spelling_suggestions(app: AppHandle, word: String) -> Reply<Vec<String>> {
-    tauri::async_runtime::spawn_blocking(move || spelling::suggestions(&app, &word))
-        .await
-        .map_err(|error| failed(&error))?
-        .map_err(|error| error.to_api())
+    off_thread(move || spelling::suggestions(&app, &word)).await
 }
 
 #[tauri::command]
@@ -227,10 +129,7 @@ async fn ignore_spelling(
 /// What the Mac's dictionary says of a word, or nothing when it does not have it.
 #[tauri::command]
 async fn look_up_word(app: AppHandle, word: String) -> Reply<Option<WordEntry>> {
-    tauri::async_runtime::spawn_blocking(move || dictionary::look_up(&app, &word))
-        .await
-        .map_err(|error| failed(&error))?
-        .map_err(|error| error.to_api())
+    off_thread(move || dictionary::look_up(&app, &word)).await
 }
 
 /// Opens a word in Diccionario or looks it up in the web. The address is built here: the window only says the word.
@@ -251,14 +150,7 @@ fn paste_offer() -> PasteOffer {
 /// Cuts, copies or pastes where the keyboard is in the window that asks.
 #[tauri::command]
 fn edit_text(window: WebviewWindow, action: EditAction) -> Reply<()> {
-    clipboard::edit(&window, action).map_err(|error| failed(&error))
-}
-
-fn failed(error: &impl std::fmt::Display) -> ApiError {
-    ApiError {
-        code: ErrorCode::Io,
-        detail: Some(error.to_string()),
-    }
+    clipboard::edit(&window, action).map_err(failed)
 }
 
 #[tauri::command]
@@ -279,76 +171,42 @@ async fn crutch_words(engine: State<'_, Engine>, next: Option<Vec<String>>) -> R
     blocking(&engine, move |engine| engine.crutch_words(next)).await
 }
 
-/// The author's style caps and each work's own, as they are written.
+/// What the author chose for dictation (language and shortcut), or what it is changed to.
 #[tauri::command]
-async fn style_caps(engine: State<'_, Engine>) -> Reply<StyleCapsView> {
-    blocking(&engine, |engine| engine.style_caps()).await
-}
-
-/// Replaces the lines of one scope of the caps: a work's, or the shared ones.
-#[tauri::command]
-async fn edit_style_caps(
+async fn dictation_settings(
     engine: State<'_, Engine>,
-    work_id: Option<String>,
-    text: String,
-) -> Reply<StyleCapsView> {
-    blocking(&engine, move |engine| {
-        engine.edit_style_caps(work_id.as_deref(), &text)
-    })
-    .await
+    next: Option<DictationSettings>,
+) -> Reply<DictationSettings> {
+    blocking(&engine, move |engine| engine.dictation_settings(next)).await
 }
 
-/// What a saved part says against the caps, the dialect and what the work repeats.
 #[tauri::command]
-async fn style_report(
-    engine: State<'_, Engine>,
-    work_id: String,
-    branch_id: String,
-) -> Reply<StyleReport> {
-    blocking(&engine, move |engine| {
-        engine.style_report(&work_id, &branch_id)
-    })
-    .await
+fn dictation_model(dictation: State<'_, Dictation>) -> DictationModel {
+    dictation.model()
 }
 
-/// The author's preference rules and the proposals that wait.
 #[tauri::command]
-async fn preferences(engine: State<'_, Engine>) -> Reply<PreferencesView> {
-    blocking(&engine, |engine| engine.preferences()).await
+fn dictation_download(engine: State<'_, Engine>, dictation: State<'_, Dictation>) {
+    dictation.download(&engine);
 }
 
-/// Adds a rule the author wrote.
 #[tauri::command]
-async fn add_preference(engine: State<'_, Engine>, edit: PreferenceEdit) -> Reply<PreferencesView> {
-    blocking(&engine, move |engine| engine.add_preference(&edit)).await
+fn dictation_pause(dictation: State<'_, Dictation>) {
+    dictation.pause();
 }
 
-/// Changes a rule.
 #[tauri::command]
-async fn edit_preference(
-    engine: State<'_, Engine>,
-    id: String,
-    edit: PreferenceEdit,
-) -> Reply<PreferencesView> {
-    blocking(&engine, move |engine| engine.edit_preference(&id, &edit)).await
+async fn dictation_remove(engine: State<'_, Engine>, dictation: State<'_, Dictation>) -> Reply<()> {
+    let (engine, dictation) = (engine.inner().clone(), dictation.inner().clone());
+    off_thread(move || dictation.remove(&engine)).await
 }
 
-/// Removes a rule or a proposal.
 #[tauri::command]
-async fn remove_preference(engine: State<'_, Engine>, id: String) -> Reply<PreferencesView> {
-    blocking(&engine, move |engine| engine.remove_preference(&id)).await
+fn dictation_start(engine: State<'_, Engine>, dictation: State<'_, Dictation>) -> Reply<()> {
+    dictation.start(&engine).map_err(|error| error.to_api())
 }
 
-/// Accepts a proposal, with the scene kind the author chose, or discards it.
 #[tauri::command]
-async fn decide_preference(
-    engine: State<'_, Engine>,
-    id: String,
-    accept: bool,
-    scene: Option<String>,
-) -> Reply<PreferencesView> {
-    blocking(&engine, move |engine| {
-        engine.decide_preference(&id, accept, scene.as_deref())
-    })
-    .await
+fn dictation_stop(dictation: State<'_, Dictation>) {
+    dictation.stop();
 }

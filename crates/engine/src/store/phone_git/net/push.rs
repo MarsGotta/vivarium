@@ -4,9 +4,9 @@ use std::io::{Read, Seek, SeekFrom, Write as _};
 
 use git2::{Oid, Repository};
 
-use super::super::super::cloud::RemoteError;
 use super::link::{Link, Service};
 use super::pkt::{self, FLUSH};
+use crate::store::remote::RemoteError;
 
 fn failed<T>(_: T) -> RemoteError {
     RemoteError::Failed

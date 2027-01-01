@@ -3,13 +3,14 @@ import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { DocumentKind, DocumentViewData, GenericView } from '../../engine/bindings';
 import { Engine } from '../../engine/engine.service';
-import { DocumentViewsStore } from '../../state/document-views.store';
-import { OutlineViewsStore } from '../../state/outline-views.store';
-import type { ParagraphWriter } from '../../editor/prose-editor';
-import type { ParagraphPlace } from '../../rules/held-paragraph';
-import { type OpenParagraph, PARAGRAPH_HOST, type ParagraphHost, type ViewParagraphs } from '../../state/paragraph-host';
-import { PracticeStore } from '../../state/practice.store';
-import { type Loaded, WorkStore } from '../../state/work.store';
+import { DocumentViewsStore } from '../../state/documents/document-views.store';
+import { OutlineViewsStore } from '../../state/documents/outline-views.store';
+import type { ParagraphWriter } from '../../editor/prose-paragraph';
+import type { ParagraphPlace } from '../../rules/writing/held-paragraph';
+import { type OpenParagraph, PARAGRAPH_HOST, type ParagraphHost, type ViewParagraphs } from '../../state/writing/paragraph-host';
+import { PracticeStore } from '../../state/voice/practice.store';
+import { EditorSessionStore, type Loaded } from '../../state/writing/editor-session.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { DocGuideView } from './doc-guide-view';
 import { DocOutlineView } from './doc-outline-view';
 import { DocToneView } from './doc-tone-view';
@@ -60,6 +61,8 @@ const SHAPES: Partial<Record<FramedDocument, SkeletonShape>> = { outline: 'outli
         const frame = inject(DocumentFrame);
         return {
           block: (id) => frame.paragraphs().block(id),
+          blocks: () => frame.paragraphs().blocks(),
+          document: () => JSON.stringify(frame.prepared()),
           open: (place, writer) => frame.openParagraph(place, writer),
           editable: () => frame.seen()() && frame.paragraphs().editable(),
           seen: () => frame.seen(),
@@ -112,8 +115,13 @@ const SHAPES: Partial<Record<FramedDocument, SkeletonShape>> = { outline: 'outli
   `,
   styles: `
     :host { display: block; }
+    :host(.fills) { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
     .state { display: flex; align-items: center; gap: 8px; margin: 0; }
+    /* A view that fills the pane keeps its own air; what waits or fails in its place, the same. */
+    :host(.fills) .state { padding: 22px 32px; }
+    vv-wait[data-shape='today'] { box-sizing: border-box; width: 100%; max-width: 1104px; margin: 0 auto; padding: 22px 32px; }
   `,
+  host: { '[class.fills]': "shape() === 'board' || kind() === 'whereWeAre'" },
 })
 export class DocumentFrame {
   /** The work the document belongs to; null for the practice guide. */
@@ -123,13 +131,15 @@ export class DocumentFrame {
   /** The editor that holds the document, for the paragraphs edited in place; the workspace's when none is given. */
   readonly host = input<ParagraphHost | null>(null);
   protected readonly copy = es.docViews;
-  /** The gap has the shape of the document that comes. */
-  protected readonly shape = computed<SkeletonShape>(() => SHAPES[this.kind()] ?? 'document');
+  /** The gap has the shape of the document that comes, in the view the author left it in. */
+  protected readonly shape = computed<SkeletonShape>(() => (this.onBoard() ? 'board' : (SHAPES[this.kind()] ?? 'document')));
   private readonly engine = inject(Engine);
-  private readonly work = inject(WorkStore);
+  private readonly session = inject(EditorSessionStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly practice = inject(PracticeStore);
   private readonly views = inject(DocumentViewsStore);
   private readonly outlines = inject(OutlineViewsStore);
+  private readonly onBoard = computed(() => this.kind() === 'outline' && this.outlines.mode(this.workId() ?? '') === 'tablero');
   private readonly tick = signal(0);
   protected readonly paragraphs = computed(() => this.host() ?? this.views.workParagraphs);
 
@@ -142,7 +152,7 @@ export class DocumentFrame {
     source: () => {
       const writing = this.writing();
       if (this.kind() === 'guide') return { writing, from: this.practice.loadSerial(), key: this.practice.view()?.revision ?? '' };
-      return { writing, from: this.work.loaded(), key: String(this.work.savedRevision()) };
+      return { writing, from: this.session.loaded(), key: String(this.session.savedSerial()) };
     },
     computation: ({ writing, from, key }, before) => (writing && before ? before.value : { from, key }),
   });
@@ -155,7 +165,7 @@ export class DocumentFrame {
       const workId = this.workId();
       if (!workId || from === null || typeof from === 'number' || from.view.id !== this.documentId()) return undefined;
       // The Escaleta draws the tree too: a branch moved or added reads it again (P19).
-      const tree = this.kind() === 'outline' ? this.work.work()?.nodes : null;
+      const tree = this.kind() === 'outline' ? this.openWork.work()?.nodes : null;
       return { guide: false, workId, documentId: this.documentId(), key, from, tree, tick };
     },
     loader: async ({ params }) => {
@@ -242,23 +252,27 @@ export class DocumentFrame {
     const { data, from } = this.drawn;
     if (!data) return () => false;
     if (this.kind() === 'guide') return () => from === this.practice.loadSerial() && this.practice.heldSinceRead(data.revision);
-    return () => from !== null && from === this.work.loaded() && from.heldSinceRead(data.revision);
+    return () => from !== null && from === this.session.loaded() && from.heldSinceRead(data.revision);
   }
 
   openParagraph(place: ParagraphPlace, writer: ParagraphWriter): OpenParagraph | null {
     const open = this.seen()() ? this.paragraphs().open(place, writer) : null;
     if (!open) return null;
     this.writing.set(true);
+    let close = (): void => undefined;
+    const closed = new Promise<void>((resolve) => { close = resolve; });
     return {
       write: (words) => open.write(words),
       save: () => {
         const saving = open.save();
-        this.free = saving.then(() => undefined, () => undefined);
+        // Saved, it closes, and only then can another one open.
+        this.free = saving.then((saved) => (saved ? closed : undefined), () => undefined);
         return saving;
       },
       close: () => {
         open.close();
         this.writing.set(false);
+        close();
       },
     };
   }

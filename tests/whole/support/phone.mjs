@@ -1,6 +1,6 @@
 // A phone for the pairing journeys, made of Node's own TLS (OpenSSL) so that the Mac's channel is tried against a stack that
 // is not the one it was written with: a self-signed ECDSA certificate on a named curve (macOS's LibreSSL writes explicit parameters unless told) that is not a certificate authority (the Mac's verifier, like any web PKI one, refuses one that is), TLS 1.3 only, the Mac pinned by the fingerprint of the QR
-// code, and the length-prefixed JSON frames of crates/engine/src/hub/wire.rs.
+// code, and the length-prefixed JSON frames of crates/engine/src/phone/link/wire.rs.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';

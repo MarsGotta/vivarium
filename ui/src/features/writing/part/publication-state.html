@@ -1,0 +1,13 @@
+@if (available()) {
+  @if (state.open()) {
+    <vv-field-popover [state]="state" [heading]="dialog()" [failure]="copy.failed">
+      <span class="vv-meta">{{ body() }}</span>
+      <vv-date-field [label]="copy.field" [(value)]="text" [readOnly]="state.busy()" />
+      <ki-button type="button" variant="secondary" size="sm" [disabled]="!valid()" [waits]="state.busy()" (click)="schedule()">{{ status() === 'scheduled' ? copy.saveDay : copy.scheduleNow }}</ki-button>
+      @if (status() === 'scheduled') {
+        <ki-button type="button" variant="quaternary" size="sm" [waits]="state.busy()" (click)="unschedule()">{{ copy.unschedule }}</ki-button>
+      }
+      <ki-button type="button" variant="quaternary" size="sm" [waits]="state.busy()" (click)="draft()">{{ copy.backToDraft }}</ki-button>
+    </vv-field-popover>
+  }
+}

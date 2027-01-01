@@ -6,8 +6,8 @@ import type { Node as ProseNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, type Selection, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { es } from '../copy/es';
-import { MEDIA, PARAGRAPH } from '../rules/blocks';
-import { type LinkCard, type Picture, cardOf, picturesIn, weightLine } from '../rules/link-card';
+import { MEDIA, PARAGRAPH } from '../rules/writing/blocks';
+import { type LinkCard, type Picture, cardOf, picturesIn, weightLine } from '../rules/writing/link-card';
 
 export interface CardsOptions {
   /** The address a picture of the document is loaded from, or null when it may not be shown. */

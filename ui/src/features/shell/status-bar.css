@@ -1,0 +1,76 @@
+:host {
+  display: contents;
+}
+
+.bar {
+  flex: none;
+  width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px;
+  border-top: 1px solid var(--vv-line);
+  font-family: var(--vv-font-ui);
+  font-size: 12px;
+  color: var(--vv-ink-3);
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glyph {
+  width: 13px;
+  height: 13px;
+}
+
+/* An item with a glyph keeps the 5 points of the drawing between it and its words. */
+.item:has(.glyph) {
+  gap: 5px;
+}
+
+.grow {
+  flex: 1 1 auto;
+}
+
+/* The dictation button and its shortcut, at the end of the bar: as quiet as PropEstado.dc.html draws them, the button's own room
+   standing for the distances around its icon. */
+.dictation {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: -5px;
+  --ki-icon-button-xs-icon-size: 13px;
+  --ki-button-quaternary-neutral-rest-fg: var(--vv-ink-3);
+}
+
+/* The notice the design draws for the model that is missing: a popover over the bar. */
+.notice {
+  position: fixed;
+  z-index: 6;
+  right: 16px;
+  bottom: 40px;
+  width: 380px;
+  box-sizing: content-box;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--vv-ink);
+}
+
+.text {
+  flex: 1 1 auto;
+}

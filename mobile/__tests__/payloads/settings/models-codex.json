@@ -1,160 +1,162 @@
 [
   {
-    "task": "chat",
+    "away": false,
+    "byDefault": "claude",
     "chosen": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
     "default": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
-    "byDefault": "claude",
     "offers": [
       "claude",
       "codex"
     ],
-    "away": false
+    "task": "chat"
   },
   {
-    "task": "draft",
+    "away": false,
+    "byDefault": "claude",
     "chosen": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
     "default": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
-    "byDefault": "claude",
     "offers": [
       "claude",
       "codex"
     ],
-    "away": false
+    "task": "draft"
   },
   {
-    "task": "review",
+    "away": false,
+    "byDefault": "claude",
     "chosen": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
     "default": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
-    "byDefault": "claude",
     "offers": [
       "claude",
       "codex"
     ],
-    "away": false
+    "task": "review"
   },
   {
-    "task": "consistency",
-    "chosen": {
-      "model": "codex",
-      "effort": null,
-      "fallback": []
-    },
-    "default": {
-      "model": null,
-      "effort": null,
-      "fallback": []
-    },
+    "away": false,
     "byDefault": "codex",
+    "chosen": {
+      "effort": null,
+      "fallback": [],
+      "model": "codex"
+    },
+    "default": {
+      "effort": null,
+      "fallback": [],
+      "model": null
+    },
     "offers": [
       "claude",
       "codex"
     ],
-    "away": false
+    "task": "consistency"
   },
   {
-    "task": "close",
+    "away": false,
+    "byDefault": "claude",
     "chosen": {
-      "model": "opus",
       "effort": "high",
-      "fallback": []
+      "fallback": [],
+      "model": "opus"
     },
     "default": {
-      "model": null,
       "effort": null,
-      "fallback": []
+      "fallback": [],
+      "model": null
     },
-    "byDefault": "claude",
-    "offers": [
-      "claude"
-    ],
-    "away": false
-  },
-  {
-    "task": "migration",
-    "chosen": {
-      "model": null,
-      "effort": null,
-      "fallback": []
-    },
-    "default": {
-      "model": null,
-      "effort": null,
-      "fallback": []
-    },
-    "byDefault": "claude",
-    "offers": [
-      "claude"
-    ],
-    "away": false
-  },
-  {
-    "task": "presence",
-    "chosen": {
-      "model": "haiku",
-      "effort": "low",
-      "fallback": [
-        "sonnet"
-      ]
-    },
-    "default": {
-      "model": "haiku",
-      "effort": "low",
-      "fallback": [
-        "sonnet"
-      ]
-    },
-    "byDefault": "claude",
     "offers": [
       "claude",
       "codex"
     ],
-    "away": false
+    "task": "close"
   },
   {
-    "task": "light",
+    "away": false,
+    "byDefault": "claude",
     "chosen": {
-      "model": "haiku",
-      "effort": "low",
-      "fallback": [
-        "sonnet"
-      ]
+      "effort": null,
+      "fallback": [],
+      "model": null
     },
     "default": {
-      "model": "haiku",
-      "effort": "low",
-      "fallback": [
-        "sonnet"
-      ]
+      "effort": null,
+      "fallback": [],
+      "model": null
     },
-    "byDefault": "claude",
     "offers": [
       "claude",
       "codex"
     ],
-    "away": false
+    "task": "migration"
+  },
+  {
+    "away": false,
+    "byDefault": "claude",
+    "chosen": {
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ],
+      "model": "haiku"
+    },
+    "default": {
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ],
+      "model": "haiku"
+    },
+    "offers": [
+      "claude",
+      "codex"
+    ],
+    "task": "presence"
+  },
+  {
+    "away": false,
+    "byDefault": "claude",
+    "chosen": {
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ],
+      "model": "haiku"
+    },
+    "default": {
+      "effort": "low",
+      "fallback": [
+        "sonnet"
+      ],
+      "model": "haiku"
+    },
+    "offers": [
+      "claude",
+      "codex"
+    ],
+    "task": "light"
   }
 ]

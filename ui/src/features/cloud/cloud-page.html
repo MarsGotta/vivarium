@@ -42,7 +42,7 @@
         </ul>
       }
       <h2>{{ cloud.connected() ? copy.changes : copy.changesHere }}</h2>
-      <vv-cloud-changes [groups]="groups()" [selected]="selected()?.key ?? null" (picked)="pick($event)" (opened)="opener.open($event)" />
+      <vv-cloud-changes [groups]="groups()" [selected]="selected()?.key ?? null" [unread]="cloud.unread()" (retried)="cloud.readAgain()" (picked)="pick($event)" (opened)="opener.open($event)" />
     </div>
   </main>
   @if (selected(); as row) {
@@ -50,4 +50,3 @@
   }
 </div>
 <vv-cloud-dialogs />
-<vv-toast [text]="cloud.notice()" icon="check" />

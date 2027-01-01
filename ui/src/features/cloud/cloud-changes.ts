@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { type ChangeGroup, type ChangeRow, deviceIcon } from '../../rules/cloud';
+import { type ChangeGroup, type ChangeRow, deviceIcon } from '../../rules/cloud/cloud';
 import { clockOf } from '../../rules/time';
+import { Wait } from '../../shared/wait';
 
 /** «Últimos cambios», by days. A click shows the change beside; a double click or ⌘↵ goes to it. */
 @Component({
   selector: 'vv-cloud-changes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiIcon],
+  imports: [KiIcon, Wait],
   template: `
     @if (groups(); as days) {
       @for (group of days; track group.day) {
@@ -25,10 +26,13 @@ import { clockOf } from '../../rules/time';
         </section>
       } @empty {
         <div class="none">
+          <ki-icon name="history" aria-hidden="true" />
           <b>{{ copy.none }}</b>
           <p>{{ copy.noneWhy }}</p>
         </div>
       }
+    } @else {
+      <vv-wait shape="changes" [label]="copy.reading" [failed]="unread() ? copy.unread : null" (retry)="retried.emit()" />
     }
   `,
   styleUrl: './cloud-changes.css',
@@ -36,6 +40,8 @@ import { clockOf } from '../../rules/time';
 export class CloudChanges {
   readonly groups = input<readonly ChangeGroup[] | null>(null);
   readonly selected = input<string | null>(null);
+  readonly unread = input(false);
+  readonly retried = output<void>();
   readonly picked = output<ChangeRow>();
   readonly opened = output<ChangeRow>();
   protected readonly copy = es.cloud;

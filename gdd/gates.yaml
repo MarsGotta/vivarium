@@ -150,16 +150,40 @@ gates:
     timeout: 120
 
   # Added with the phone and tablet app (product owner, 2026-12-21: «sí, añade la puerta del móvil»). No other gate
-  # looks at mobile/ or crates/mobile: the form gate runs clippy on the host, where the iOS-only code is not
-  # compiled, and nothing else runs the bridge tests, tsc or Jest of the app.
+  # compiles the iOS-only code of crates/mobile (the form gate runs clippy on the host), nor runs tsc, ESLint or
+  # Jest over mobile/.
   - id: mobile
     type: machine
     on: touch
     scope: piece
     why: "norm:gdd/context/mobile-plan.md"
-    looks_at: [mobile, crates/mobile, crates/engine, crates/core, ui/src/editor, ui/src/rules, ui/src/engine/bindings.ts, fixtures/mobile-space, fixtures/round-trip-corpus, pnpm-lock.yaml, pnpm-workspace.yaml, Cargo.lock, gdd/checks/mobile.sh]
+    looks_at: [mobile, crates/mobile, crates/engine, crates/core, ui/src/copy, ui/src/editor, ui/src/rules, ui/src/engine, fixtures, tests/whole/support/fake-claude.mjs, pnpm-lock.yaml, pnpm-workspace.yaml, Cargo.toml, Cargo.lock, rust-toolchain.toml, gdd/checks/mobile.sh]
     command: "sh gdd/checks/mobile.sh"
     timeout: 1800
+
+  # Added with the refactor by domains: until then only the bridge's Rust tests ran in a gate, and among the others are the ones
+  # that hold the shape of the engine (crates/engine/tests/architecture, crates/core/tests/purity.rs). Some read the interface:
+  # that every command it calls exists, and that nothing in it reaches for the credentials of an assistant.
+  - id: rust-tests
+    type: machine
+    on: touch
+    scope: piece
+    why: "norm:gdd/constitution.md"
+    looks_at: [crates, src-tauri, ui/src, design/canvas/BarraTitulo.dc.html, tests/whole/support, mobile/__tests__/payloads, Cargo.toml, Cargo.lock, rust-toolchain.toml, fixtures]
+    command: "cargo test --workspace --locked --no-fail-fast"
+    timeout: 3600
+
+  # The tests that open no window, in seconds: the layers of the interface and of the phone, the words of the copy, and that every
+  # path the docs and the comments name exists. The journeys run them too, but only when the product is touched, not its pages.
+  - id: rules
+    type: machine
+    on: touch
+    scope: form
+    why: "norm:gdd/constitution.md"
+    looks_at: [ui, mobile, crates, src-tauri, docs, tests/whole, fixtures, design, release, gdd/checks, gdd/context, .agents/skills, AGENTS.md, README.md, CONTRIBUTING.md]
+    command: "node ui/scripts/test.mjs"
+    fails_on: ["ℹ tests 0"]
+    timeout: 300
 
   # Both floor gates arrive with the first change that ships product code.
   # The proposed commands are in gdd/recipes/desktop-tauri.md.

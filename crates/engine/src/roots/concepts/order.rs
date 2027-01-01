@@ -3,41 +3,24 @@ use std::path::Path;
 
 use vivarium_core::{RootHeader, split};
 
-use super::{OpenRoot, catalogue, summary, unreadable};
-use crate::EngineError;
-use crate::engine::refused;
-use crate::payload::{RootSummary, RootType};
+use super::{catalogue, summary, unreadable};
+use crate::base::error::EngineError;
+use crate::kit::payload::RootType;
+use crate::roots::payload::RootSummary;
 use crate::store::{self, Directory, Store};
 
 pub(crate) fn reorder(
     store: &mut Store,
     work: &Directory,
     types: &[RootType],
-    open: Option<&mut OpenRoot>,
     order: &[(String, String)],
 ) -> Result<Vec<RootSummary>, EngineError> {
     let roots = catalogue(work.path(), types)?.roots;
-    let mut changes = plan(work, &roots, order)?;
-    if let Some(editor) = &open {
-        let is_open = |change: &OrderChange<'_>| editor.matches(work.path(), &change.root.id);
-        if changes
-            .iter()
-            .any(|change| is_open(change) && editor.revision != change.root.revision)
-        {
-            return Err(EngineError::ExternalEditConflict);
-        }
-        // Keep the open editor's revision current if a sibling's write is refused.
-        changes.sort_by_key(is_open);
-    }
-    let mut open = open;
-    let mut updated = Vec::new();
-    for change in changes {
-        let editor = open
-            .as_deref_mut()
-            .filter(|editor| editor.matches(work.path(), &change.root.id));
-        updated.push(change.apply(store, work, types, editor)?);
-    }
-    Ok(updated)
+    let changes = plan(work, &roots, order)?;
+    changes
+        .into_iter()
+        .map(|change| change.apply(store, work, types))
+        .collect()
 }
 
 fn plan<'a>(
@@ -97,25 +80,17 @@ impl OrderChange<'_> {
         store: &mut Store,
         work: &Directory,
         types: &[RootType],
-        editor: Option<&mut OpenRoot>,
     ) -> Result<RootSummary, EngineError> {
-        store
-            .write_inside(
-                work,
-                Path::new(&self.root.id),
-                self.source.as_bytes(),
-                &self.root.revision,
-            )
-            .map_err(refused)?;
+        store.write_inside(
+            work,
+            Path::new(&self.root.id),
+            self.source.as_bytes(),
+            &self.root.revision,
+        )?;
         let revision = store::hash(self.source.as_bytes());
-        let front = split(&self.source).front;
-        if let Some(editor) = editor {
-            editor.document = editor.document.clone().with_front(front);
-            editor.revision.clone_from(&revision);
-        }
         Ok(summary(
             &self.root.id,
-            RootHeader::read(front).as_ref(),
+            RootHeader::read(split(&self.source).front).as_ref(),
             types,
             revision,
         ))

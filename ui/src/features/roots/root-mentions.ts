@@ -2,10 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { MentionRow, RootMentions as Report } from '../../engine/bindings';
-import { mentionTally, placesLine } from '../../rules/connections';
-import { CommentsStore } from '../../state/comments.store';
-import { WorkStore } from '../../state/work.store';
+import { mentionTally, placesLine } from '../../rules/roots/connections';
+import { CommentsStore } from '../../state/review/comments.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { Wait } from '../../shared/wait';
+import { showHealth } from '../../shared/health-popover';
 
 @Component({
   selector: 'vv-root-mentions',
@@ -17,6 +20,8 @@ import { Wait } from '../../shared/wait';
 export class RootMentions {
   private readonly comments = inject(CommentsStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
+  private readonly rootList = inject(RootCatalogueStore);
   protected readonly copy = es.mentions;
   protected readonly add = es.roots.addAlias;
   readonly rootId = input.required<string>();
@@ -29,7 +34,7 @@ export class RootMentions {
 
   /** The alias of this root that waits for a decision in Salud, when there is one: it is why nothing is found by name. */
   protected readonly onHold = computed(() => {
-    const found = (this.work.roots.catalogue.hasValue() ? this.work.roots.catalogue.value().roots : []).find((root) => root.id === this.rootId());
+    const found = (this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value().roots : []).find((root) => root.id === this.rootId());
     const alias = found?.uncountedAliases[0];
     return alias ? fill(this.copy.onHold, { alias }) : null;
   });
@@ -37,7 +42,7 @@ export class RootMentions {
 
   /** Opens the status bar's Salud, where the alias is decided. */
   protected openHealth(): void {
-    (document.getElementById('project-health-details') as (HTMLElement & { showPopover?: () => void }) | null)?.showPopover?.();
+    showHealth();
   }
   /** One row for each sentence: a sentence that names the root twice is shown once (fix pass S47). */
   protected readonly rows = computed(() => {
@@ -49,13 +54,13 @@ export class RootMentions {
       return true;
     });
   });
-  private readonly shortOf = computed(() => new Map((this.work.work()?.nodes ?? []).map((node) => [node.id, node.code] as const)));
+  private readonly shortOf = computed(() => new Map((this.openWork.work()?.nodes ?? []).map((node) => [node.id, node.code] as const)));
   protected readonly summary = computed(() => {
     const data = this.data();
     if (!data) return '';
     if (this.renamed()) return this.renamedSummary(data);
     // The same tally the column of connections says, over the same chapters: one count for the whole page.
-    const tally = mentionTally(this.work.work()?.nodes ?? [], data.rows.map((row) => row.branchId), es.roots.connections.plan);
+    const tally = mentionTally(this.openWork.work()?.nodes ?? [], data.rows.map((row) => row.branchId), es.roots.connections.plan);
     return fill(tally.places.length ? this.copy.summary : this.copy.ungrouped, {
       count: String(tally.count),
       places: placesLine(tally.places, es.roots.connections.and),

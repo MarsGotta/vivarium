@@ -1,23 +1,28 @@
-<div class="vv-pop box" role="group" [attr.aria-label]="copy.addPassage">
-  <div class="vz-h">
-    <h2>{{ mode() === 'search' ? copy.addPassage : copy.pastePassage }}</h2>
-    <ki-icon-button variant="quaternary" size="xs" [label]="copy.cancel" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
+<div class="vv-ar" role="group" [attr.aria-label]="copy.addPassage">
+  <div class="vv-ar-h">
+    {{ mode() === 'search' ? copy.addPassage : copy.pastePassage }}
+    <ki-icon-button class="close" variant="quaternary" size="xs" [label]="copy.close" (click)="closed.emit()"><ki-icon name="x" /></ki-icon-button>
   </div>
   @if (mode() === 'search') {
-    <label class="search"><ki-icon name="search" /><input #field type="search" [attr.aria-label]="copy.searchLabel" [placeholder]="copy.searchLabel" (input)="search(field.value)" /></label>
-    <ul>
+    <div class="vv-ar-s">
+      <ki-icon name="search" />
+      <input #field type="text" role="combobox" aria-expanded="true" aria-controls="vv-voice-found" [attr.aria-activedescendant]="found().length ? 'vv-voice-found-' + active() : null"
+        [attr.aria-label]="copy.searchLabel" [placeholder]="copy.searchLabel" (input)="search(field.value)" (keydown)="key($event)" />
+    </div>
+    <div class="vv-ar-l" role="listbox" id="vv-voice-found" [attr.aria-label]="copy.addPassage">
       @for (sentence of found(); track $index) {
-        <li>
-          <button type="button" (click)="pick(sentence)">
-            @let parts = matched(sentence.text, query());
-            <span>{{ parts.before }}<b>{{ parts.match }}</b>{{ parts.after }}</span>
-            <small class="vv-meta">{{ sentence.label }}</small>
-          </button>
-        </li>
+        <button type="button" class="vv-ar-i" role="option" tabindex="-1" [id]="'vv-voice-found-' + $index" [attr.aria-selected]="active() === $index"
+          [attr.data-active]="active() === $index ? '' : null" (pointermove)="active.set($index)" (click)="pick(sentence)">
+          @let parts = matched(sentence.text, query());
+          <span>{{ parts.before }}<b>{{ parts.match }}</b>{{ parts.after }}</span>
+          <small>{{ sentence.label }}</small>
+        </button>
       }
-    </ul>
+    </div>
   } @else {
-    <textarea #field rows="3" [attr.aria-label]="copy.pastedLabel" [placeholder]="copy.pastedLabel"></textarea>
-    <ki-button variant="primary" size="sm" (click)="paste(field.value)">{{ copy.pasteAdd }}</ki-button>
+    <div class="vv-ar-b">
+      <textarea #field rows="3" [attr.aria-label]="copy.pastedLabel" [placeholder]="copy.pastedLabel"></textarea>
+      <ki-button variant="primary" size="sm" (click)="paste(field.value)">{{ copy.pasteAdd }}</ki-button>
+    </div>
   }
 </div>

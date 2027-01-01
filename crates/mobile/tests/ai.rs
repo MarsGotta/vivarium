@@ -6,12 +6,13 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 use vivarium_engine::{Agents, Engine, Hub, HubConfig, PairingPayload};
 use vivarium_mobile::{
-    DeviceIdentity, MacLink, Space, confirmation_digits, new_device_identity, pair_with_mac,
+    DeviceIdentity, MacLink, SaveOutcome, Space, confirmation_digits, new_device_identity,
+    pair_with_mac,
 };
 
 type Tested = Result<(), Box<dyn std::error::Error>>;
@@ -19,6 +20,8 @@ type Tested = Result<(), Box<dyn std::error::Error>>;
 const BRANCH: &str = "branches/ep3-harvest-festival/ch-05-iris/part-2.md";
 const ROOT_FILE: &str = "tidewater/roots/relationships/nora-iris.md";
 const NAME: &str = "iPhone de prueba";
+/// Only a guard against a hang: what is waited for comes long before, also with the machine busy.
+const HUNG: Duration = Duration::from_secs(120);
 
 /// The fake Claude Code is one folder on the test process's PATH, so the tests that use it take turns.
 static TURNS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -60,10 +63,10 @@ fn fake_claude() -> Result<&'static Path, Box<dyn std::error::Error>> {
     if let Some(folder) = FAKE.get() {
         return Ok(folder);
     }
-    let folder = tempfile::Builder::new()
-        .prefix("vivarium-fake-claude-")
-        .tempdir()?
-        .keep();
+    // It outlives every test of this binary, so it is in Cargo's folder for them and each run makes it anew.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fake-claude-ai");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder)?;
     let shell = write_fake(&folder)?;
     // SAFETY: set once, before any thread of this test binary reads them for a run; every test that needs them takes a turn.
     unsafe {
@@ -104,7 +107,10 @@ fn configure(fake: &Path, review: &str) -> Tested {
         "OUTSIDE_SELECTION_ROOT": "roots/characters/iris.md", "RESETS_AT": 1_796_922_000,
     });
     std::fs::write(fake.join("config.json"), config.to_string())?;
-    let _ = std::fs::remove_file(fake.join("finish"));
+    // The stand-in proposes once in its folder, which every test of this program shares.
+    for left in ["finish", "proposed"] {
+        let _ = std::fs::remove_file(fake.join(left));
+    }
     Ok(())
 }
 
@@ -179,7 +185,8 @@ async fn pair(hub: &Hub, me: &DeviceIdentity) -> Result<String, Box<dyn std::err
     let code = payload.encode()?;
     let digits = confirmation_digits(me.certificate_der.clone(), code.clone())?;
     let author = async {
-        for _ in 0..80 {
+        let hung = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while std::time::Instant::now() < hung {
             if let Some(asked) = hub.view().confirm {
                 assert_eq!(asked.code, digits);
                 hub.confirm_pairing();
@@ -220,7 +227,7 @@ fn open_mac(
         }),
         clock: Arc::new(SystemTime::now),
         on_change: Arc::new(|| {}),
-        sync: Some(Arc::new(engine.clone())),
+        host: Some(Arc::new(engine.clone())),
     })?;
     Ok((hub, engine))
 }
@@ -290,10 +297,15 @@ async fn sync(world: &World) -> Tested {
 }
 
 fn send_call(text: &str) -> String {
+    send_about(text, Value::Null)
+}
+
+/// A question about the words she selected in the part.
+fn send_about(text: &str, selection: Value) -> String {
     json!({
         "type": "send", "id": "", "workId": "tidewater",
         "request": { "kind": "send", "conversationId": null, "branchId": BRANCH, "text": text,
-            "selection": null, "model": null, "panel": null, "prepare": null }
+            "selection": selection, "model": null, "panel": null, "prepare": null }
     })
     .to_string()
 }
@@ -313,7 +325,8 @@ async fn follow(
     enough: impl Fn(&Value) -> bool,
 ) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
     let (mut seen, mut versions) = (0_u64, Vec::new());
-    for _ in 0..40 {
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
         let call =
             json!({"type": "watch", "workId": "tidewater", "conversationId": id, "seen": seen});
         let reply = ask(world, call).await?;
@@ -323,6 +336,8 @@ async fn follow(
         if enough(&reply) {
             return Ok(versions);
         }
+        // The Mac answers at once while it is not answering that conversation yet.
+        tokio::time::sleep(Duration::from_millis(25)).await;
     }
     Err("the run did not get there".into())
 }
@@ -589,14 +604,23 @@ fn draft_request(world: &World) -> Result<Value, Box<dyn std::error::Error>> {
 
 /// Asks the Mac for a draft through the queue and waits until it has written one.
 async fn drafted(world: &World, fake: &Path) -> Result<Value, Box<dyn std::error::Error>> {
-    configure(fake, "draft-first")?;
     let request = draft_request(world)?;
     world
         .space
         .ai_enqueue(request.to_string(), BRANCH.to_owned())?;
+    written_by_the_mac(world, fake).await
+}
+
+/// Sends the draft that waits and gives it back once the Mac has written it.
+async fn written_by_the_mac(
+    world: &World,
+    fake: &Path,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    configure(fake, "draft-first")?;
     let flushed = flush(world).await?;
     assert_eq!(flushed["sent"][0]["conversationId"], "draft", "{flushed}");
-    for _ in 0..60 {
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
         let call = json!({"type": "draftState", "workId": "tidewater", "branchId": BRANCH});
         let state = ask(world, call).await?["state"].clone();
         if state["versions"][0].is_object() && state["stage"] != "thinking" {
@@ -632,6 +656,272 @@ async fn a_draft_the_mac_writes_is_accepted_on_the_phone_and_reaches_it_by_the_n
     );
     sync(&world).await?;
     assert!(std::fs::read_to_string(&part)?.contains("Iris dejó el farol."));
+    Ok(())
+}
+
+/// The part as an editor holds it: a paragraph written there has a name that nobody but that editor and its engine know.
+struct Writing {
+    blocks: Vec<Value>,
+    revision: String,
+}
+
+impl Writing {
+    fn on_the_phone(world: &World) -> Result<Self, Box<dyn std::error::Error>> {
+        let part = world
+            .space
+            .open_part("tidewater".to_owned(), BRANCH.to_owned())?;
+        Ok(Self {
+            blocks: serde_json::from_str(&part.blocks_json)?,
+            revision: part.revision,
+        })
+    }
+
+    /// She writes a paragraph above all the others.
+    fn above(&mut self, text: &str) {
+        let id = format!("suyo-{}", self.blocks.len());
+        let runs = json!([{"text": text, "bold": false, "italic": false}]);
+        self.blocks
+            .insert(0, json!({"kind": "paragraph", "id": id, "runs": runs}));
+    }
+
+    /// The same, on the phone, which saves it.
+    fn saved_above(&mut self, world: &World, text: &str) -> Tested {
+        self.above(text);
+        let saved = world.space.save_part(
+            "tidewater".to_owned(),
+            BRANCH.to_owned(),
+            serde_json::to_string(&self.blocks)?,
+            self.revision.clone(),
+            false,
+            None,
+        )?;
+        let SaveOutcome::Saved { revision, .. } = saved else {
+            return Err("the save was not made".into());
+        };
+        self.revision = revision;
+        Ok(())
+    }
+
+    /// The paragraph that says this, as the editor names it, and where the words end in it.
+    fn at(&self, words: &str) -> Result<(String, usize), Box<dyn std::error::Error>> {
+        self.blocks
+            .iter()
+            .find_map(|block| {
+                let text = block["runs"][0]["text"].as_str()?;
+                let end = text.find(words)? + words.len();
+                Some((
+                    block["id"].as_str()?.to_owned(),
+                    text[..end].encode_utf16().count(),
+                ))
+            })
+            .ok_or_else(|| format!("no paragraph says «{words}»").into())
+    }
+
+    /// She asks for a draft with the caret after these words.
+    fn draft_asked_after(&self, world: &World, words: &str) -> Tested {
+        let (block, offset) = self.at(words)?;
+        let request = draft_call(json!({
+            "kind": "request", "cursor": {"blockId": block, "offset": offset},
+            "direction": "Iris sube al faro.", "model": null,
+        }));
+        world
+            .space
+            .ai_enqueue(request.to_string(), BRANCH.to_owned())?;
+        Ok(())
+    }
+
+    /// These words, selected.
+    fn selected(&self, words: &str) -> Result<Value, Box<dyn std::error::Error>> {
+        let (block, end) = self.at(words)?;
+        let start = end - words.encode_utf16().count();
+        Ok(json!({
+            "revision": self.revision,
+            "ranges": [{"blockId": block, "start": start, "end": end}],
+        }))
+    }
+}
+
+/// The Mac's text of the part once it has written the draft that waits and she has accepted it.
+async fn text_with_the_draft(
+    world: &World,
+    fake: &Path,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let state = written_by_the_mac(world, fake).await?;
+    let reply = ask(
+        world,
+        draft_call(json!({"kind": "accept", "id": state["active"]})),
+    )
+    .await?;
+    assert_eq!(reply["type"], "draft", "{reply}");
+    Ok(std::fs::read_to_string(
+        world.mac_space.path().join("tidewater").join(BRANCH),
+    )?)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_asked_for_in_a_paragraph_she_has_just_written_on_the_phone_goes_after_it() -> Tested
+{
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    let mut writing = Writing::on_the_phone(&world)?;
+    writing.saved_above(&world, "Amaneció despacio.")?;
+    writing.draft_asked_after(&world, "Amaneció despacio.")?;
+    let text = text_with_the_draft(&world, fake).await?;
+    assert!(
+        text.contains("Amaneció despacio.\n\nIris dejó el farol."),
+        "{text}"
+    );
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_goes_where_she_asked_for_it_although_she_writes_above_before_the_mac_is_there()
+-> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    let mut writing = Writing::on_the_phone(&world)?;
+    writing.saved_above(&world, "Amaneció despacio.")?;
+    writing.draft_asked_after(&world, "—Me quedo.")?;
+    writing.saved_above(&world, "Nadie había dormido.")?;
+    let text = text_with_the_draft(&world, fake).await?;
+    assert!(text.contains("—Me quedo.\n\nIris dejó el farol."), "{text}");
+    Ok(())
+}
+
+/// Asks the team about these words and gives back the ones the Mac took the question to be about, once it is answered.
+async fn asked_about(
+    world: &World,
+    fake: &Path,
+    selection: Value,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    configure(fake, "chat")?;
+    world
+        .space
+        .ai_enqueue(send_about("¿Suena bien?", selection), BRANCH.to_owned())?;
+    let flushed = flush(world).await?;
+    let id = flushed["sent"][0]["conversationId"]
+        .as_str()
+        .ok_or("not sent")?;
+    let versions = follow(world, id, |reply| reply["done"] == true).await?;
+    let turn = &versions[versions.len() - 1]["conversation"]["turns"][0];
+    assert_eq!(turn["stage"], "done", "{turn}");
+    Ok(turn["quote"].clone())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_words_she_selects_on_the_phone_are_the_ones_the_team_is_asked_about() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    let mut writing = Writing::on_the_phone(&world)?;
+    writing.saved_above(&world, "Amaneció despacio.")?;
+    for words in ["El muelle olía a sal", "Amaneció despacio."] {
+        assert_eq!(
+            asked_about(&world, fake, writing.selected(words)?).await?,
+            words
+        );
+    }
+    Ok(())
+}
+
+/// How the readings the phone asked for ended.
+async fn read_to_the_end(world: &World) -> Result<Value, Box<dyn std::error::Error>> {
+    let call = json!({"type": "reading", "workId": "tidewater", "branchId": BRANCH});
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
+        let state = ask(world, call.clone()).await?;
+        if state["running"] == false {
+            return Ok(state);
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    Err("the readings did not end".into())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_passage_she_has_read_from_the_phone_is_the_one_she_selected() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    let mut writing = Writing::on_the_phone(&world)?;
+    writing.saved_above(&world, "Amaneció despacio.")?;
+    // The invented assistant fails when what it is given to read does not have these words.
+    configure(fake, "reading")?;
+    let request = json!({
+        "readings": ["writing"], "revision": writing.revision, "model": null,
+        "selection": writing.selected("El muelle olía a sal")?,
+    });
+    let call = json!({"type": "read", "id": "leer-1", "workId": "tidewater", "branchId": BRANCH, "request": request});
+    let reply = world
+        .space
+        .ai_ask(world.link.clone(), call.to_string(), true)
+        .await?;
+    assert_eq!(
+        serde_json::from_str::<Value>(&reply)?["type"],
+        "started",
+        "{reply}"
+    );
+    let ended = read_to_the_end(&world).await?;
+    assert_eq!(ended["progress"][0]["stage"], "done", "{ended}");
+    Ok(())
+}
+
+/// The author writes a paragraph above the others in the desktop's own window, and leaves the part open.
+fn written_on_the_desktop(world: &World, text: &str) -> Tested {
+    world.engine.open_work("tidewater")?;
+    world.engine.serve_work("tidewater");
+    let view = world.engine.open_branch("tidewater", BRANCH)?;
+    let mut writing = Writing {
+        blocks: serde_json::from_value(serde_json::to_value(&view.blocks)?)?,
+        revision: view.revision,
+    };
+    writing.above(text);
+    let edits = serde_json::from_value(writing.blocks.into())?;
+    world
+        .engine
+        .save_branch("tidewater", BRANCH, edits, &writing.revision, false, None)?;
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn where_she_is_on_the_phone_is_found_in_the_part_the_desktop_has_open() -> Tested {
+    let _turn = TURNS.lock().await;
+    let fake = fake_claude()?;
+    let world = world().await?;
+    written_on_the_desktop(&world, "Amaneció despacio.")?;
+    sync(&world).await?;
+    let writing = Writing::on_the_phone(&world)?;
+    let words = "El muelle olía a sal";
+    assert_eq!(
+        asked_about(&world, fake, writing.selected(words)?).await?,
+        words
+    );
+    writing.draft_asked_after(&world, "—Me quedo.")?;
+    let text = text_with_the_draft(&world, fake).await?;
+    assert!(text.contains("—Me quedo.\n\nIris dejó el farol."), "{text}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_about_words_the_phone_no_longer_has_open_stays_with_its_reason() -> Tested {
+    let world = world().await?;
+    let writing = Writing::on_the_phone(&world)?;
+    let call = send_about("¿Suena bien?", writing.selected("El muelle olía a sal")?);
+    world
+        .space
+        .open_part("tidewater".to_owned(), OTHER.to_owned())?;
+    let kept: Value = serde_json::from_str(&world.space.ai_enqueue(call, BRANCH.to_owned())?)?;
+    assert_eq!(kept["state"], "refused", "{kept}");
+    assert_eq!(kept["reason"], "stale");
+    assert_eq!(kept["text"], "¿Suena bien?");
+    // Asked again, it still names no words: the Mac is never asked about others.
+    let id = kept["id"].as_str().ok_or("no id")?;
+    world.space.ai_dequeue(id.to_owned(), true)?;
+    let flushed = flush(&world).await?;
+    assert_eq!(flushed["sent"], json!([]), "{flushed}");
+    assert_eq!(flushed["waiting"], 0, "{flushed}");
     Ok(())
 }
 
@@ -767,7 +1057,8 @@ async fn a_message_about_a_second_part_is_sent_once_the_first_is_answered() -> T
     let call = send_call("Sobre la otra parte").replace(BRANCH, OTHER);
     world.space.ai_enqueue(call, OTHER.to_owned())?;
     let mut last = Value::Null;
-    for _ in 0..5 {
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
         last = flush(&world).await?;
         if last["sent"].as_array().is_some_and(|sent| !sent.is_empty()) {
             return Ok(());
@@ -797,7 +1088,8 @@ fn something_to_close(world: &World, fake: &Path) -> Tested {
 
 /// The close as the phone reads it once the Mac's team stops working on it.
 async fn close_once_prepared(world: &World) -> Result<Value, Box<dyn std::error::Error>> {
-    for _ in 0..200 {
+    let hung = Instant::now() + HUNG;
+    while Instant::now() < hung {
         let close = ask(world, close_call("", json!({"kind": "read"}))).await?;
         if close["running"] == false {
             return Ok(close);

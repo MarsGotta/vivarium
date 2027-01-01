@@ -9,11 +9,11 @@ pub mod material;
 mod search;
 mod transcript;
 
-use crate::frontmatter::{field, split};
-use crate::root_header::quote;
+use crate::front::frontmatter::quote;
+use crate::front::frontmatter::{field, split};
 use transcript::{Marked, Piece, mark, squeeze};
 
-pub use search::{Query, fold_name, lines_of, search};
+pub use search::{Query, lines_of, search};
 
 /// The folder of the work that holds canon documents.
 pub const FOLDER: &str = "canon";

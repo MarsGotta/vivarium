@@ -3,8 +3,8 @@ import { KiIcon } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { VoiceKindView, VoiceLog } from '../../engine/bindings';
 import { markdownLine } from '../../rules/markdown';
-import { gapFrequency, logText, voiceDay, voiceExample } from '../../rules/voice';
-import { VoiceStore } from '../../state/voice.store';
+import { gapFrequency, logText, voiceDay, voiceExample } from '../../rules/voice/voice';
+import { VoiceStore } from '../../state/voice/voice.store';
 
 /** How many lines of the log show before «Ver más». */
 const LOG_LINES = 6;

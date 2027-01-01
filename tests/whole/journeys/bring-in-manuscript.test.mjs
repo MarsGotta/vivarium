@@ -67,7 +67,7 @@ test('bring-2 · the plan says what becomes what and touches nothing', () => wit
   assert.deepEqual(row('bible/11-secrets.md'), ['bible/11-secrets.md', 'Secretos', 'Raíz · Secreto', 'La IA extrae']);
   assert.deepEqual(row('manuscript/ep3-fiesta-de-la-cosecha/cap-05-iris/'), ['manuscript/ep3-fiesta-de-la-cosecha/cap-05-iris/', 'Capítulo 5 · 2 partes', 'Ramas', 'Sin IA']);
   assert.deepEqual(row('tone.md'), ['tone.md', 'Tono', 'Documento del árbol', 'Sin IA']);
-  assert.deepEqual(row('skills/oficio-narrativo/')?.slice(2), ['Skill de la autora · manda sobre la especie', 'Sin IA']);
+  assert.deepEqual(row('skills/oficio-narrativo/')?.slice(2), ['Skill de autoría · manda sobre la especie', 'Sin IA']);
   assert.deepEqual(row('notes-loose.md'), ['notes-loose.md', 'Sin reconocer', 'Se archiva tal cual', 'Revisar a mano']);
   assert.match(await screenText(browser), /Los originales quedan archivados y enlazados a su sustituto\./);
   assert.ok(!claude.saw('pid'));

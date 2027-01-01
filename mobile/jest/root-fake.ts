@@ -2,7 +2,7 @@
 // apart, refusing a write made on another revision.
 import type { PropertyView, RootPageData, RootProperties, TemplateView, UsedProperty } from '@engine/bindings';
 
-import type { RootWrite } from '@ui/rules/root-writes';
+import type { RootWrite } from '@ui/rules/roots/root-writes';
 import catalogue from '../__tests__/payloads/roots/roots.json';
 import views from '../__tests__/payloads/roots/root-views.json';
 import pages from '../__tests__/payloads/roots/pages.json';
@@ -57,6 +57,8 @@ export function fakeSpace(options: { properties?: PropertyView[]; templates?: Te
     return done(run());
   };
   const space = {
+    recordVersion: () => undefined,
+    catchUpCloud: () => undefined,
     roots: () => JSON.stringify(catalogue),
     root: (_: string, id: string) => {
       const read = (views as unknown as Record<string, { summary: { aliases: string[] } } | undefined>)[id];

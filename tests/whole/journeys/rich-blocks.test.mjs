@@ -177,7 +177,8 @@ test('editor-blocks-6 · typing "* ", "1. ", "[ ] ", "> " and three backticks ma
   // The list of tasks stands in its card: it is not published (E67).
   assert.deepEqual(tags.slice(0, 4), ['ul', 'ol', 'div', 'blockquote']);
   const now = await saved(space, original);
-  assert.ok(now.endsWith('\n\n- uno\n\n1. dos\n\n- [ ] tres\n\n> cuatro\n'), now.slice(-80));
+  // A line alone with a hyphen would be read back as dialogue: a list of one item takes the asterisk.
+  assert.ok(now.endsWith('\n\n* uno\n\n1. dos\n\n- [ ] tres\n\n> cuatro\n'), now.slice(-80));
 });
 
 test('editor-blocks-7 · a document with every kind of block, opened and saved with no change, keeps every byte', async (t) => {

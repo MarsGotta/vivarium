@@ -129,3 +129,46 @@ test('a quiet conversation loses its process, and the next message starts a new 
     assert.match(second, /¿Y qué hago con la campana\?/);
   }, { env: { VIVARIUM_CHAT_IDLE_SECS: '2' } });
 });
+
+const COMPOSER = 'vv-panel vv-chat-composer';
+
+/** Puts the keys on «Detener», as Tab does, once it is drawn. */
+const onStop = (browser) => eventually(() => browser.execute((at) => {
+  const stop = [...document.querySelectorAll(`${at} ki-button`)].find((button) => button.textContent.trim() === 'Detener');
+  stop?.focus();
+  return Boolean(stop) && document.activeElement === stop;
+}, COMPOSER), Boolean, { message: 'the keys on «Detener»' });
+
+/** What of the window has the keys: the field of the composer, the text of the part, or neither. */
+const keys = (browser) => browser.execute((at) => {
+  const box = document.querySelector(`${at} ki-prompt-input`)?.shadowRoot;
+  if (box?.activeElement?.localName === 'textarea') return 'field';
+  return document.querySelector('.tiptap')?.contains(document.activeElement) ? 'text' : document.activeElement.localName;
+}, COMPOSER);
+
+for (const [state, button] of [['chat-thinking', 'of the short composer, which goes when the answer begins'], ['chat-live-hold', 'of the box, which goes when the reply ends']]) {
+  test(`with the keys on the «Detener» ${button}, the field takes them`, async () => {
+    await withChat(state, async (browser, space, fake) => {
+      await sendChat(browser, '¿Qué falla en la parte?');
+      if (state === 'chat-live-hold') await eventually(() => fake.saw('holding'), Boolean, { message: 'the reply is under way' });
+      await onStop(browser);
+      fake.finish();
+      await waitForText(browser, ANSWER, 'panel');
+      await eventually(() => keys(browser), (has) => has === 'field', { message: 'the keys in the field' });
+    });
+  });
+}
+
+test('a reply that ends while she is in the text of the part leaves her there', async () => {
+  await withChat('chat-live-hold', async (browser, space, fake) => {
+    await sendChat(browser, '¿Qué falla en la parte?');
+    await eventually(() => fake.saw('holding'), Boolean, { message: 'the reply is under way' });
+    await onStop(browser);
+    await page(browser, 'caret', -1, 'end');
+    assert.equal(await keys(browser), 'text');
+    fake.finish();
+    await waitForText(browser, ANSWER, 'panel');
+    await eventually(() => page(browser, 'find', 'Detener', 'panel'), (hits) => hits.length === 0, { message: 'the button gone' });
+    assert.equal(await keys(browser), 'text');
+  });
+});

@@ -2,7 +2,8 @@
 // list of paired devices with «Quitar». The phone is a foreign TLS client (support/phone.mjs); nothing here reads a credential.
 import assert from 'node:assert/strict';
 import { createHash, X509Certificate } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createConnection } from 'node:net';
 import { test } from 'node:test';
@@ -15,14 +16,14 @@ import { removeSpace } from '../support/space.mjs';
 import { eventually, waitForLibrary } from '../support/ui.mjs';
 
 /** The version of the talk between the devices, as this build says it. */
-const PROTOCOL = Number(/PROTOCOL: u32 = (\d+);/.exec(readFileSync(new URL('../../../crates/engine/src/hub/wire.rs', import.meta.url), 'utf8'))?.[1]);
+const PROTOCOL = Number(/PROTOCOL: u32 = (\d+);/.exec(readFileSync(new URL('../../../crates/engine/src/phone/link/wire.rs', import.meta.url), 'utf8'))?.[1]);
 
-async function withConnections(run) {
+async function withConnections(run, env = {}) {
   const space = makeReviewSpace();
   const claude = fakeClaude();
   let app;
   try {
-    app = await launchApp(space, { env: claude.env });
+    app = await launchApp(space, { env: { ...claude.env, ...env } });
     await waitForLibrary(app.browser);
     await openSection(app.browser, 'Conexiones', 'Conectar un iPhone o iPad');
     await run(app.browser);
@@ -81,7 +82,7 @@ test('hub-1 · «Conectar un iPhone o iPad» opens a window of ten minutes with 
   await eventually(() => listening(payload.port), (up) => up === false, { message: 'the Mac stopped listening' });
 }));
 
-/** The six digits the Mac and the phone derive from the two certificates and the token (crates/engine/src/hub/code.rs). */
+/** The six digits the Mac and the phone derive from the two certificates and the token (crates/engine/src/phone/link/code.rs). */
 function digits(mac, phone, token) {
   const hash = createHash('sha256');
   for (const part of ['vivarium-pairing-v1', mac, phone, token]) {
@@ -154,3 +155,20 @@ test('hub-3 · «Rechazar» refuses the phone, records nothing and spends the to
   const where = { port: payload.port, fingerprint: payload.fingerprint };
   assert.equal(await exchange(makePhone('Otra vez'), where, { type: 'pair', token: payload.token, name: 'Otra vez' }), null, 'the token is spent');
 }));
+
+test('the app opens when the identity its devices know it by cannot be kept, Conexiones says that no device can be connected, and trying again connects one once it can', async () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'vivarium-home-'));
+  const data = path.join(home, 'Library', 'Application Support', 'app.vivarium.desktop');
+  mkdirSync(data, { recursive: true });
+  writeFileSync(path.join(data, 'hub'), 'a file where the folder goes');
+  try {
+    await withConnections(async (browser) => {
+      await browser.execute(() => document.querySelector('vv-devices-settings [data-pair]').click());
+      await eventually(() => panel(browser), (now) => now.text.includes('No se ha podido abrir la conexión.'), { message: 'the reason in Conexiones' });
+      rmSync(path.join(data, 'hub'));
+      await openWindow(browser);
+    }, { HOME: home });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

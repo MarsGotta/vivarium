@@ -7,7 +7,7 @@ import type { CloudProgress } from '../../engine/bindings';
   selector: 'vv-cloud-progress-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiProgress],
-  template: '<ki-progress [value]="done()" [max]="all()" [label]="label()" />',
+  template: '<ki-progress size="sm" [value]="done()" [max]="all()" [label]="label()" />',
   styles: ':host { display: block; }',
 })
 export class CloudProgressBar {

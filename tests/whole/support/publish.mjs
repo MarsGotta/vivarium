@@ -179,15 +179,7 @@ export async function pressConfirm(browser, { hold = null, during = null } = {})
 }
 
 /** Returns to the editor after the close-24 handoff. */
-export async function dismissCycleClose(browser) {
-  await eventually(() => page(browser, 'find', 'Ahora no'), (buttons) => buttons.length > 0, {
-    message: 'the cycle close opening after publication',
-  });
-  await page(browser, 'click', 'Ahora no');
-  await eventually(() => browser.execute(() => document.querySelector('vv-cycle-close') === null), Boolean, {
-    message: 'the author returning to the editor',
-  });
-}
+export { dismissCycleClose } from './ui.mjs';
 
 /** The navigator's row for part 2, or null when it is not on screen. */
 export async function part2Row(browser) {

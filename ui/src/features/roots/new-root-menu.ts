@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { BLANK, quickAndMore } from '../../rules/templates';
-import { TemplatesStore } from '../../state/templates.store';
-import { WorkStore } from '../../state/work.store';
+import { BLANK, quickAndMore } from '../../rules/roots/templates';
+import { TemplatesStore } from '../../state/roots/templates.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
 
 export type MenuStep = 'add' | 'more' | 'group';
 
@@ -21,7 +21,7 @@ export type MenuStep = 'add' | 'more' | 'group';
 })
 export class NewRootMenu {
   private readonly templates = inject(TemplatesStore);
-  private readonly work = inject(WorkStore);
+  private readonly rootList = inject(RootCatalogueStore);
   readonly step = input.required<MenuStep>();
   readonly stepped = output<MenuStep>();
   readonly chosen = output<string>();
@@ -37,7 +37,7 @@ export class NewRootMenu {
     { label: null, templates: this.offered().more.filter((one) => one.shipped) },
     { label: es.templates.own, templates: this.offered().more.filter((one) => !one.shipped) },
   ].filter((section) => section.templates.length));
-  protected readonly types = computed(() => (this.work.roots.catalogue.hasValue() ? this.work.roots.catalogue.value().types.filter((type) => !type.unlisted) : []));
+  protected readonly types = computed(() => (this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value().types.filter((type) => !type.unlisted) : []));
   protected readonly name = computed(() => {
     if (this.step() === 'more') return fill(this.words.morePlainOf, { species: this.templates.species() });
     return this.step() === 'group' ? this.groupWords.newGroup : this.words.newRoot;

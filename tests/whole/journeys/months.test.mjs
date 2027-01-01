@@ -7,6 +7,7 @@ import { eventually } from '../support/ui.mjs';
 const said = (browser, selector) => browser.execute((selector) => [...document.querySelectorAll(selector)]
   .map((found) => found.textContent.replace(/\s+/g, ' ').trim()), selector);
 const press = (browser, selector, words) => browser.execute((selector, words) => [...document.querySelectorAll(selector)]
+  .map((found) => (found.localName === 'ki-segment' ? { textContent: found.textContent, click: () => found.shadowRoot.querySelector('button').click() } : found))
   .find((found) => found.textContent.trim() === words).click(), selector, words);
 
 test('E162 · a guide draws its months, filters by kind, names the undated and says what November opens and closes', () => inGuide(async (browser) => {
@@ -27,7 +28,7 @@ test('E162 · a guide draws its months, filters by kind, names the undated and s
   assert.deepEqual(await said(browser, 'vv-timeline-months .this-month:not([hidden]), vv-timeline-months .undated p'), []);
   await press(browser, 'vv-timeline-months .kind', 'Ingredientes');
 
-  await press(browser, 'vv-timeline-months .order button', 'Por orden de lectura');
+  await press(browser, 'vv-timeline-months .order ki-segment', 'Por orden de lectura');
   await eventually(() => rows(browser), (found) => found.map((row) => row.name).join() === 'Higos,Centeno,Autólisis', { message: 'the order of reading' });
 }));
 

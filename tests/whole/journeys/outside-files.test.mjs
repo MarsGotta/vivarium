@@ -1,14 +1,17 @@
 // E16: what other programs change in the open work is already here, a version keeps what there was, and a notice tells it without
 // stopping the writing (CambiosFuera, CambiosFueraEstados). The question about two versions of a part is in outside-edits.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { CHAPTER_6, OUTLINE, PART_2, PART_3, card, line, outside, passages, press, root, waitForCard, withOpenPart } from '../support/outside-files.mjs';
+import { words } from '../support/cloud.mjs';
 import { git, text } from '../support/space.mjs';
 import { openHealth } from '../support/metrics.mjs';
-import { eventually, page, typeAtEnd } from '../support/ui.mjs';
+import { openRoot } from '../support/roots.mjs';
+import { chooseFromSpaceMenu, eventually, page, typeAtEnd } from '../support/ui.mjs';
+import { late, stayed, tellNow, untold, watch } from '../support/waits.mjs';
 
 const gone = (browser, message = 'no notice and no line') => eventually(async () => [await card(browser), await line(browser)], ([seen, left]) => seen === null && left === null, { timeout: 5000, message });
 
@@ -19,13 +22,13 @@ test('outside-files-1 · three files changed outside come out in one notice, wit
   const seen = await waitForCard(browser);
   assert.equal(seen.title, '3 archivos han cambiado fuera de Vivarium');
   assert.match(seen.body, /^Hoy a las? \d{1,2}:\d{2}\. Aquí ya están al día, y hay una versión de antes\.$/);
-  assert.deepEqual(seen.rows, [['Capítulo 6 (I) cambiada', 'Ver qué cambió'], ['Capítulo 6 (II) nueva', 'Abrir'], ['Iris cambiada', 'Ver qué cambió']]);
+  assert.deepEqual(seen.rows, [['6 (I) cambiada', 'Ver qué cambió'], ['6 (II) nueva', 'Abrir'], ['Iris cambiada', 'Ver qué cambió']]);
   await press(browser, 'Ver qué cambió: Iris');
   assert.deepEqual(await eventually(() => passages(browser), (found) => found.length > 0, { message: 'what changed' }), [{ text: 'Iris enciendeapaga el faro.', removed: ['enciende'], added: ['apaga'] }]);
-  await press(browser, 'Ver qué cambió: Capítulo 6 (I)');
+  await press(browser, 'Ver qué cambió: 6 (I)');
   await eventually(() => passages(browser), (found) => found.some(({ added }) => added.join('').includes('propia')), { message: 'one line open at a time' });
   assert.deepEqual((await card(browser)).rows.map(([, button]) => button), ['Ocultar', 'Abrir', 'Ver qué cambió']);
-  await press(browser, 'Abrir: Capítulo 6 (II)');
+  await press(browser, 'Abrir: 6 (II)');
   await eventually(() => page(browser, 'editor'), (editor) => editor.text.includes('Escrita fuera.'), { message: 'the new part open' });
   await press(browser, 'Cerrar el aviso');
   await gone(browser);
@@ -54,11 +57,11 @@ test('outside-files-3 · of many files it shows two, and «Ver los N» opens the
   const seen = await waitForCard(browser);
   assert.equal(seen.title, '5 archivos han cambiado fuera de Vivarium');
   assert.match(seen.body, /Aquí ya están al día\.$/);
-  assert.deepEqual(seen.rows, [['Capítulo 6 (I) cambiada', 'Ver'], ['Iris cambiada', 'Ver']]);
+  assert.deepEqual(seen.rows, [['6 (I) cambiada', 'Ver'], ['Iris cambiada', 'Ver']]);
   assert.deepEqual(seen.actions, ['Ver los 5']);
   await press(browser, 'Ver los 5');
   const list = () => browser.execute(() => [...document.querySelectorAll('vv-panel vv-outside-list .vv-cf-r .name')].map((row) => row.textContent.replace(/\s+/g, ' ').trim()));
-  assert.deepEqual(await eventually(list, (rows) => rows.length === 5, { message: 'the list in the panel' }), ['Capítulo 6 (I) cambiada', 'Iris cambiada', 'Marta cambiada', 'Nora cambiada', 'Tomás cambiada']);
+  assert.deepEqual(await eventually(list, (rows) => rows.length === 5, { message: 'the list in the panel' }), ['6 (I) cambiada', 'Iris cambiada', 'Marta cambiada', 'Nora cambiada', 'Tomás cambiada']);
   assert.equal(await card(browser), null, 'the notice leaves the text free');
   await press(browser, 'Ver: Marta', 'vv-outside-list');
   await eventually(() => passages(browser, 'vv-outside-list'), (found) => found.some(({ added }) => added.join('').includes('Eso dicen.')), { message: 'what changed, in the list' });
@@ -72,13 +75,16 @@ test('outside-files-4 · the open part takes in what changed with the caret in i
   await sleep(200);
   const at = () => browser.execute(() => { const range = getSelection().getRangeAt(0); return [range.startContainer.textContent.slice(-20), range.startOffset]; });
   const before = await at();
+  const newWords = () => [...document.querySelectorAll('main .vv-prose .vv-outside-new')].map((node) => node.textContent).join('');
+  const marked = () => browser.execute(newWords);
+  await watch(browser, newWords);
   outside.replace(space, PART_2, 'que no era suya.', 'que no era suya, la que nadie había elegido.');
-  const marked = () => browser.execute(() => [...document.querySelectorAll('main .vv-prose .vv-outside-new')].map((node) => node.textContent).join(''));
   assert.equal(await eventually(marked, Boolean, { message: 'the new words marked' }), ', la que nadie había elegido');
   const seen = await waitForCard(browser);
   assert.deepEqual([seen.title, seen.body, seen.actions], ['Esta parte ha cambiado fuera', 'Lo nuevo está marcado. Se apaga solo.', []]);
   assert.deepEqual(await at(), before, 'the caret has not moved');
-  await eventually(marked, (words) => words === '', { timeout: 20_000, message: 'the mark out by itself' });
+  const lit = await stayed(browser);
+  assert.ok(lit <= 20_000, `the mark goes out by itself: it stayed ${lit} ms`);
   assert.doesNotMatch(text(space, PART_2), /vv-outside/, 'the mark is no part of the text');
 }));
 
@@ -88,7 +94,7 @@ test('outside-files-5 · a part that is missing asks what to do: it comes back f
   assert.equal(await inTree(), 1);
   outside.remove(space, PART_3);
   const seen = await waitForCard(browser);
-  assert.deepEqual([seen.title, seen.body, seen.actions], ['Capítulo 5 (III) ya no está en su carpeta', 'La borraron o la movieron fuera de Vivarium.', ['Recuperarla', 'Quitarla del árbol']]);
+  assert.deepEqual([seen.title, seen.body, seen.actions], ['5 (III) ya no está en su carpeta', 'La borraron o la movieron fuera de Vivarium.', ['Recuperarla', 'Quitarla del árbol']]);
   assert.equal(await inTree(), 1, 'it stays in the tree until she says');
   await press(browser, 'Recuperarla');
   await gone(browser);
@@ -170,4 +176,111 @@ test('outside-files-11 · a file that cannot be read is in Salud too, with the s
   await eventually(() => text(space, root('iris')), (now) => now === good, { message: 'the last good text back' });
   await eventually(row, (words) => words === null, { message: 'Salud without it' });
   await gone(browser, 'the notice has nothing left to say');
+}));
+
+test('outside-files-12 · the notice waits for her to stop writing and not for the clock of the Mac, which may be set back', () => withOpenPart(async ({ browser, space }) => {
+  await typeAtEnd(browser, -1, ' Uno.', { gap: 60 });
+  outside.replace(space, root('iris'), 'Iris enciende el faro.', 'Iris apaga el faro.');
+  assert.equal((await waitForCard(browser)).title, 'Iris ha cambiado fuera de Vivarium');
+}, { env: { VIVARIUM_DEBUG_NOW: '2026-12-12T10:00:00+01:00' } }));
+
+/** «Salud» of Ajustes, in its own window. */
+async function healthOfSettings(browser) {
+  await chooseFromSpaceMenu(browser, 'Ajustes');
+  await eventually(() => browser.getWindowHandles(), (handles) => handles.includes('settings'));
+  await browser.switchToWindow('settings');
+  await eventually(() => page(browser, 'find', 'Modelos y salud'), (hits) => hits.length > 0);
+  await page(browser, 'click', 'Modelos y salud');
+}
+
+const settingsHealth = (browser) => browser.execute(() => document.querySelector('vv-health-settings')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
+
+/** Presses a button of Salud in Ajustes: it may be far down the page, and the list may still be moving. */
+const pressInSettings = (browser, label) => eventually(() => browser.execute((words) => {
+  const found = [...document.querySelectorAll('vv-health-settings ki-button')].find((button) => button.textContent.trim() === words);
+  found?.click();
+  return Boolean(found);
+}, label), Boolean, { message: `«${label}» in Salud of Ajustes` });
+
+test('outside-files-13 · «Usar la última buena» in Salud of Ajustes does it too', () => withOpenPart(async ({ browser, space }) => {
+  const good = text(space, root('iris'));
+  outside.write(space, root('iris'), '---\ntype: Character\ntitle: "a medias\n');
+  await waitForCard(browser);
+  await healthOfSettings(browser);
+  await pressInSettings(browser, 'Elegir');
+  await pressInSettings(browser, 'Usar la última buena');
+  await eventually(() => text(space, root('iris')), (now) => now === good, { message: 'the last good text back' });
+  await eventually(() => settingsHealth(browser), (words) => !words.includes('No se puede leer'), { message: 'Salud without it' });
+}));
+
+test('outside-files-14 · a fix of the bar that cannot be done is said, and the row stays', () => withOpenPart(async ({ browser, space }) => {
+  outside.write(space, root('iris'), '---\ntype: Character\ntitle: "a medias\n');
+  await waitForCard(browser);
+  await openHealth(browser);
+  await eventually(() => browser.execute(() => [...document.querySelectorAll('footer .check')].some((one) => one.textContent.includes('No se puede leer'))), Boolean, { message: 'the file in Salud' });
+  await browser.execute(() => [...document.querySelectorAll('footer .check')].find((one) => one.textContent.includes('No se puede leer')).querySelector(':scope > ki-button').click());
+  const folder = path.dirname(path.join(space, root('iris')));
+  chmodSync(folder, 0o555);
+  try {
+    await press(browser, 'Usar la última buena', 'footer .choices');
+    await eventually(() => browser.execute(() => document.querySelector('footer')?.textContent ?? ''), (words) => words.includes('No se ha podido arreglar. Nada ha cambiado.'), { message: 'she is told' });
+    assert.match(text(space, root('iris')), /a medias/);
+  } finally {
+    chmodSync(folder, 0o755);
+  }
+}));
+
+test('outside-files-15 · a text taken back in Ajustes leaves the notice of the main window too', () => withOpenPart(async ({ browser, space }) => {
+  const good = text(space, root('iris'));
+  outside.write(space, root('iris'), '---\ntype: Character\ntitle: "a medias\n');
+  await waitForCard(browser);
+  await healthOfSettings(browser);
+  await pressInSettings(browser, 'Elegir');
+  await pressInSettings(browser, 'Usar la última buena');
+  await eventually(() => text(space, root('iris')), (now) => now === good, { message: 'the last good text back' });
+  await browser.switchToWindow('main');
+  await gone(browser, 'the notice has nothing left to say');
+}));
+
+test('outside-files-16 · the open part is deleted before an earlier change is heard of: its row waits for her, and the part beside it takes its place', () => withOpenPart(async ({ browser, space }) => {
+  // Parts are numbered by where they stand: the whole list tells which one left.
+  const tree = async () => (await page(browser, 'rows')).map(({ label }) => label);
+  const before = await tree();
+  await late(browser, 'outside-files', 60_000);
+  outside.replace(space, root('iris'), 'Iris enciende el faro.', 'Iris apaga el faro.');
+  const first = await eventually(() => untold(browser), Boolean, { timeout: 15_000, message: 'the first notice, on its way' });
+  outside.remove(space, PART_2);
+  await eventually(() => untold(browser), (count) => count > first, { timeout: 15_000, message: 'the second, on its way too' });
+  await tellNow(browser);
+  await waitForCard(browser, ({ rows }) => rows.length === 2);
+  assert.deepEqual(await tree(), before, 'it stays in the tree until she says');
+  await press(browser, 'Ver: 5 (II)');
+  await press(browser, 'Quitarla del árbol');
+  await eventually(tree, (rows) => rows.length === before.length - 1, { message: 'the tree without it' });
+  await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (I)' && editor.text.includes('Iris dejó el farol'), { message: 'the part beside it in front' });
+}));
+
+test('outside-files-17 · the part behind a root is deleted: going back to the text leads to the one beside it, and its row waits with the notice', () => withOpenPart(async ({ browser, space }) => {
+  const whole = text(space, PART_2);
+  // Parts are numbered by where they stand: a third one says that the second still has its row.
+  const fifth = async () => {
+    const rows = (await page(browser, 'rows')).map(({ label }) => label);
+    return rows.slice(rows.indexOf('Capítulo 5')).slice(0, 4);
+  };
+  await page(browser, 'click', 'Raíces', 'navigator');
+  await eventually(() => page(browser, 'find', 'Iris', 'navigator'), (hits) => hits.length > 0, { message: 'the roots' });
+  await openRoot(browser, 'Nora');
+  outside.remove(space, PART_2);
+  const missing = '5 (II) ya no está en su carpeta';
+  assert.equal((await waitForCard(browser)).title, missing);
+  // The work's name in the bar goes back to the text; «Atrás» would walk on to the part she was in before.
+  await browser.execute(() => document.querySelector('header .level.work').click());
+  await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (I)' && editor.text?.includes('Iris dejó el farol'), { message: 'the part beside it in front' });
+  assert.doesNotMatch(await words(browser), /No se ha podido abrir/);
+  assert.equal((await card(browser)).title, missing, 'the notice names it as before');
+  await page(browser, 'click', 'Ramas', 'navigator');
+  assert.deepEqual(await eventually(fifth, (rows) => rows.length === 4, { message: 'the tree' }), ['Capítulo 5', 'Parte (I)', 'Parte (II)', 'Parte (III)'], 'its row waits for her');
+  await press(browser, 'Recuperarla');
+  await gone(browser);
+  assert.equal(text(space, PART_2), whole, 'it is back as it was');
 }));

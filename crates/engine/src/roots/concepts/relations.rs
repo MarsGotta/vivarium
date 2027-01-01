@@ -9,9 +9,9 @@ use super::{
     OpenRoot, create_text, groups, kept_from_team, live_id, read_root_source, reference_path,
     root_sources,
 };
-use crate::error::EngineError;
+use crate::base::error::EngineError;
 use crate::kit::PreparationConfig;
-use crate::payload::RootType;
+use crate::kit::payload::RootType;
 use crate::store::{self, Store};
 
 /// Makes the relationship root between two roots, or opens the one the pair already has.

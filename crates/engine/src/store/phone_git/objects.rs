@@ -36,7 +36,7 @@ fn tree_at<'repo>(repo: &'repo Repository, rev: &str) -> Option<Tree<'repo>> {
     repo.revparse_single(rev).ok()?.peel_to_tree().ok()
 }
 
-/// What comes before the name in a listing of a tree.
+/// What comes before the name of a file in a listing of a tree.
 fn head_of(told: &mut Vec<u8>, asked: &Asked<'_>, mode: i32, id: Oid) -> Option<()> {
     write!(told, "{mode:06o} blob {id}").ok()?;
     if asked.has("-l") {
@@ -57,9 +57,34 @@ pub(super) fn answer(command: &str, asked: &Asked<'_>) -> Option<Vec<u8>> {
     }
 }
 
+/// `ls-tree` without `-r`: what is at each of the paths, a folder as one entry.
+fn entries_at(asked: &Asked<'_>, tree: &Tree<'_>) -> Option<Vec<u8>> {
+    let mut paths = asked.paths.to_vec();
+    paths.sort_unstable();
+    // Without any it would be everything at the top, which nobody asks for.
+    paths.first()?;
+    let mut told = Vec::new();
+    for path in paths {
+        if let Ok(entry) = tree.get_path(Path::new(path)) {
+            let kind = entry.kind()?.str();
+            write!(
+                told,
+                "{:06o} {kind} {}\t{path}\0",
+                entry.filemode(),
+                entry.id()
+            )
+            .ok()?;
+        }
+    }
+    Some(told)
+}
+
 fn ls_tree(asked: &Asked<'_>) -> Option<Vec<u8>> {
     let rev = *asked.words().last()?;
     let tree = tree_at(&asked.repo, rev)?;
+    if !asked.has("-r") {
+        return entries_at(asked, &tree);
+    }
     let mut told = Vec::new();
     for (mode, id, path) in files(&tree)? {
         if !named(&path, asked.paths) {
@@ -127,7 +152,13 @@ pub(in crate::store) fn blobs(root: &Path, ids: Vec<String>) -> Vec<(String, Vec
 
 fn hash_object(asked: &Asked<'_>) -> Option<Vec<u8>> {
     if asked.has("--stdin") {
-        return Some(line(asked.repo.blob(asked.input()).ok()?));
+        let bytes = asked.input();
+        let id = if asked.has("-w") {
+            asked.repo.blob(bytes)
+        } else {
+            Oid::hash_object(ObjectType::Blob, bytes)
+        };
+        return Some(line(id.ok()?));
     }
     let mut told = Vec::new();
     for name in std::str::from_utf8(asked.input()).ok()?.lines() {
@@ -138,13 +169,22 @@ fn hash_object(asked: &Asked<'_>) -> Option<Vec<u8>> {
     Some(told)
 }
 
-/// Only the empty tree is asked for.
+/// A tree with an entry for each line, `mode type id<tab>name`.
 fn mktree(asked: &Asked<'_>) -> Option<Vec<u8>> {
-    if !asked.input().is_empty() {
-        return None;
+    let mut tree = asked.repo.treebuilder(None).ok()?;
+    for entry in std::str::from_utf8(asked.input()).ok()?.lines() {
+        let (mode, id, name) = tree_entry(entry)?;
+        tree.insert(name, id, mode).ok()?;
     }
-    let id = asked.repo.treebuilder(None).ok()?.write().ok()?;
-    Some(line(id))
+    Some(line(tree.write().ok()?))
+}
+
+fn tree_entry(line: &str) -> Option<(i32, Oid, &str)> {
+    let (meta, name) = line.split_once('\t')?;
+    let mut words = meta.split(' ');
+    let (mode, _kind, id) = (words.next()?, words.next()?, words.next()?);
+    let mode = i32::from_str_radix(mode, 8).ok()?;
+    Some((mode, Oid::from_str(id).ok()?, name))
 }
 
 /// The message `commit-tree` makes: each `-m` a paragraph, or the input as it is.

@@ -25,9 +25,9 @@ module.exports = {
     },
     {
       name: 'plain-copy-and-rules',
-      comment: 'The copy and the rules are read by the phone as they are: plain TypeScript, with nothing of Angular.',
+      comment: 'The copy, the rules and the editor are read by the phone as they are: plain TypeScript, with nothing of Angular.',
       severity: 'error',
-      from: { path: '^ui/src/(copy|rules)/' },
+      from: { path: '^ui/src/(copy|rules|editor)/' },
       to: { path: '(^|/)@angular/' },
     },
     {

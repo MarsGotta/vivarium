@@ -1,6 +1,7 @@
 <header class="bar" data-tauri-drag-region>
   @if (!framed()) {
     <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <ki-icon-button variant="quaternary" size="sm" [label]="upLabel" (click)="back()"><ki-icon name="chevron-left" /></ki-icon-button>
     <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="voice.hide()">{{ author() }}</button>
     <span class="crumb-separator">/</span>
   }

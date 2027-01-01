@@ -10,7 +10,7 @@
       <ki-icon-button variant="quaternary" size="xs" [label]="help.treeLabel"><ki-icon name="circle-help" /></ki-icon-button>
     </ki-tooltip>
   </h2>
-  <p>{{ copy.emptyStart }} <span class="display-path">{{ path() }}</span>.</p>
+  <p>{{ copy.emptyStart }} <span class="display-path" [title]="path()">{{ shown() }}</span>.</p>
 </div>
 <div class="empty-actions">
   <ki-card variant="outlined" class="empty-start">

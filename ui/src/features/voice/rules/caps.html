@@ -1,0 +1,26 @@
+@if (!framed()) {
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <button type="button" class="crumb-home" [attr.aria-label]="common.back" (click)="rules.hide()">{{ author() }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ copy.title }}</span>
+    <div class="grow" data-tauri-drag-region></div>
+  </header>
+}
+<main>
+  <div class="content">
+    <div class="intro">
+      <h1>{{ copy.title }}</h1>
+      <p>{{ copy.intro }}</p>
+      <p class="help">{{ copy.help }}</p>
+    </div>
+    <p class="vv-meta" role="status" [hidden]="!rules.failed()">{{ common.failed }}</p>
+    @if (refusal(); as refused) { <p class="vv-meta" role="alert">{{ refused }}</p> }
+    @if (rules.caps(); as view) {
+      <vv-caps-scope [title]="copy.everywhere" [hint]="copy.everywhereHint" [workId]="null" [held]="view.everywhere" [unread]="view.everywhereUnread" />
+      @for (work of view.works; track work.id) {
+        <vv-caps-scope [title]="work.title" [workId]="work.id" [held]="work.text" [unread]="work.unread" />
+      }
+    }
+  </div>
+</main>

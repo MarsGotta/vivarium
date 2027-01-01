@@ -1,5 +1,10 @@
-import { Deliveries } from '../../screens/Deliveries';
+import { EachWork } from '../../space/each-work';
+import { Deliveries } from '../../features/publishing/Deliveries';
 
 export default function Screen() {
-  return <Deliveries />;
+  return (
+    <EachWork>
+      <Deliveries />
+    </EachWork>
+  );
 }

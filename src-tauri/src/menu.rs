@@ -55,12 +55,12 @@ pub(crate) const VIEW: &[Option<Entry>] = &[
     Some(Entry {
         id: "navigator",
         label: "Mostrar u ocultar el navegador",
-        key: None,
+        key: Some("Ctrl+Cmd+S"),
     }),
     Some(Entry {
         id: "panel",
         label: "Mostrar u ocultar el panel",
-        key: None,
+        key: Some("Cmd+Alt+0"),
     }),
     None,
     Some(Entry {
@@ -247,6 +247,7 @@ pub(crate) fn enable(app: &AppHandle, enabled: &[String], words: &HashMap<String
 
 /// Which items of «Árbol», «Ver» and «Edición» are available now, in the order the menu lists them, each with its words: what a check
 /// reads to see that the menu follows the screen.
+#[cfg(debug_assertions)]
 pub(crate) fn state(app: &AppHandle) -> Vec<(String, bool)> {
     let Some(items) = app.try_state::<Items>() else {
         return Vec::new();
@@ -279,6 +280,40 @@ mod tests {
         let total = keys.len();
         keys.dedup();
         assert_eq!(keys.len(), total, "a shortcut belongs to one item");
+    }
+
+    /// A shortcut as macOS and the buttons write it, with the held keys in their order: «Cmd+Alt+0» is «⌥⌘0».
+    fn drawn(key: &str) -> String {
+        let mut parts: Vec<_> = key.split('+').collect();
+        let last = parts.pop().unwrap_or_default();
+        let held = [("Ctrl", "⌃"), ("Alt", "⌥"), ("Shift", "⇧"), ("Cmd", "⌘")];
+        held.iter()
+            .filter(|(name, _)| parts.contains(name))
+            .map(|(_, sign)| *sign)
+            .chain([last])
+            .collect()
+    }
+
+    #[test]
+    fn the_sides_open_and_close_with_the_shortcuts_their_buttons_say() {
+        let copy = include_str!("../../ui/src/copy/workspace.ts");
+        for (id, button) in [
+            ("navigator", "navigatorToggle:"),
+            ("panel", "panelHide:"),
+            ("panel", "panelShow:"),
+        ] {
+            let said = copy.lines().find(|line| line.trim().starts_with(button));
+            let key = actions()
+                .find(|entry| entry.id == id)
+                .and_then(|entry| entry.key)
+                .map(|key| format!("({})", drawn(key)));
+            assert!(
+                key.as_deref()
+                    .zip(said)
+                    .is_some_and(|(key, line)| line.contains(key)),
+                "{button} says the shortcut of the menu, {key:?}: {said:?}"
+            );
+        }
     }
 
     #[test]

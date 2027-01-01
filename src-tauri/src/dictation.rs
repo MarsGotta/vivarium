@@ -13,9 +13,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tauri::{AppHandle, Emitter};
 use vivarium_engine::{
-    DictationEvent, DictationFailure, DictationModel, Engine, EngineError, EngineEvent, ModelFile,
+    DictationEvent, DictationFailure, DictationModel, Engine, EngineError, ModelFile,
     ModelManifest, delete_model, download_model, model_files, model_status, verify_model,
 };
 
@@ -23,7 +22,6 @@ use vivarium_engine::{
 mod fake;
 mod http;
 mod microphone;
-#[cfg(target_os = "macos")]
 mod permission;
 mod recognizer;
 
@@ -67,21 +65,6 @@ fn parakeet() -> ModelManifest {
             })
             .collect(),
     }
-}
-
-const MODEL_EVENT: &str = "dictation-model";
-const EVENT: &str = "dictation";
-
-/// Takes the engine's dictation events to the windows.
-pub(crate) fn forward(handle: &AppHandle, event: EngineEvent) {
-    let _ = match event {
-        EngineEvent::DictationModel(model) => handle.emit(MODEL_EVENT, model),
-        EngineEvent::Dictation(event) => handle.emit(EVENT, event),
-        EngineEvent::DictationSettingsChanged(settings) => {
-            handle.emit("dictation-settings", settings)
-        }
-        _ => Ok(()),
-    };
 }
 
 struct Download {
@@ -262,19 +245,20 @@ impl Dictation {
         false
     }
 
-    /// Starts listening, or tells the engine why it cannot.
-    pub(crate) fn start(&self, engine: &Engine) {
+    /// Starts listening, or tells the engine why it cannot. Refused while a session is still on: no event would answer this
+    /// one, and whoever asked would wait for it for good.
+    pub(crate) fn start(&self, engine: &Engine) -> Result<(), EngineError> {
         let Some(files) = model_files(&self.0.folder, &self.0.manifest) else {
             engine.report_dictation(DictationEvent::Failed {
                 reason: DictationFailure::NoModel,
             });
-            return;
+            return Ok(());
         };
         let (stop, heard) = mpsc::channel();
         {
             let mut state = self.state();
             if state.session.is_some() {
-                return;
+                return Err(EngineError::Busy);
             }
             state.session = Some(stop);
         }
@@ -290,6 +274,7 @@ impl Dictation {
             }
             this.state().session = None;
         });
+        Ok(())
     }
 
     /// Ends the listening: the recognizer then reads what was heard and the text arrives as an event.
@@ -307,7 +292,6 @@ fn listen(engine: &Engine, files: &[PathBuf], stop: &Receiver<()>) {
         return;
     }
     let failed = |reason| engine.report_dictation(DictationEvent::Failed { reason });
-    #[cfg(target_os = "macos")]
     if let Err(reason) = permission::ensure() {
         failed(reason);
         return;
@@ -319,16 +303,39 @@ fn listen(engine: &Engine, files: &[PathBuf], stop: &Receiver<()>) {
             return;
         }
     };
-    engine.report_dictation(DictationEvent::Listening);
-    while let Err(mpsc::RecvTimeoutError::Timeout) = stop.recv_timeout(Duration::from_millis(100)) {
-        engine.report_dictation(DictationEvent::Level {
-            level: capture.level(),
-        });
-    }
+    let cut = hear(engine, stop, || capture.level(), || capture.ended());
     let (samples, rate) = capture.finish();
     engine.report_dictation(DictationEvent::Transcribing);
-    match recognizer::transcribe(files, &samples, rate) {
-        Some(text) => engine.report_dictation(DictationEvent::Text { text }),
-        None => failed(DictationFailure::Failed),
+    hand_over(engine, recognizer::transcribe(files, &samples, rate), cut);
+}
+
+/// Listens until the author stops, telling how loud she sounds, or until the microphone ends by itself, which is true.
+fn hear(
+    engine: &Engine,
+    stop: &Receiver<()>,
+    mut level: impl FnMut() -> f32,
+    ended: impl Fn() -> bool,
+) -> bool {
+    engine.report_dictation(DictationEvent::Listening);
+    while let Err(mpsc::RecvTimeoutError::Timeout) = stop.recv_timeout(Duration::from_millis(100)) {
+        if ended() {
+            return true;
+        }
+        engine.report_dictation(DictationEvent::Level { level: level() });
     }
+    false
+}
+
+/// Hands over the text that was recognized. When the microphone ended before she did, she is told that what she said after is not in it.
+fn hand_over(engine: &Engine, text: Option<String>, cut: bool) {
+    let Some(text) = text.filter(|text| !cut || !text.is_empty()) else {
+        engine.report_dictation(DictationEvent::Failed {
+            reason: DictationFailure::Failed,
+        });
+        return;
+    };
+    if cut {
+        engine.report_dictation(DictationEvent::MicrophoneEnded);
+    }
+    engine.report_dictation(DictationEvent::Text { text });
 }

@@ -1,0 +1,42 @@
+<div class="card" [class.settled]="!open()" [class.editing]="editing()">
+  <p class="vv-eyebrow heading">{{ editing() ? copy.editing : heading() }}</p>
+  <ul class="changes">
+    @for (one of lines(); track one.index) {
+      <li [attr.data-status]="one.item.status">
+        @if (many() || !editing()) {
+          <span class="line">
+            @if (many() && one.item.status !== 'open') { <ki-icon [name]="one.item.status === 'accepted' ? 'check' : 'x'" aria-hidden="true" /> }{{ one.line }}
+          </span>
+          @for (words of one.under; track $index) { <span class="detail">{{ words }}</span> }
+        }
+        @let text = edited()?.[one.index];
+        @if (text !== null && text !== undefined) {
+          <textarea #own rows="2" spellcheck="false" autocorrect="off" autocapitalize="off" [attr.aria-label]="one.number" [value]="text"
+            (input)="write(one.index, own.value)"></textarea>
+        }
+        @if (blocked(one.item); as why) { <span class="blocked" role="status">{{ why }}</span> }
+      </li>
+    }
+  </ul>
+  @if (open()) {
+    <div class="actions">
+      @if (editing()) {
+        <ki-button variant="primary" size="xs" [disabled]="chat.blocked()" (click)="accept()">{{ many() ? own.acceptAll : copy.acceptEdited }}</ki-button>
+        <ki-button variant="quaternary" size="xs" (click)="edited.drop()">{{ copy.cancel }}</ki-button>
+      } @else {
+        <ki-button variant="primary" size="sm" [disabled]="chat.blocked()" (click)="accept()">{{ many() ? own.acceptAll : copy.accept }}</ki-button>
+        @if (lines().some(hasText)) {
+          <ki-button variant="secondary" size="sm" [disabled]="chat.blocked()" (click)="edit()">{{ copy.edit }}</ki-button>
+        }
+        <ki-button variant="quaternary" size="sm" [disabled]="chat.blocked()" (click)="reject()">{{ copy.reject }}</ki-button>
+      }
+    </div>
+  } @else {
+    <span class="decided" [class.accepted]="took()">
+      <ki-icon [name]="decidedIcon()" aria-hidden="true" />{{ decidedLine() }}
+    </span>
+    @if (undoable()) {
+      <ki-button class="undo" variant="ghost" size="xs" [disabled]="chat.blocked()" (click)="chat.undoCard(card())">{{ copy.undo }}</ki-button>
+    }
+  }
+</div>

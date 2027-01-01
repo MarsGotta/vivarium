@@ -137,6 +137,23 @@ test('decisions-5, decisions-6, decisions-7 · the changes are proposed apart an
   assert.deepEqual(await cards(browser), []);
 }));
 
+test('decisions-5 · «Parar» stops the proposing and leaves the decision at rest, with nothing written', () => inDecisions(async ({ browser, space }) => {
+  const before = authorFiles(space);
+  await openDecision(browser);
+  await askForChanges(browser);
+  const stop = () => browser.execute(() => {
+    const button = document.querySelector('vv-root-decision vv-thinking ki-button.stop');
+    button?.click();
+    return Boolean(button);
+  });
+  await eventually(stop, Boolean, { message: '«Parar» beside the line of the wait' });
+  await eventually(() => browser.execute(() => document.querySelector('vv-root-decision vv-thinking') === null), Boolean, { message: 'the wait ended' });
+  await eventually(() => browser.execute(() => document.querySelector('vv-root-decision .propose ki-button')?.disabled === false), Boolean, { message: 'the changes can be asked for again' });
+  assert.doesNotMatch(await decisionText(browser), /No se ha podido|no ha podido/i, 'stopping is not a failure');
+  assert.equal(await changeCount(browser), 0);
+  assert.equal(snapshotDiff(before, authorFiles(space)), '');
+}, { review: 'propagate-hold' }));
+
 test('decisions-8 · the close proposes a decision as a new notebook entry and writes it only when accepted', () => withClose({ prepublished: true, review: 'close-decision' }, async ({ browser, space, claude }) => {
   await reopen(browser);
   await waitForText(browser, '0 de 3 aceptadas');

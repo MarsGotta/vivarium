@@ -1,9 +1,10 @@
-// «Nuevo árbol» from the engine's own payloads (`crates/mobile/examples/new_tree_payloads.rs`): the kits and their forms, a conversation
+import { joinWith } from '@ui/rules/phrases';
+// «Nuevo árbol» from the engine's own payloads (`crates/mobile/tests/payloads/new_tree.rs`): the kits and their forms, a conversation
 // after the engine took the fake Claude's reply into it, and a turn waiting for the Mac.
 import { es } from '@ui/copy/es';
 import type { NewTreeOptions, TreeDraft } from '@engine/bindings';
 
-import { queueState, type Queued } from '../src/model/ai';
+import { queueState, type Queued } from '../src/features/team/ai';
 import {
   changedFields,
   createError,
@@ -18,13 +19,12 @@ import {
   newDraft,
   shortLine,
   sideRows,
-  spokenList,
   summary,
   threadTurns,
   waitingTurns,
   withDecision,
   withField,
-} from '../src/model/new-tree';
+} from '../src/features/library/new-tree/new-tree';
 import answeredPayload from './payloads/new-tree/answered.json';
 import optionsPayload from './payloads/new-tree/options.json';
 import queuedPayload from './payloads/new-tree/queued.json';
@@ -39,6 +39,7 @@ describe('the kinds she chooses from', () => {
   it('lists every form of every kit, then the kit to come, drawn and never chosen', () => {
     const chips = formChips(options.kits, { kitId: 'long-form-narrative', form: 'serial' }, false);
     expect(chips.map((chip) => chip.label)).toEqual([
+      'Libre',
       'Novela por capítulos',
       'Serie por entregas',
       'Colección de poemas',
@@ -144,8 +145,8 @@ describe('how the tree would start', () => {
 
 describe('the small words', () => {
   it('joins names as Spanish does and cuts a line at a word', () => {
-    expect(spokenList(['La abuela'])).toBe('La abuela');
-    expect(spokenList(['A', 'B', 'C'])).toBe('A, B y C');
+    expect(joinWith(['La abuela'], 'y')).toBe('La abuela');
+    expect(joinWith(['A', 'B', 'C'], 'y')).toBe('A, B y C');
     expect(shortLine('Una farera se niega a dejar el faro automatizado.', 36)).toBe('Una farera se niega a dejar el faro…');
     expect(shortLine('Corta.', 36)).toBe('Corta.');
   });

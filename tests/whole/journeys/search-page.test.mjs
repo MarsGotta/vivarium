@@ -101,13 +101,15 @@ test('E87 and E88 · before writing she reads where it looks, then her last word
 test('E89, E90 and E91 · every place at once with no AI; one place alone; a click or the arrows show a result without moving the list', async () => {
   await inSearch(async ({ browser, space }) => {
     const before = authorFiles(space);
-    let now = await searchFor(browser, 'barca');
+    await searchFor(browser, 'barca');
+    // Where each note of the Cuaderno stands is read after the results are on the page.
+    let now = await until(browser, (page) => / · /.test(page.rows[4] ?? ''), 'where the decision stands');
     assert.deepEqual(now.chips, ['Todo · 8', 'Ramas · 2', 'Raíces · 1', 'Árbol · 1', 'Cuaderno · 3', 'Conversaciones · 1']);
     assert.equal(now.rows.length, 8);
-    assert.match(now.rows[0], /Capítulo 5 \(I\)/);
+    assert.match(now.rows[0], /^5 \(I\)/, 'a part as the boards name it');
     assert.match(now.rows[2], /Amarre de Nora ?Objeto · firme/);
     assert.match(now.rows[4], /Decisiones ?13 de diciembre · al día/);
-    assert.match(now.chosen, /Capítulo 5 \(I\)/, 'the first comes chosen');
+    assert.match(now.chosen, /^5 \(I\)/, 'the first comes chosen');
     assert.match(now.detail, /Nora la esperaba en la cocina\. La barca de Theo seguía fuera\. Nadie había salido a por ella\./);
     assert.doesNotMatch(now.text, /IA/);
     assert.equal(await browser.execute(() => document.querySelectorAll('[data-result] .vv-hit').length), 8);
@@ -131,7 +133,7 @@ test('E89, E90 and E91 · every place at once with no AI; one place alone; a cli
     await press(browser, 'vv-search-page ki-button', 'Ver el único de toda la obra');
     await until(browser, (page) => page.rows.length === 1 && page.filter === 'Todo · 1', 'all of the work');
     assert.deepEqual(authorFiles(space), before, 'searching changes no file');
-  });
+  }, { env: { VIVARIUM_DEBUG_NOW: '2026-12-14T18:00:00Z' } });
 });
 
 test('E92 · each result opens at its place with the word marked, a published part to be read and the chat at its message', async () => {
@@ -218,6 +220,17 @@ test('E92 · an old note about who knows what opens Quién sabe qué, where thos
     'tidewater/notebook/knowledge/iris-otra-carta.md': old('Iris no sabe de la carta', 'La escondió Theo en el molino, no en su casa.'),
     'tidewater/notebook/knowledge/iris-gaviota.md': old('Iris no vio la gaviota', 'Estaba dormida.'),
   } });
+});
+
+test('E92 · a word only a relationship says, for the second of its two, is found and marked on its page', async () => {
+  const bond = '---\ntype: Relationship\ntitle: Las hermanas\nx-vivarium-properties:\n  - name: Lo que siente\n    holds: text-per-root\n    values:\n      - { of: ../characters/nora-vance.md, value: le tiene miedo }\n      - { of: ../characters/iris-calloway.md, value: la admira en secreto }\n---\n\nSin texto.\n';
+  await inSearch(async ({ browser }) => {
+    const found = await searchFor(browser, 'admira');
+    assert.equal(found.rows.length, 1, found.rows.join(' | '));
+    await row(browser, 'Las hermanas', 'dblclick');
+    await stripSays(browser, '«admira» · 1 de 1');
+    await marks(browser, 'admira');
+  }, { files: { 'tidewater/roots/relationships/hermanas.md': bond } });
 });
 
 test('E93 · strip, ⇧⌘F and Atrás bring back words, filter, chosen result and height; Anterior and Siguiente go on; × leaves', async () => {
@@ -440,4 +453,21 @@ test('E89 and E97 · in a collection of poems every name is its own: a poem, a m
     assert.match(changed.detail, /La orilla ya no dice «vuelve» aquí\. Abrir el poema Quitar de la lista$/);
     assert.doesNotMatch(changed.text, /episodio|capítulo|\bpartes?\b/i);
   }, { additions: [['space-additions/orillas', 'orillas']], tree: 'Orillas' });
+});
+
+const decision = (title, date, words) => `---\ntype: Decision\ntitle: ${title}\nx-vivarium-date: "${date}"\nx-vivarium-decision: ${words}\n---\n\n${words}\n`;
+
+test('E92, E114 · a decision too old to be listed at first, opened from a search, has its row brought into sight', async () => {
+  const newer = Object.fromEntries(Array.from({ length: 24 }, (_, at) => [`${WORK}/notebook/decisions/otra-${at}.md`,
+    decision(`Decisión número ${at + 1}`, `2026-11-${String(at + 1).padStart(2, '0')}`, 'El faro sigue encendido.')]));
+  await inSearch(async ({ browser }) => {
+    await searchFor(browser, 'zarzamora');
+    await row(browser, 'Decisiones', 'dblclick');
+    await eventually(() => browser.execute(() => {
+      const head = document.querySelector('vv-decisions-page .head[aria-current="true"]');
+      if (!head?.textContent.includes('La farola vieja')) return false;
+      const box = head.getBoundingClientRect();
+      return head.contains(document.elementFromPoint(box.left + 20, box.top + box.height / 2));
+    }), Boolean, { message: 'the row of the decision in sight' });
+  }, { files: { ...newer, [`${WORK}/notebook/decisions/farola.md`]: decision('La farola vieja', '2026-01-02', 'La zarzamora tapa la farola.') } });
 });

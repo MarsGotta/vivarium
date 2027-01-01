@@ -1,0 +1,131 @@
+:host {
+  display: contents;
+}
+
+/* Publicar.dc.html: 540 of content inside 24 of padding (588 wide), a serif title, 16 between rows, 18 of radius. */
+ki-dialog {
+  --ki-dialog-min-width: 588px;
+  --ki-dialog-max-width: 588px;
+  --ki-dialog-body-padding-block-end: 0;
+}
+
+.content {
+  padding-bottom: 16px;
+  text-align: start;
+  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--vv-ink-2);
+}
+
+.copy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.open-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--vv-panel);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.open-box ki-button {
+  flex: none;
+}
+
+.open-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--vv-ink-2);
+}
+
+.open-text b {
+  font-weight: 600;
+  color: var(--vv-ink);
+}
+
+.marking-box {
+  border-top: 1px solid var(--vv-line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.marking-label {
+  font-weight: 600;
+}
+
+.marking-line {
+  display: flex;
+  gap: 8px;
+  color: var(--vv-ink-2);
+}
+
+.close-line,
+.facts-line {
+  color: var(--vv-ink);
+}
+
+.close-line ki-icon,
+.facts-line ki-icon {
+  color: var(--vv-moss);
+}
+
+.marking-line ki-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 3px;
+}
+
+ki-dialog::part(heading) {
+  text-align: start;
+}
+
+.outputs-box {
+  border-top: 1px solid var(--vv-line);
+  padding-top: 14px;
+}
+
+/* Publicar.dc.html: the header image in small, what to do with it and where its file is. */
+.cover-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.cover-line img {
+  flex: none;
+  width: 84px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.cover-line span {
+  flex: 1 1 auto;
+}
+
+.cover-line ki-button {
+  flex: none;
+  white-space: nowrap;
+}

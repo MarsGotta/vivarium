@@ -3,9 +3,10 @@ import { KiButton, KiIcon } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { NotebookEntry } from '../../engine/bindings';
 import { Markdown } from '../../shared/markdown';
-import { heldForm } from '../../state/held-forms';
-import { NotebookStore } from '../../state/notebook.store';
-import { WorkStore } from '../../state/work.store';
+import { heldForm } from '../../state/library/held-forms';
+import { NotebookStore } from '../../state/notebook/notebook.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 
 /** Where a revision's buttons lead. */
 export type RevisionAct = 'versions' | 'sentence' | 'edit' | 'decision';
@@ -23,10 +24,11 @@ export class RevisionBody {
   readonly acted = output<RevisionAct>();
   protected readonly store = inject(NotebookStore);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly copy = es.notebook.pages;
   /** The reason being written; null while it is only read. */
-  protected readonly form = heldForm<string | null>(() => `reason/${this.work.work()?.id ?? ''}/${this.entry().id}`, () => {
-    const id = this.work.work()?.id ?? '';
+  protected readonly form = heldForm<string | null>(() => `reason/${this.openWork.id() ?? ''}/${this.entry().id}`, () => {
+    const id = this.openWork.id() ?? '';
     const entry = this.entry();
     return { name: fill(es.unsaved.where.entry, { title: entry.title }), show: () => this.work.openRequested(id, { place: { kind: 'entry', id: entry.id } }) };
   }, null);

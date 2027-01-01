@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { es } from '../../copy/es';
-import { RootStore } from '../../state/root.store';
+import { NewRootStore } from '../../state/roots/new-root.store';
 
 /** The empty prose of a new root: the kit's hint, or the AI's proposal for it, which the author can still change. */
 @Component({
   selector: 'vv-root-prose-hint',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (roots.fillState().step === 'proposal') {
+    @if (form.fillState().step === 'proposal') {
       <div class="fill-prose">
         <p class="vv-meta">{{ copy.proposal }}</p>
-        <textarea #prose class="vv-add" rows="4" [attr.aria-label]="copy.proseLabel" [value]="roots.fillProse()"
-          (input)="roots.changeFillProse(prose.value)" spellcheck="false"></textarea>
+        <textarea #prose class="vv-add" rows="4" [attr.aria-label]="copy.proseLabel" [value]="form.fillProse()"
+          (input)="form.changeFillProse(prose.value)" spellcheck="false"></textarea>
       </div>
     } @else {
       <div class="prose-hint">{{ hint() }}</div>
@@ -49,6 +49,6 @@ import { RootStore } from '../../state/root.store';
 })
 export class RootProseHint {
   readonly hint = input.required<string>();
-  protected readonly roots = inject(RootStore);
+  protected readonly form = inject(NewRootStore);
   protected readonly copy = es.roots.fill;
 }

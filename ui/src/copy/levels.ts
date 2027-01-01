@@ -46,7 +46,6 @@ export const levelsCopy = {
     change: 'Cambiar de especie…',
     unknown: 'Se abre con las palabras de base y todo funciona. Al guardar no se cambia nada de esa especie.',
     other: 'Elegir otra especie',
-    names: { free: 'Libre', 'long-form-narrative': 'Narrativa larga' } as Readonly<Record<string, string>>,
     numbers: 'Números',
     numbered: '3.2',
     unnumbered: 'Sin números',

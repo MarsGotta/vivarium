@@ -53,11 +53,12 @@ export function Foot({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 /** `.vm-group`: rows on a raised sheet with 12 points of radius. */
-export function Group({ children, style, testID, ring }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; ring?: boolean }) {
+/** `oneOf` names a group she picks one row of: its rows say which is `checked`. */
+export function Group({ children, style, testID, ring, oneOf }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string; ring?: boolean; oneOf?: string }) {
   const p = usePalette();
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<RowProps>[];
   return (
-    <View testID={testID} style={[{ backgroundColor: p.raised, borderRadius: 12, overflow: 'hidden', boxShadow: ring ? `0 0 0 1px ${p.line}` : undefined }, style]}>
+    <View testID={testID} accessibilityRole={oneOf ? 'radiogroup' : undefined} accessibilityLabel={oneOf} style={[{ backgroundColor: p.raised, borderRadius: 12, overflow: 'hidden', boxShadow: ring ? `0 0 0 1px ${p.line}` : undefined }, style]}>
       {items.map((item, index) => {
         const before = items[index - 1];
         // A line starts under the text of the row above it: 52 points in when that row has an icon, 16 otherwise.
@@ -73,6 +74,8 @@ export interface RowProps {
   /** `.vm-row[data-ind]`: how far a branch sits inside another, 1 or 2. */
   readonly indent?: 1 | 2;
   readonly current?: boolean;
+  /** A row of one to choose among a few: told as a radio button, on or off. */
+  readonly checked?: boolean;
   readonly strong?: boolean;
   readonly title: string;
   /** The title drawn in its own face: a font's name in that font, as the desktop's Apariencia draws it. */
@@ -116,11 +119,12 @@ export function Row(props: RowProps) {
   const { icon, indent, current, strong, title, titleStyle, detail, meta, chevron, dimmed, warn, leading, trailing, onPress, onLongPress, separator, testID, metaIcon, detailLines } = props;
   const left = indent === 2 ? 60 : indent === 1 ? 40 : 16;
   const pressable = onPress !== undefined && !dimmed;
+  const radio = props.checked !== undefined;
   return (
     <Pressable
       testID={testID}
-      accessibilityRole={pressable ? 'button' : undefined}
-      accessibilityState={{ disabled: !pressable, selected: current ?? false }}
+      accessibilityRole={radio ? 'radio' : pressable ? 'button' : undefined}
+      accessibilityState={radio ? { disabled: !pressable, checked: props.checked } : { disabled: !pressable, selected: current ?? false }}
       accessibilityLabel={[title, detail, meta].filter(Boolean).join(', ')}
       disabled={!pressable}
       onPress={onPress}

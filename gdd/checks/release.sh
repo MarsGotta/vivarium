@@ -85,7 +85,7 @@ if ! reason=$(echo "$meta" | node -e '
 fi
 
 # 3. The code that starts the WebDriver server is compiled only into debug builds.
-for src in src-tauri/src/*.rs; do
+for src in $(find src-tauri/src -name '*.rs'); do
   awk -v file="$src" '
     /wdio_webdriver|wdio-webdriver/ && $0 !~ /^[[:space:]]*\/\// {
       if (previous !~ /#\[cfg\(.*debug_assertions/) {
@@ -246,10 +246,18 @@ if [ -n "$debug_names" ]; then
   fail "the release binary holds settings that only debug builds may read: $debug_names"
 fi
 
-if grep -a -q -- 'debug_appearance' "$binary"; then
-  line=$(grep -n 'fn debug_appearance' src-tauri/src/commands.rs | head -1 | cut -d: -f1)
-  fail "src-tauri/src/commands.rs:${line:-1}: the release binary contains the debug_appearance command"
+# Nor a command of the debug builds. Their names are read from the code, so that a new one is looked for too.
+debug_commands=$(grep -rhoE 'fn debug_[a-z_]+' src-tauri/src/commands | cut -d' ' -f2 | sort -u)
+if [ -z "$debug_commands" ]; then
+  echo "release: no debug_ command is in src-tauri/src/commands, so nothing can be said of them" >&2
+  exit 2
 fi
+for command in $debug_commands; do
+  if grep -a -q -- "$command" "$binary"; then
+    line=$(grep -rnE "fn $command\\b" src-tauri/src/commands | head -1 | cut -d: -f1,2)
+    fail "$line: the release binary contains the $command command"
+  fi
+done
 
 # 9. (dictate-4) The installed app can ask macOS for the microphone: it declares the reason macOS shows when it
 #    asks, and the entitlement the signed app needs to open it.

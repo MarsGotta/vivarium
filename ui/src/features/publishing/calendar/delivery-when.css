@@ -1,0 +1,5 @@
+:host { display: flex; flex-direction: column; gap: 6px; padding-top: 16px; border-top: 1px solid var(--vv-line); }
+p, .vv-ar-lab { margin: 0; }
+p { line-height: 18px; }
+.when { display: flex; align-items: center; gap: 8px; }
+.when b { flex: 1; font-weight: 600; }

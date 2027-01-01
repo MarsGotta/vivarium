@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { modelGroups, nameOf, routeEfforts, toolOf, NO_MODELS } = await import('../../../ui/src/rules/task-models.ts');
+const { modelGroups, nameOf, routeEfforts, toolOf, NO_MODELS } = await import('../../../ui/src/rules/team/task-models.ts');
 
 const words = { claude: 'Claude', codex: 'Codex', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
 const model = (id, name, earlier = false) => ({ id, name, earlier });

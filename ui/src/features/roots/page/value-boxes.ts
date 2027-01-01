@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { latest, resolvePath, words } from '../../../rules/properties';
-import { RootPageStore, type RootRow } from '../../../state/root-page.store';
+import { latest, resolvePath, words } from '../../../rules/roots/properties';
+import { RootPageStore, type RootRow } from '../../../state/roots/root-page.store';
 
 /** A text for each of several roots, side by side. */
 @Component({

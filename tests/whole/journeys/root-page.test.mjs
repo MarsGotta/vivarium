@@ -1,12 +1,14 @@
 // The page of a root (P6): its properties with their detail beside them, what is empty out of sight, values that change from
 // a part on, connections with no root of their own, and a root with no template the work knows.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { NORA, ROOTS, choosePlace, editInput, inRoots, openProperty, openRoot } from '../support/roots.mjs';
 import { text } from '../support/space.mjs';
-import { eventually, page, typeAtEnd } from '../support/ui.mjs';
+import { eventually, expandAll, openBranch, page, pressBarView, type, typeAtEnd } from '../support/ui.mjs';
+import { answersHeld, slow } from '../support/waits.mjs';
 
 const DRAFT = 'branches/ep3-harvest-festival/ch-05-iris/part-2.md';
 const HOUSE = `${ROOTS}/places/casa-de-iris.md`;
@@ -270,6 +272,139 @@ test('E141 · a text, a property and a connection asked at once are all written,
   assert.equal(await shown(browser, 'vv-root-pane ki-alert'), null);
 }));
 
+const ROLE = "x-vivarium-role: 'Vigila el puerto' # keep this comment\n";
+const connection = (other, label) => `x-vivarium-connections:\n  - with: ${other}\n    labels: [{ value: ${label} }]\n`;
+
+/** Nora's page with a paragraph of hers, saved: from here on the page and a new reading of the file name what is under it apart. */
+async function herParagraph(browser, space) {
+  await openRoot(browser, 'Nora Vance');
+  await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Miró el agua.'), { message: 'the text to stand' });
+  await page(browser, 'caret', 0, 'end');
+  await browser.keys('Enter');
+  await type(browser, 'Nadie miraba.');
+  await file(space, NORA, 'Nadie miraba.', 'her paragraph');
+}
+
+/** She goes on writing in it: what she types is saved, and nothing says it was not. */
+async function goesOn(browser, space, words) {
+  await typeAtEnd(browser, 1, ` ${words}`);
+  await file(space, NORA, words, `«${words}» saved`);
+  assert.equal(await shown(browser, 'vv-root-pane ki-alert'), null, `no alert after «${words}»`);
+}
+
+/** Says from the lateral how a root goes to the team. */
+const goesToTheTeam = (browser, name, how) => eventually(() => browser.execute((name, how) => {
+  const entry = document.querySelector(`.root-context [data-context="${how}"]`);
+  entry?.click();
+  const row = [...document.querySelectorAll('.root-row')].find((one) => one.textContent.trim() === name);
+  if (!entry) row?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  return Boolean(entry);
+}, name, how), Boolean, { message: `${name} to go to the team: ${how}` });
+
+test('E16 · a change in another root, or a root made from this page, leaves its text saving', () => inRoots(async (browser, space) => {
+  const harbour = `${ROOTS}/places/harbour.md`;
+  const iris = `${ROOTS}/characters/iris-calloway.md`;
+  change(space, harbour, 'type: Place\n', `type: Place\n${connection('../characters/nora-vance.md', 'amarra allí')}`);
+  change(space, NORA, ROLE, 'x-vivarium-properties:\n  - name: Casa\n    holds: root\n    values:\n      - value: ../places/harbour.md\n');
+  await herParagraph(browser, space);
+  await goesToTheTeam(browser, 'Iris Calloway', 'never');
+  await file(space, iris, 'x-vivarium-context: "never"', 'Iris kept from the team');
+  await goesOn(browser, space, 'Esperó.');
+  await click(browser, 'vv-rail-relations a', 'El puerto');
+  await click(browser, 'vv-rail-relations ki-dialog ki-button', 'Desconectar');
+  await eventually(() => text(space, harbour), (source) => !source.includes('amarra allí'), { message: 'disconnected in the other file' });
+  await goesOn(browser, space, 'Volvió la luz.');
+  await openProperty(browser, 'Casa');
+  await click(browser, 'vv-value-root button.add');
+  await write(browser, 'vv-root-pick ki-input', 'Faro viejo');
+  await click(browser, 'vv-root-pick .options button', 'Faro viejo');
+  await file(space, NORA, 'faro-viejo.md', 'the root made from here');
+  await goesOn(browser, space, 'Cerró la puerta.');
+}));
+
+/** Writes other words on a line of the map, from its panel. */
+async function relabel(browser, from, to) {
+  await eventually(() => browser.execute((words) => {
+    const label = [...document.querySelectorAll('vv-map .vv-edge-label')].find((one) => one.textContent.trim() === words);
+    document.querySelector(`vv-map [data-hit="${label?.dataset.edge}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    return Boolean(document.querySelector('vv-map-edge ki-input'));
+  }, from), Boolean, { message: `the panel of «${from}»` });
+  await editInput(browser, 'vv-map-edge ki-input', to);
+  await browser.execute(() => document.querySelector('vv-map-edge ki-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+}
+
+/** Presses a button of one of the problems the status bar tells, by the words of the problem. */
+const inHealth = (browser, problem, button) => eventually(() => browser.execute((problem, button) => {
+  const row = [...document.querySelectorAll('footer .check')].find((one) => one.textContent.includes(problem));
+  const found = [...(row?.querySelectorAll('ki-button') ?? [])].find((one) => one.textContent.trim() === button);
+  found?.click();
+  return Boolean(found);
+}, problem, button), Boolean, { message: `«${button}» of ${problem}`, timeout: 20_000 });
+
+test('E16 · what the map and Salud write in the open root is on its page, which goes on being saved', () => inRoots(async (browser, space) => {
+  change(space, NORA, ROLE, connection('../places/harbour.md', 'vive allí'));
+  writeFileSync(path.join(space, ROOTS, 'characters/nora-mayor.md'), '---\ntype: Character\ntitle: Nora Mayor\nx-vivarium-alias: [Nora]\n---\n');
+  await herParagraph(browser, space);
+  await pressBarView(browser, 'Mapa');
+  await relabel(browser, 'vive allí', 'amarra allí');
+  await file(space, NORA, 'amarra allí', 'the words of the line');
+  await click(browser, 'vv-title-views [data-view]', 'Mapa');
+  await eventually(() => shown(browser, 'vv-rail-relations'), (value) => value?.includes('amarra allí'), { message: 'the words of the line on the page' });
+  await goesOn(browser, space, 'Esperó.');
+  await click(browser, 'footer button.health');
+  await inHealth(browser, '«Nora» es alias de', 'Elegir');
+  await inHealth(browser, '«Nora» es alias de', 'Dejarlo en Nora Mayor');
+  await eventually(() => text(space, NORA), (source) => !source.includes('alias: [Nora]'), { message: 'the name out of the file' });
+  await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-root-aliases .alias-chip')].map((one) => one.textContent.trim())), (names) => !names.includes('Nora'), { message: 'the name out of the page' });
+  await goesOn(browser, space, 'Volvió la luz.');
+}));
+
+// The pause that saves is two seconds: what she asks for right after the last key finds her words only in the window.
+const typesAndPresses = async (browser, words, selector, label) => {
+  await page(browser, 'caret', 1, 'end');
+  assert.ok(await browser.execute((words, selector, label) => {
+    const button = [...document.querySelectorAll(selector)].find((one) => one.textContent.trim().includes(label));
+    document.execCommand('insertText', false, ` ${words}`);
+    button?.click();
+    return Boolean(button);
+  }, words, selector, label), label);
+};
+
+test('E16 · words typed just before the root goes otherwise to the team, or a property comes back, stay', () => inRoots(async (browser, space) => {
+  await herParagraph(browser, space);
+  await typeAtEnd(browser, 1, ' Esperó.', { gap: 0 });
+  await goesToTheTeam(browser, 'Nora Vance', 'never');
+  await eventually(() => text(space, NORA), (source) => /x-vivarium-context: "?never/.test(source), { message: 'Nora kept from the team' });
+  await file(space, NORA, 'Esperó.', 'the words typed before');
+  await openProperty(browser, 'Papel');
+  await click(browser, 'vv-property-panel ki-button', 'Quitar de Nora');
+  await eventually(() => shown(browser, 'vv-notices ki-toast'), (value) => value?.includes('Deshacer'), { message: 'the property taken out' });
+  await typesAndPresses(browser, 'Volvió la luz.', 'vv-notices ki-button', 'Deshacer');
+  await file(space, NORA, 'Vigila el puerto', 'the property back');
+  await file(space, NORA, 'Volvió la luz.', 'the words typed before');
+  await goesOn(browser, space, 'Cerró la puerta.');
+}));
+
+test('E16 · the question about what another program wrote stays while «Deshacer» is refused, and answered she goes on', () => inRoots(async (browser, space) => {
+  const discard = 'Descartar mis cambios y recargar';
+  const offers = async (words) => (await page(browser, 'find', words, 'editor')).length > 0;
+  await herParagraph(browser, space);
+  await openProperty(browser, 'Papel');
+  await click(browser, 'vv-property-panel ki-button', 'Quitar de Nora');
+  await eventually(() => shown(browser, 'vv-notices ki-toast'), (value) => value?.includes('Deshacer'), { message: 'the property taken out' });
+  change(space, NORA, 'Miró el agua.', 'Miró el agua gris.');
+  await typeAtEnd(browser, 1, ' Esperó.', { gap: 0 });
+  await eventually(() => offers(discard), Boolean, { message: 'the question' });
+  await click(browser, 'vv-notices ki-button', 'Deshacer');
+  // Refused, as the file is another: long enough for the answer to be there.
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.ok(await offers(discard), 'she is still asked');
+  assert.equal(await offers('Volver a intentar'), false, 'and not told to try again what cannot be');
+  await page(browser, 'click', discard, 'editor');
+  await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('Miró el agua gris.'), { message: 'what the other program wrote' });
+  await goesOn(browser, space, 'Volvió la luz.');
+}));
+
 test('E147 · a root with a type the work does not know opens as blank, says so and keeps what it has', () => inRoots(async (browser, space) => {
   change(space, `${ROOTS}/places/harbour.md`, 'type: Place', 'type: Song\nx-vivarium-tempo: [lento, triste]');
   const before = text(space, `${ROOTS}/places/harbour.md`);
@@ -291,7 +426,7 @@ test('P6 · a property is removed from a root and «Deshacer» puts it back as i
   await click(browser, 'vv-property-panel ki-button', 'Quitar de Nora');
   await eventually(() => text(space, NORA), (source) => !source.includes('Vigila el puerto'), { message: 'gone from the file' });
   await eventually(() => rows(browser), (names) => !names.includes('Papel'), { message: 'gone from the page' });
-  await click(browser, 'vv-root-notice ki-button', 'Deshacer');
+  await click(browser, 'vv-notices ki-button', 'Deshacer');
   await file(space, NORA, 'Vigila el puerto', 'back in the file');
   await eventually(() => rows(browser), (names) => names.includes('Papel'), { message: 'back on the page' });
 }));
@@ -340,6 +475,23 @@ test('E141 · a connection with a relationship too opens its own detail, goes to
   await eventually(() => browser.execute(() => Boolean(document.querySelector('vv-connection-detail'))), (open) => !open, { message: 'the detail closed' });
 }));
 
+test('E141 · the relationship made of a connection does not take the centre from the part she has gone to while it is made', () => inRoots(async (browser, space) => {
+  rmSync(path.join(space, `${ROOTS}/relationships/nora-iris.md`));
+  change(space, NORA, 'type: Character', 'type: Character\nx-vivarium-connections:\n  - with: iris-calloway.md\n    labels: [{ value: comparten llave }]');
+  await openRoot(browser, 'Nora Vance');
+  await click(browser, 'vv-rail-relations a', 'Iris');
+  await slow(browser, 'create_connection_root', 4000);
+  await click(browser, 'vv-connection-detail ki-button', 'Crear su raíz');
+  await eventually(() => answersHeld(browser), (held) => held > 0, { message: 'the relationship being made' });
+  await page(browser, 'click', 'Ramas', 'navigator');
+  await expandAll(browser);
+  await openBranch(browser, 'Parte (II)');
+  await eventually(() => answersHeld(browser), (held) => held === 0, { message: 'the relationship made' });
+  assert.equal(readdirSync(path.join(space, `${ROOTS}/relationships`)).length, 1, 'its file is there');
+  await sleep(1000);
+  assert.equal((await page(browser, 'editor')).title, 'Parte (II)', 'the part stays in the centre');
+}));
+
 test('P6 · entries of the header that are not properties are counted, shown as text and left as they were', () => inRoots(async (browser, space) => {
   const odd = '  - nombre: Muelle\n    values: [norte]\n  - solo unas palabras';
   change(space, NORA, 'type: Character', `type: Character\nx-vivarium-properties:\n${odd}`);
@@ -362,4 +514,17 @@ test('P6 · «Quién lo sabe» says in its detail where each one is to find it o
   await eventually(() => shown(browser, 'vv-knows-editor'), (value) => value?.includes('se entera en '), { message: 'in its part' });
   change(space, NORA, 'value: not-yet\n        planned: { value: knows, in: ../../branches/ep3-harvest-festival/ch-05-iris/part-2.md }\n', 'value: suspects\n');
   await eventually(() => shown(browser, 'vv-value-people'), (value) => value?.includes('lo sospecha'), { message: 'a suspicion, in words' });
+}));
+
+test('P6 · «Deshacer» of a property that is refused, as the root was changed since, says so with nothing left to press in vain', () => inRoots(async (browser, space) => {
+  await openRoot(browser, 'Nora Vance');
+  await click(browser, 'vv-property-list button.name', 'Papel');
+  await click(browser, 'vv-property-panel ki-button', 'Quitar de Nora');
+  await eventually(() => text(space, NORA), (source) => !source.includes('Vigila el puerto'), { message: 'gone from the file' });
+  // The notice says the removal is over; something else writes the header while it still offers the way back.
+  await eventually(() => browser.execute(() => document.querySelector('vv-notices')?.textContent ?? ''), (said) => said.includes('Deshacer'), { message: 'the way back offered' });
+  writeFileSync(path.join(space, NORA), readFileSync(path.join(space, NORA), 'utf8').replace('status: stable', 'status: deprecated'));
+  await click(browser, 'vv-notices ki-button', 'Deshacer');
+  await eventually(() => browser.execute(() => document.querySelector('vv-notices')?.textContent ?? ''), (said) => said.includes('Ese archivo ha cambiado desde entonces: no se ha deshecho.'), { message: 'why it was not taken back' });
+  assert.equal(await browser.execute(() => document.querySelector('vv-root-pane ki-alert')?.heading ?? null), null);
 }));

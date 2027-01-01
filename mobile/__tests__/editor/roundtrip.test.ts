@@ -11,6 +11,8 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, w
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
+import type { Editor } from '../../../ui/node_modules/@tiptap/core';
+
 import type { Block, BlockEdit } from '../../../ui/src/engine/bindings';
 import { createEditorHost, type EditorHost } from '../../editor-web/host';
 import type { FromEditor } from '../../editor-web/protocol';
@@ -51,7 +53,7 @@ function open(blocks: Block[]): EditorHost {
   host?.destroy();
   document.body.innerHTML = '<div id="editor"></div>';
   host = createEditorHost(document.getElementById('editor') as HTMLElement, (message) => posted.push(message), 5);
-  host.receive({ type: 'load', blocks, verse: false });
+  host.receive({ type: 'load', text: 1, blocks, verse: false });
   return host;
 }
 afterEach(() => {
@@ -132,6 +134,60 @@ describe('one deliberate edit', () => {
     const sent = posted.filter((message) => message.type === 'edits');
     expect(sent).toHaveLength(1);
     expect(posted.some((message) => message.type === 'edit')).toBe(true);
+  });
+});
+
+describe('what no file can hold', () => {
+  /** The editor on a part that says «Uno.», with what a test does to its document. */
+  function part(): { file: string; h: EditorHost; tiptap: Editor } {
+    const file = join(scratch, 'part.md');
+    writeFileSync(file, '---\ntype: Branch\n---\n\nUno.\n');
+    const h = open(blocksOf(file));
+    const { editor: tiptap } = h.editor.dom() as unknown as { editor: Editor };
+    tiptap.commands.insertContentAt(tiptap.state.doc.content.size, { type: 'paragraph' });
+    tiptap.commands.setTextSelection(tiptap.state.doc.content.size - 1);
+    return { file, h, tiptap };
+  }
+  const saved = (file: string, h: EditorHost): string => compose(file, h.editor.edits()).toString('utf8').split('\n\n').slice(2).join('\n\n');
+  function pasted(html: string, text = ''): string {
+    const { file, h, tiptap } = part();
+    const held: Record<string, string> = { 'text/html': html, 'text/plain': text };
+    const clipboardData = { files: [], items: [], getData: (type: string) => held[type] ?? '' };
+    const event = Object.assign(new Event('paste'), { clipboardData }) as unknown as ClipboardEvent;
+    if (html) tiptap.view.pasteHTML(html, event);
+    else tiptap.view.pasteText(text, event);
+    return saved(file, h);
+  }
+
+  it.each([['', 1], ['-3', 1], ['c', 1], ['12345678901', 1], ['0', 0], ['1987', 1987]])('a list pasted with the number «%s» is saved from %i', (start, first) => {
+    expect(pasted(`<ol start="${start}"><li>red</li><li>boya</li></ol>`)).toBe(`${first}. red\n${first + 1}. boya\n`);
+  });
+
+  it.each([['34600123456.', '34600123456. Iris'], ['1987.', '1987. Iris']])('a line that opens with %s keeps its number', (number, line) => {
+    const { file, h, tiptap } = part();
+    tiptap.commands.insertContent(number);
+    const at = tiptap.state.selection.from;
+    const typed = tiptap.view.someProp('handleTextInput', (type) => type(tiptap.view, at, at, ' ', () => tiptap.state.tr.insertText(' ')));
+    tiptap.commands.insertContent(typed ? 'Iris' : ' Iris');
+    expect(saved(file, h)).toBe(`${line}\n`);
+  });
+
+  it.each([
+    ['1. red\n2. boya', '1. red\n2. boya\n'],
+    ['D. Theo volvió.', 'D. Theo volvió.\n'],
+    ['no. nunca volvió.', 'no. nunca volvió.\n'],
+    ['34600123456. Iris', '34600123456. Iris\n'],
+  ])('the plain text «%s» is pasted with every word', (text, held) => {
+    expect(pasted('', text)).toBe(held);
+  });
+
+  it.each([
+    ['<tr><th colspan="2">Horario</th></tr><tr><td>Lunes</td><td>Red</td></tr>', '| Horario |  |\n| --- | --- |\n| Lunes | Red |\n'],
+    ['<tr><th>Lunes</th><th>Martes</th></tr><tr><td rowspan="2">Red</td><td>Boya</td></tr><tr><td>Ancla</td></tr>', '| Lunes | Martes |\n| --- | --- |\n| Red | Boya |\n|  | Ancla |\n'],
+    ['<tr><th colspan="100">Horario</th></tr><tr><td>Lunes</td><td>Red</td></tr>', '| Horario |  |\n| --- | --- |\n| Lunes | Red |\n'],
+    ['<tr><th colspan="2" rowspan="2">Red</th><th>Boya</th></tr><tr><td>Ancla</td></tr><tr><td>Remo</td><td>Vela</td><td>Proa</td></tr>', '| Red |  | Boya |\n| --- | --- | --- |\n|  |  | Ancla |\n| Remo | Vela | Proa |\n'],
+  ])('a table pasted with merged cells keeps each one in its column (%#)', (rows, table) => {
+    expect(pasted(`<table>${rows}</table>`)).toBe(table);
   });
 });
 

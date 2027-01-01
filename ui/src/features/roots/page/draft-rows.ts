@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { sameName } from '../../../rules/properties';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootStore } from '../../../state/root.store';
+import { sameName } from '../../../rules/roots/properties';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootStore } from '../../../state/roots/root.store';
+import { NewRootStore } from '../../../state/roots/new-root.store';
 
 interface DraftRow {
   readonly name: string;
@@ -21,9 +22,9 @@ interface DraftRow {
     @for (row of rows(); track row.name) {
       <div class="row" [attr.data-row]="row.name">
         <button type="button" class="vv-plain name">{{ row.name }}</button>
-        @if (row.key !== null && roots.filled(row.key) !== undefined) {
-          <textarea #filled class="vv-add" rows="1" [attr.aria-label]="row.name" [value]="roots.filled(row.key) ?? ''"
-            (input)="roots.changeFill(row.key, filled.value)" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+        @if (row.key !== null && form.filled(row.key) !== undefined) {
+          <textarea #filled class="vv-add" rows="1" [attr.aria-label]="row.name" [value]="form.filled(row.key) ?? ''"
+            (input)="form.changeFill(row.key, filled.value)" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
         } @else {
           <span class="help">{{ row.help }}</span>
         }
@@ -45,6 +46,7 @@ interface DraftRow {
 })
 export class DraftRows {
   protected readonly roots = inject(RootStore);
+  protected readonly form = inject(NewRootStore);
   private readonly page = inject(RootPageStore);
   private readonly fields = computed(() => this.roots.draft()?.fields.filter((field) => field.key !== 'sources' && !field.structured) ?? []);
   protected readonly rows = computed<DraftRow[]>(() => {
@@ -52,7 +54,7 @@ export class DraftRows {
     const marked = (this.page.template()?.properties ?? []).filter((one) => one.shownAtCreation)
       .map((one) => ({ name: one.name, help: one.help, key: keyOf(one.name) }));
     // What the AI proposed beyond what the template marks is shown too, so nothing of it is hidden.
-    const extra = this.fields().filter((field) => this.roots.filled(field.key) !== undefined && !marked.some((row) => row.key === field.key))
+    const extra = this.fields().filter((field) => this.form.filled(field.key) !== undefined && !marked.some((row) => row.key === field.key))
       .map((field) => ({ name: field.property ?? field.label, help: field.hint, key: field.key }));
     return [...marked, ...extra];
   });
@@ -65,11 +67,11 @@ export class DraftRows {
   }
 
   private async start(row: DraftRow): Promise<void> {
-    if (!this.roots.name().trim()) {
+    if (!this.form.name().trim()) {
       document.querySelector<HTMLInputElement>('vv-root-head h1 input')?.focus();
       return;
     }
-    await this.roots.create();
+    await this.form.create();
     await this.page.add(row.name, this.page.template()?.properties.find((one) => one.name === row.name)?.holds ?? 'text');
   }
 }

@@ -1,0 +1,10 @@
+<div class="bar">
+  <vv-segments class="modes" [segments]="orders" [value]="mode()" [label]="copy.order" (chosen)="modeChosen.emit($event)" />
+  <vv-map-picker [groups]="view().groups" [current]="groupOption()" [label]="level()" [whole]="copy.whole" [general]="general()"
+    (chosen)="scope.emit($event || null)" />
+  @if (mode() === 'telling' && scale()) {
+    <vv-segments class="scales" [segments]="spans" [value]="scale()!" [label]="copy.scale" (chosen)="scaleChosen.emit($event)" />
+  }
+  @if (!general() && hint()) { <span class="vv-meta hint">{{ hint() }}</span> }
+  @if (meta()) { <span class="vv-meta meta">{{ meta() }}</span> }
+</div>

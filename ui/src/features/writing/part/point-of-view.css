@@ -1,0 +1,43 @@
+:host {
+  display: inline-flex;
+  --vv-field-anchor: --vv-pov-control;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+/* A word of the line under the title, as Main.dc.html draws it: the same small ink as the line; with no value it takes the sunk surface of the state board. */
+.control {
+  anchor-name: --vv-pov-control;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-size: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.control.without {
+  border-radius: var(--vv-r-sm);
+  height: 24px;
+  padding: 0 8px;
+  gap: 6px;
+  background: var(--vv-sunk);
+  color: var(--vv-ink-2);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--vv-moss);
+  outline-offset: 2px;
+}
+
+.control ki-icon {
+  width: 13px;
+  height: 13px;
+}

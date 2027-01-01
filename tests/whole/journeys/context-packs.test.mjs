@@ -1,5 +1,5 @@
 // gdd:packs-1, packs-2, packs-3, packs-5, packs-8 — Every editorial run starts from the pack of its task. (packs-4, packs-6
-// and packs-7 are asked of the engine on a real author space: crates/engine/src/engine/pack_tests.rs.)
+// and packs-7 are asked of the engine on a real author space: crates/engine/src/team/api/tests/pack.rs.)
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { requestDraft } from '../support/ai-drafts.mjs';

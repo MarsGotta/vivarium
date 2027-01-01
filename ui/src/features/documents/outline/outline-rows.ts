@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input } from '@angular/core';
 import { es } from '../../../copy/es';
 import type { OutlineStation, OutlineView } from '../../../engine/bindings';
-import { groupTip, unitTip } from '../../../rules/outline-edit';
-import { capitalized, shapeOf, unitsDone } from '../../../rules/outline-views';
+import { groupTip, unitTip } from '../../../rules/documents/outline-edit';
+import { capitalized, shapeOf } from '../../../rules/documents/outline-views';
 import { Tip } from '../../../shared/tip';
-import { OutlineViewsStore } from '../../../state/outline-views.store';
-import { WorkStore } from '../../../state/work.store';
+import { OutlineViewsStore } from '../../../state/documents/outline-views.store';
 import { gridColumns } from './outline-shared';
 
 /**
  * A row of the Recorrido (DocEscaleta), aligned with the stations: the groups of each one coloured by who tells them
  * («Capítulos · quién narra»), who tells its eve («Víspera · sin decidir»), or its units by their state, full, half or
- * empty («Partes · 17 de 41 publicadas»). Pointing at a group or a unit says what happens there; pressing it opens its station.
+ * empty («Partes»). Groups and eves have their row only where some station has one. Pointing at a group or a unit says what
+ * happens there; pressing it opens its station.
  */
 @Component({
   selector: 'vv-outline-rows',
@@ -27,7 +27,7 @@ import { gridColumns } from './outline-shared';
         }
       </div>
     } @else if (part() === 'eves') {
-      @if (outline().eveType; as eve) {
+      @if (eveType(); as eve) {
         <div class="de-grid de-eves" [style.grid-template-columns]="columns()">
           <div class="de-lbl"><b>{{ eve.label }}</b>{{ outline().eveHint ?? '' }}</div>
           @for (station of outline().stations; track station.id) {
@@ -36,7 +36,7 @@ import { gridColumns } from './outline-shared';
         </div>
       }
     } @else if (part() === 'groups') {
-      @if (outline().groupType; as groups) {
+      @if (groupType(); as groups) {
         <div class="de-grid de-row de-groups" [style.grid-template-columns]="columns()">
           <div class="de-lbl"><b>{{ capital(groups.plural) }}</b>{{ outline().narrators.length ? copy.groupsHint : '' }}</div>
           @for (column of groupColumns(); track column.station.id) {
@@ -50,7 +50,7 @@ import { gridColumns } from './outline-shared';
       }
     } @else {
       <div class="de-grid de-row de-units" [style.grid-template-columns]="columns()">
-        <div class="de-lbl"><b>{{ capital(outline().unitType.plural) }}</b>{{ narrative() ? done() : '' }}</div>
+        <div class="de-lbl"><b>{{ capital(outline().unitType.plural) }}</b></div>
         @for (column of unitColumns(); track column.station.id) {
           <div class="de-parts">
             @for (unit of column.units; track unit.id) {
@@ -66,11 +66,11 @@ export class OutlineRows {
   readonly workId = input.required<string>();
   readonly outline = input.required<OutlineView>();
   readonly part = input.required<'groups' | 'eves' | 'units' | 'knows'>();
-  protected readonly narrative = inject(WorkStore).narrative;
   protected readonly copy = es.outlineViews;
   private readonly views = inject(OutlineViewsStore);
   protected readonly columns = computed(() => gridColumns(this.outline()));
-  protected readonly done = computed(() => unitsDone(this.outline()));
+  protected readonly eveType = computed(() => (this.outline().stations.some((station) => station.hasEve || station.eveNarrator) ? this.outline().eveType : null));
+  protected readonly groupType = computed(() => (this.outline().stations.some((station) => station.groups.length) ? this.outline().groupType : null));
   protected readonly capital = capitalized;
   protected readonly groupColumns = computed(() =>
     this.outline().stations.map((station) => ({

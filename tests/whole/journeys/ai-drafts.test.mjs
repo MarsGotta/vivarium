@@ -1,18 +1,19 @@
 // gdd:drafts-1, drafts-2, drafts-3, drafts-4, drafts-5, drafts-6
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { Worker } from 'node:worker_threads';
 import { DRAFT, SECOND, openDraftRequest, requestDraft, withDrafts } from '../support/ai-drafts.mjs';
 import { assertFixedLayer, seedTeam } from '../support/agent-run-layer.mjs';
 import { waitForText } from '../support/claude-review.mjs';
-import { CHAPTER_5, PART_2 } from '../support/paths.mjs';
+import { holdSaveOf, saveOverWhileHeld } from '../support/hold-rename.mjs';
+import { CHAPTER_6 } from '../support/mentions.mjs';
+import { CHAPTER_5, FIXTURES, PART_2 } from '../support/paths.mjs';
 import { DECISIONS, openComments } from '../support/review-comments.mjs';
 import { replaceLastParagraph, text } from '../support/space.mjs';
 import { chooseRow, chooseVersionsTab } from '../support/versions.mjs';
-import { closeWork, eventually, page } from '../support/ui.mjs';
+import { closeWork, eventually, expandAll, openBranch, page, statusBar, typeAtEnd } from '../support/ui.mjs';
 
 const section = 'section[aria-label="Borrador de la IA"]';
 const decisions = (space) => text(space, DECISIONS).trim().split('\n').map(JSON.parse);
@@ -90,6 +91,67 @@ test('drafts-3 · accepting an edited draft inserts at the cursor and records pa
     assert.deepEqual(entry.paragraphs.map(({ rewritten }) => rewritten), [true, false]);
   }));
 
+test('drafts-3 · accepting a draft leaves what she typed before it to be undone, as before', () =>
+  withDrafts(async (browser, space) => {
+    await typeAtEnd(browser, 0, ' Antes.', { gap: 10 });
+    await eventually(() => text(space, PART_2), (saved) => saved.includes('Antes.'), { message: 'her words in the file' });
+    await requestDraft(browser);
+    await page(browser, 'click', 'Aceptar', 'editor');
+    await eventually(() => text(space, PART_2), (saved) => saved.includes(DRAFT), { message: 'the draft in the file' });
+    await eventually(() => browser.execute((selector) => Boolean(document.querySelector(selector)), section), (shown) => !shown);
+    const first = async () => (await page(browser, 'editor')).blocks[0]?.text ?? '';
+    await eventually(() => page(browser, 'editor'), (editor) => editor.blocks?.[0]?.editable, { message: 'the part open to type in' });
+    await browser.execute(() => document.querySelector('.prose-host > .ProseMirror').focus());
+    await browser.keys(['Meta', 'z']);
+    await eventually(first, (words) => !words.includes('Antes.'), { timeout: 6000, message: 'what she typed before the draft undone' });
+  }));
+
+test('drafts-3 · a draft for a poem keeps its lines in the card and in the part', () =>
+  withDrafts(async (browser, space, fake) => {
+    await requestDraft(browser);
+    assert.match(fake.read('prompt'), /This part is verse/);
+    const stanza = () => browser.execute((selector) => document.querySelector(`${selector} .ProseMirror p`)?.innerText, section);
+    assert.equal(await eventually(stanza, Boolean, { message: 'the first stanza of the draft' }), `${DRAFT}\n  Junto a la verja.`);
+    await browser.execute((selector) => {
+      const first = document.querySelector(`${selector} .ProseMirror p`);
+      const range = document.createRange();
+      range.selectNodeContents(first);
+      range.collapse(false);
+      first.closest('[contenteditable]').focus();
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      document.execCommand('insertText', false, ' Despacio.');
+    }, section);
+    await waitForText(browser, 'Junto a la verja. Despacio.', 'editor');
+    await page(browser, 'click', 'Aceptar', 'editor');
+    await eventually(() => text(space, PART_2), (saved) => saved.includes(`${DRAFT}\n  Junto a la verja. Despacio.\n\n—Gracias por subir.`));
+  }, { review: 'draft-verse', prepare: (space) => {
+    const work = path.join(space, PART_2.split('/')[0], '.vivarium');
+    const part = { id: 'part', label: 'Parte', noun: 'parte', plural: 'partes', gender: 'feminine', numbering: { mode: 'siblings', numerals: 'roman-parenthesized' }, publishable: true, hasScenes: true, verse: true };
+    mkdirSync(work, { recursive: true });
+    writeFileSync(path.join(work, 'types.json'), JSON.stringify({ types: [part] }));
+  } }));
+
+test('drafts-3 · an accept asked while the part cannot be saved says that nothing changed, and the draft waits to be accepted', () =>
+  withDrafts(async (browser, space) => {
+    const folder = path.join(space, path.dirname(PART_2));
+    await page(browser, 'caret', 0, 'beforeLast');
+    await requestDraft(browser);
+    const before = text(space, PART_2);
+    chmodSync(folder, 0o555);
+    try {
+      await typeAtEnd(browser, -1, ' Se oyó el ferry.', { gap: 10 });
+      await eventually(() => statusBar(browser), (words) => /sin guardar|no se ha/i.test(words ?? ''), { message: 'the status bar saying it is not saved' });
+      await page(browser, 'click', 'Aceptar', 'editor');
+      await waitForText(browser, 'No se ha podido aceptar el borrador y no se ha tocado nada. Vuelve a intentarlo.');
+      assert.equal(text(space, PART_2), before);
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+    await page(browser, 'click', 'Aceptar', 'editor');
+    await eventually(() => text(space, PART_2), (saved) => saved.includes(DRAFT) && saved.includes('Se oyó el ferry.'), { message: 'the draft and her words in the file' });
+  }));
+
 test('drafts-4, drafts-5 · each version can be restored after discarding', () =>
   withDrafts(async (browser, space, fake) => {
     const original = text(space, PART_2);
@@ -126,8 +188,9 @@ test('drafts-6 · CLI output and invalid MCP proposals cannot become author pros
     assert.equal(text(space, PART_2), original);
   }, { review: 'draft-invalid' }));
 
-test('drafts-3 · an accept refused by an outside edit writes nothing and leaves the branch\'s drafts working', () =>
-  withDrafts(async (browser, space) => {
+test('drafts-3 · an accept refused by an outside edit writes nothing and leaves the branch\'s drafts working', async () => {
+  const hold = holdSaveOf('part-2.md');
+  await withDrafts(async (browser, space) => {
     const staging = mkdtempSync(path.join(tmpdir(), 'vivarium-other-program-'));
     try {
       const original = text(space, PART_2);
@@ -136,17 +199,9 @@ test('drafts-3 · an accept refused by an outside edit writes nothing and leaves
       const theirs = replaceLastParagraph(Buffer.from(original), 'La marea subía.').toString();
       const staged = path.join(staging, 'part-2.md');
       writeFileSync(staged, theirs);
-      // The other program saves the instant Vivarium's accept starts replacing the file.
-      const watch = [path.join(space, path.dirname(PART_2)), path.join(space, path.dirname(path.dirname(PART_2))), space];
-      const worker = new Worker(new URL('../support/inject-on-save.mjs', import.meta.url), {
-        workerData: { watch, staged, target: path.join(space, PART_2), notBefore: Date.now(), giveUpAt: Date.now() + 15000 },
-      });
-      const outcome = new Promise((resolve, reject) => {
-        worker.once('message', resolve);
-        worker.once('error', reject);
-      });
+      // The other program saves while Vivarium's accept is replacing the file.
       await page(browser, 'click', 'Aceptar', 'editor');
-      assert.ok((await outcome).injected, 'the accept began a write beside part-2.md');
+      await saveOverWhileHeld(hold, staged, path.join(space, PART_2));
       await eventually(() => text(space, PART_2), (saved) => saved.includes('La marea subía.'));
       assert.equal(text(space, PART_2), theirs);
       assert.ok(!decisions(space).some(({ kind }) => kind === 'acceptDraft'));
@@ -166,7 +221,8 @@ test('drafts-3 · an accept refused by an outside edit writes nothing and leaves
     } finally {
       rmSync(staging, { recursive: true, force: true });
     }
-  }));
+  }, { env: hold.env }).finally(() => hold.dispose());
+});
 
 test('drafts-6 · a draft run that writes a file in the work is stopped by the integrity audit and proposes nothing', () =>
   withDrafts(async (browser, space, fake) => {
@@ -181,3 +237,26 @@ test('drafts-6 · a draft run that writes a file in the work is stopped by the i
     assert.equal(text(space, PART_2), original);
     assert.ok(!existsSync(path.join(space, DECISIONS)) || !decisions(space).some(({ kind }) => kind === 'draft'));
   }, { review: 'draft-hold' }));
+
+test('drafts-1 · a draft of a part she moves while another is open ends in the window too', () =>
+  withDrafts(async (browser, space, fake) => {
+    const bar = () => statusBar(browser);
+    await openDraftRequest(browser);
+    await page(browser, 'click', 'Pedir borrador', 'dialog');
+    await eventually(() => fake.saw('prompt'), Boolean);
+    await expandAll(browser);
+    await openBranch(browser, 'Parte (III)');
+    // Option and the down arrow on the row of the part being drafted takes it to the next chapter.
+    await browser.execute((id) => {
+      const opener = document.querySelector(`[data-branch="${id}"] .vv-row-open`);
+      opener.focus();
+      opener.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, altKey: true, key: 'ArrowDown' }));
+    }, PART_2.slice('tidewater/'.length));
+    await eventually(() => existsSync(path.join(space, PART_2)), (there) => !there, { message: 'the part moved' });
+    assert.match(await bar(), /está escribiendo un borrador/);
+    fake.finish();
+    await eventually(bar, (words) => !words.includes('está escribiendo un borrador'), { message: 'no draft being written' });
+    await openDraftRequest(browser);
+  }, { review: 'draft-hold', prepare: (space) => {
+    cpSync(path.join(FIXTURES, 'mentions/ch-06-barca'), path.join(space, CHAPTER_6), { recursive: true });
+  } }));

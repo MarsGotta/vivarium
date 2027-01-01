@@ -163,17 +163,21 @@ export function outlineHelpers() {
       };
     },
     /** Drags the unit `from` over `to` (a unit's card, a group's caption or a station's column) and lets it go there. */
-    drag(from, to, side) {
+    async drag(from, to, side) {
       const source = card(from);
-      const target = card(to) || document.querySelector(`[data-group="${CSS.escape(to)}"]`) || document.querySelector(`.dt-col[data-station="${CSS.escape(to)}"]`);
-      if (!source || !target) throw new Error(`no card ${from} or place ${to}`);
-      const r = target.getBoundingClientRect();
-      const y = side === 'before' ? r.top + 2 : side === 'after' ? r.bottom - 2 : r.top + r.height / 2;
+      if (!source) throw new Error(`no card ${from}`);
       const dataTransfer = new DataTransfer();
-      const send = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer, clientX: r.left + 10, clientY: y }));
+      const send = (el, type, at = {}) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer, ...at }));
       send(source, 'dragstart');
-      send(target, 'dragover');
-      send(target, 'drop');
+      // The name of a group with no card to drop beside stands only while something is dragged: it is looked for now.
+      const place = () => card(to) || document.querySelector(`[data-group="${CSS.escape(to)}"]`) || document.querySelector(`.dt-col[data-station="${CSS.escape(to)}"]`);
+      for (let waited = 0; !place() && waited < 5000; waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
+      const target = place();
+      if (!target) throw new Error(`no place ${to}`);
+      const r = target.getBoundingClientRect();
+      const at = { clientX: r.left + 10, clientY: side === 'before' ? r.top + 2 : side === 'after' ? r.bottom - 2 : r.top + r.height / 2 };
+      send(target, 'dragover', at);
+      send(target, 'drop', at);
       send(source, 'dragend');
       return true;
     },

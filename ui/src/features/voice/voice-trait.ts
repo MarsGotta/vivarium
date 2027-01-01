@@ -2,26 +2,28 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { Block, BlockEdit, TraitAt, VoiceAction, VoiceTrait, VoiceVersion } from '../../engine/bindings';
-import { markdownLine } from '../../rules/markdown';
-import { VoiceStore } from '../../state/voice.store';
+import { traitField } from '../../rules/voice/voice';
+import { VoiceStore } from '../../state/voice/voice.store';
 import { VoiceExampleCard } from './voice-example';
 import { VoiceTraitDialogs } from './voice-trait-dialogs';
-import { type SaveField, type Saved, VoiceField, outcome } from './voice-field';
+import { fieldOutcome, type FieldSaved } from '../../rules/voice/voice';
+import { type SaveField, VoiceField } from './voice-field';
 import { VoicePassageAdd } from './voice-passage-add';
+import { Segments, type Segment } from '../../shared/segments';
 
 /** The open trait: its name, «Cómo es», «Cuándo no», «Así suena» and whether the author keeps it. */
 @Component({
   selector: 'vv-voice-trait',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem, VoiceExampleCard, VoiceField, VoicePassageAdd, VoiceTraitDialogs],
+  imports: [KiButton, KiIcon, KiIconButton, KiMenu, KiMenuItem, Segments, VoiceExampleCard, VoiceField, VoicePassageAdd, VoiceTraitDialogs],
   templateUrl: './voice-trait.html',
   styleUrls: ['./voice-common.css', './voice-trait.css'],
 })
 export class VoiceTraitPane {
   protected readonly voice = inject(VoiceStore);
   protected readonly copy = es.voice;
-  protected readonly line = markdownLine;
-  private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('name');
+  protected readonly keeping: readonly Segment<'keep' | 'change'>[] = [{ value: 'keep', label: es.voice.keep }, { value: 'change', label: es.voice.change }];
+  private readonly nameField = viewChild<ElementRef<HTMLTextAreaElement>>('name');
 
   private readonly page = computed(() => {
     const page = this.voice.page();
@@ -36,6 +38,8 @@ export class VoiceTraitPane {
   });
   /** What a trait without a name yet holds: it joins the list when it has one. */
   private draft: { how: BlockEdit[]; whenNot: BlockEdit[] } = { how: [], whenNot: [] };
+  /** The name on its way to the files: Enter says it, and leaving the field may say it again. */
+  private naming = '';
   /** Where the trait a draft became is, so that what was still being typed reaches it. */
   private born: number | null = null;
   protected readonly none: readonly Block[] = [];
@@ -61,9 +65,9 @@ export class VoiceTraitPane {
     });
   }
 
-  private fieldKey(field: string): string {
+  private fieldKey(field: 'how' | 'when'): string {
     const page = this.page();
-    return page ? `${page.kind}/${page.fresh ? 'new' : page.index}/${field}` : field;
+    return page ? traitField(page.kind, page.fresh ? 'new' : page.index, field) : field;
   }
 
   private saver(index: number, whenNot: boolean): SaveField {
@@ -71,7 +75,7 @@ export class VoiceTraitPane {
     return this.fresh() ? this.drafter(kind, whenNot) : this.writer(kind, index, whenNot);
   }
 
-  /** A field of a trait still without a name keeps its words; once the trait is in the list, they are written to it. */
+  /** What is written in a trait still without a name waits for it; once the trait is in the list, it is written to it. */
   private drafter(kind: string, whenNot: boolean): SaveField {
     this.born = null;
     return (edits) => {
@@ -80,12 +84,12 @@ export class VoiceTraitPane {
         return this.writer(kind, this.born, whenNot)(edits, (whenNot ? item?.whenNot : item?.how) ?? '');
       }
       this.draft[whenNot ? 'whenNot' : 'how'] = edits;
-      return Promise.resolve(null);
+      return Promise.resolve('waits');
     };
   }
 
   private writer(kind: string, index: number, whenNot: boolean): SaveField {
-    const now = (): Saved | null => {
+    const now = (): FieldSaved | null => {
       const item = this.voice.kind(kind)?.items[index];
       return item ? (whenNot ? { blocks: item.whenBlocks, was: item.whenNot } : { blocks: item.howBlocks, was: item.how }) : null;
     };
@@ -94,20 +98,37 @@ export class VoiceTraitPane {
         const at = this.voice.at(view, index);
         return at && { type: 'writeTrait', at, whenNot, was, edits };
       });
-      return outcome(saved, now(), was);
+      return fieldOutcome(saved, now(), was);
     };
   }
 
+  /** A name is one line, on as many of the screen as it needs: what is pasted over several joins into it, as typed. */
+  protected pasted(event: ClipboardEvent): void {
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    if (!/[\r\n]/.test(text)) return;
+    event.preventDefault();
+    // Written as typing writes it: a value set from here would not count as changed when the field is left.
+    document.execCommand('insertText', false, text.replace(/[\r\n]+/g, ' '));
+  }
+
+  protected entered(event: KeyboardEvent, field: HTMLTextAreaElement): void {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    // Said here as well: what dictation wrote does not count as changed when the field is left.
+    void this.named(field);
+    field.blur();
+  }
+
   /** The name was left or entered: a new trait joins the list with it, one already there takes it. */
-  protected async named(field: HTMLInputElement): Promise<void> {
+  protected async named(field: HTMLTextAreaElement): Promise<void> {
     const name = field.value.trim();
     const item = this.item();
     if (!name) {
       field.value = item?.name ?? '';
-    } else if (this.fresh()) {
-      await this.addTrait(name);
-    } else if (item && name !== item.name) {
-      await this.change((at) => ({ type: 'nameTrait', at, name }));
+    } else if (name !== item?.name && name !== this.naming) {
+      this.naming = name;
+      await (this.fresh() ? this.addTrait(name) : this.change((at) => ({ type: 'nameTrait', at, name })));
+      this.naming = '';
     }
   }
 
@@ -118,6 +139,7 @@ export class VoiceTraitPane {
     if (!await this.voice.change(kind, () => ({ type: 'addTrait', name, how, whenNot }))) return;
     const items = this.voice.kind(kind)?.items.length ?? 1;
     this.born = items - 1;
+    this.voice.flush();
     this.voice.page.set({ at: 'current', kind, index: items - 1, fresh: false });
   }
 
@@ -156,7 +178,8 @@ export class VoiceTraitPane {
 
   protected async remove(): Promise<void> {
     this.confirming.set(false);
-    if (await this.change((at) => ({ type: 'removeTrait', at }))) this.voice.go({ at: 'overview' });
+    if (!await this.change((at) => ({ type: 'removeTrait', at }))) return;
+    this.voice.go({ at: 'overview' });
   }
 
   protected async restore(id: string): Promise<void> {

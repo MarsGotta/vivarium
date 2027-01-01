@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { MemoryPanel } from '../memory';
+import { MemoryPanel } from '../team';
 import { SkillsSettings } from './skills-settings';
 
 /** The sections of Ajustes about the editorial team: the skills it reads and the memory it is given. */

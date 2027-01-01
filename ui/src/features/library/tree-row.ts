@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import type { WorkSummary } from '../../engine/bindings';
-import { openedLine, treeLine } from '../../rules/library';
-import { TreesStore } from '../../state/trees.store';
+import { openedLine, treeLine } from '../../rules/library/library';
+import { TreesStore } from '../../state/library/trees.store';
 import { TreeMenu } from './tree-menu';
 import { TreeName } from './tree-name';
 import { TreeStateButton } from './tree-state';

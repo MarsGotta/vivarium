@@ -3,7 +3,7 @@
   <h3>{{ row().title }}</h3>
   <span class="vv-meta">{{ row().sub }}</span>
   @if (row().removedTree !== null) {
-    <div class="quote plain">{{ copy.change_.treeRemovedWhy }}</div>
+    <div class="quote plain">{{ why() }}</div>
     @if (deleted()) {
       <ki-button variant="secondary" size="sm" (click)="recover()">{{ copy.change_.recover }}</ki-button>
     }
@@ -16,19 +16,21 @@
       <div class="quote">
         @for (paragraph of joined(); track $index) {
           <small class="from vv-meta">{{ from(paragraph.device) }}</small>
-          <p>{{ paragraph.text }}</p>
+          <p>{{ asRead(paragraph.text) }}</p>
         }
       </div>
-    } @else if (paragraphs(); as changed) {
-      <div class="quote">
-        @for (paragraph of changed; track $index) {
-          <p>@for (piece of paragraph; track $index) {<span [class.vv-add]="piece.mark === 'add'" [class.vv-del]="piece.mark === 'del'">{{ piece.text }}</span>}</p>
-        }
-      </div>
+    } @else if (changed(); as said) {
+      @if (said.lines.length > 0) {
+        <div class="quote" [class.plain]="said.data">
+          @for (line of said.lines; track $index) {
+            <p>@for (piece of line; track $index) {<span [class.vv-add]="piece.mark === 'add'" [class.vv-del]="piece.mark === 'del'">{{ piece.text }}</span>}</p>
+          }
+        </div>
+      }
     }
     <div class="acts">
       @if (to()) {
-        <ki-button variant="secondary" size="sm" (click)="opener.open(row())">{{ copy.change_.open }}</ki-button>
+        <ki-button variant="secondary" size="sm" (click)="opener.open(row())">{{ open() }}</ki-button>
       }
       @if (versioned()) {
         <ki-button variant="quaternary" size="sm" (click)="opener.versions(row())">{{ copy.change_.versions }}</ki-button>

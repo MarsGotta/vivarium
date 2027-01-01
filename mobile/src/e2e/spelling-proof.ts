@@ -8,7 +8,7 @@ import type { Space } from 'vivarium-bridge';
 import type { SpellingCheck } from '@engine/bindings';
 
 import type { EditorHandle } from '../editor/EditorView';
-import { outcomeOf } from '../lib/review-bridge';
+import { outcomeOf } from '../space/reviewed';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 

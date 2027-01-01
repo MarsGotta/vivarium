@@ -11,9 +11,10 @@ use std::path::Path;
 use vivarium_core::{RootHeader, markdown_links, split};
 
 use super::{OpenRoot, link_path, live_id, reference_path, relations};
-use crate::error::EngineError;
+use crate::base::error::EngineError;
 use crate::kit::PreparationConfig;
-use crate::payload::RootType;
+use crate::kit::payload::RootType;
+use crate::roots;
 use crate::store::{Directory, Store};
 
 /// The key of the labelled links a root starts.
@@ -104,7 +105,7 @@ fn edit_front(
     let directory = Directory::open(work)?;
     let mut root = OpenRoot::read(work, owner)?;
     let id = root.id().to_owned();
-    let Some(changed) = edit(&directory, &id, &crate::roots::seen_file(root.source()))? else {
+    let Some(changed) = edit(&directory, &id, &roots::seen_file(root.source()))? else {
         return Ok(());
     };
     let base = root.revision().to_owned();
@@ -296,7 +297,7 @@ fn repair_front(
     (broken, path): (&str, &str),
     changes: &mut Vec<(String, String)>,
 ) -> Result<String, EngineError> {
-    let moved = crate::roots::rebase_new(front, |value| (value == broken).then(|| path.to_owned()))
+    let moved = roots::rebase_new(front, |value| (value == broken).then(|| path.to_owned()))
         .ok_or_else(unreadable)?;
     if moved != front {
         changes.push((broken.to_owned(), path.to_owned()));
@@ -337,14 +338,12 @@ pub(crate) fn repair_link(
     }
     if apply {
         let whole = format!("{}{front}{}", parts.bom, split(&source).body);
-        store
-            .write_inside(
-                &directory,
-                Path::new(&id),
-                whole.as_bytes(),
-                root.revision(),
-            )
-            .map_err(crate::engine::refused)?;
+        store.write_inside(
+            &directory,
+            Path::new(&id),
+            whole.as_bytes(),
+            root.revision(),
+        )?;
     }
     Ok(changes)
 }

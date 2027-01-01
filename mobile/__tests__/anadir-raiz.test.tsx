@@ -1,6 +1,5 @@
 // «Añadir a una raíz» (P21): what is asked of the engine, and that nothing is written before she says so or over words the file
 // does not hold.
-import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
 import { KimenThemeProvider } from '@kimen/react-native/theme';
@@ -8,16 +7,16 @@ import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { AdditionBody } from '../src/review/addition';
-import { useAddition, type AdditionController } from '../src/review/use-addition';
+import { AdditionBody } from '../src/features/roots/addition';
+import { useAddition, type AdditionController } from '../src/features/roots/use-addition';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
-import type { ReviewPorts } from '../src/review/use-review';
+import type { ReviewPorts } from '../src/editor/part-ports';
 
 jest.mock('expo-router', () => ({ useFocusEffect: () => undefined, router: { push: jest.fn(), back: jest.fn() }, useGlobalSearchParams: () => ({}) }));
 
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => ({ space: null, reading: null, current: null }) }));
+jest.mock('../src/space/space-context', () => ({ useSpace: () => ({ space: null, reading: null, current: null }) }));
 
-jest.mock('../src/screens/Roots', () => ({ SearchField: () => null }));
+jest.mock('../src/features/roots/Roots', () => ({ SearchField: () => null }));
 
 const root = { id: 'nora.md', name: 'Nora Vance', typeId: 'Character', aliases: [] };
 const options = { roots: [root], near: ['nora.md'], recent: [], source: '8 (III)', draft: true, saved: null, occurrences: 1 };
@@ -113,6 +112,18 @@ describe('«Añadir a una raíz»', () => {
     act(() => ctl().undo());
     expect(space.undoAddition).toHaveBeenCalledWith('mareas', 'a1');
     expect(ctl().toast).toBeNull();
+  });
+
+  it('says since when a secret is learnt only when the words are in a place with a name, as on the Mac', async () => {
+    const { ctl, space } = held();
+    space.additionOptions.mockReturnValue(JSON.stringify({ ...options, source: null }));
+    space.additionTarget.mockReturnValue(JSON.stringify({ fields: [], learns: 'Alguien lo descubre', knowers: [{ id: 'iris.md', name: 'Iris', typeId: 'Character', aliases: [] }], together: null }));
+    Object.assign(space, { discoveries: () => JSON.stringify({ parts: [], secrets: [] }) });
+    await act(async () => void (await ctl().open('se lo cuenta')));
+    act(() => ctl().choose(root));
+    const written = JSON.stringify(drawn(ctl()).toJSON());
+    expect(written).toContain('Alguien lo descubre');
+    expect(written).not.toContain('Desde');
   });
 
   const iris = { id: 'iris.md', name: 'Iris', typeId: 'Character', aliases: [] };

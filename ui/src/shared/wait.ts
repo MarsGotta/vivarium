@@ -35,6 +35,11 @@ import { waitClock } from './wait-clock';
   styles: `
     :host { display: block; }
     :host([data-shape='map']) { position: absolute; inset: 0; }
+    :host([data-shape='board']) :is(.line, .stuck) { margin: 18px 24px 14px; }
+    /* A shape with a column beside it fills the screen, and what is said of a long wait keeps the room of the page. */
+    :host(:is([data-shape='calendar'], [data-shape='story'], [data-shape='writing'])) { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    :host(:is([data-shape='calendar'], [data-shape='story'], [data-shape='writing'])) vv-skeleton { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    :host(:is([data-shape='calendar'], [data-shape='story'], [data-shape='writing'])) :is(.line, .stuck) { margin: 26px 32px 14px; }
     .line { display: flex; align-items: center; gap: 8px; margin: 0 0 20px; font-size: 13px; line-height: 20px; color: var(--vv-ink-2); }
     .stuck { max-width: 420px; font-size: 13px; line-height: 20px; }
     .stuck b { font-size: 15px; font-weight: 600; }

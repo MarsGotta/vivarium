@@ -1,7 +1,7 @@
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { wordAt } from '../rules/text-menu';
+import { wordAt } from '../rules/language/text-menu';
 import { SPELLING_KEY, type SpellingTarget } from './spelling-marks';
 
 /** Where the right button was pressed: the element and the point of the window. */

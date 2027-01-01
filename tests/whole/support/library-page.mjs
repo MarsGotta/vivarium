@@ -34,7 +34,8 @@ export const cards = (browser) => browser.execute(() => [...document.querySelect
 export const press = (browser, selector, text = '') => browser.execute((selector, text) => {
   const found = [...document.querySelectorAll(selector)].find((item) => item.textContent.trim().startsWith(text));
   if (!found) throw new Error(`nothing to press: ${selector} ${text}`);
-  found.click();
+  // A segment answers to the button inside it.
+  (found.localName === 'ki-segment' ? found.shadowRoot.querySelector('button') : found).click();
 }, selector, text);
 
 /** What the state of a tree says on its card. */
@@ -61,14 +62,14 @@ export async function chooseIn(browser, menu, item) {
 
 /** The notice at the foot: its words and whether it offers «Deshacer». */
 export const notice = (browser) => browser.execute(() => {
-  const toast = document.querySelector('vv-library vv-toast ki-toast');
+  const toast = document.querySelector('vv-notices ki-toast');
   const undo = toast?.querySelector('ki-button');
   return toast ? { text: toast.textContent.replace(undo?.textContent ?? '', '').trim(), undo: Boolean(undo) } : null;
 });
 
 export const said = (browser, text) => eventually(() => notice(browser), (now) => now?.text.includes(text), { message: `the notice «${text}»` });
 
-export const undo = (browser) => press(browser, 'vv-library vv-toast ki-button', 'Deshacer');
+export const undo = (browser) => press(browser, 'vv-notices ki-button', 'Deshacer');
 
 /** The window over the library: its title, its words and its buttons. */
 export const dialog = (browser) => browser.execute(() => {

@@ -24,7 +24,7 @@
     </div>
     <div class="line">
       <span class="line-label">{{ copy.switchSpace }}</span>
-      <ki-button variant="secondary" size="xs" (click)="choose()">{{ copy.chooseFolder }}</ki-button>
+      <ki-button variant="secondary" size="xs" [loading]="changing()" (click)="choose()">{{ copy.chooseFolder }}</ki-button>
     </div>
   </div>
   @if (notice(); as message) {

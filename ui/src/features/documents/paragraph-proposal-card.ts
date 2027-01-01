@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { KiButton } from '@kimen/angular';
 import { es } from '../../copy/es';
 import type { ParagraphProposal } from '../../engine/bindings';
-import { paragraphChange } from '../../rules/view-marks';
+import { paragraphChange } from '../../rules/documents/view-marks';
 import { Waits } from '../../shared/waits';
 
 /**

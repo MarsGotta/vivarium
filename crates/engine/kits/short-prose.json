@@ -1,6 +1,7 @@
 {
  "id": "short-prose",
  "name": "Texto breve",
+ "shortTexts": true,
  "description": "Cuentos, relatos, cartas y prosa poética",
  "insert": { "group": "Para la historia", "dash": true },
  "openingQuestion": "Cuéntame de qué va. No hace falta que esté claro: con una imagen, una voz o una pregunta me vale.",
@@ -449,6 +450,7 @@
    "help": "Índice (Outline) · La obra de un vistazo, en orden de lectura. En otras especies se llama Escaleta o Temario.",
    "stations": "seccion",
    "unit": "texto",
+   "pointOfView": true,
    "axis": "readingOrder",
    "axisHint": "en orden de lectura",
    "lines": "Personajes y lugares",

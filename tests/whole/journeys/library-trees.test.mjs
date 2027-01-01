@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { act, cards, chooseIn, dialog, groups, inLibrary, notice, press, putState, said, stateOf, undo } from '../support/library-page.mjs';
 import { writeTree } from '../support/library-space.mjs';
+import { refuseNext } from '../support/refusals.mjs';
 import { eventually } from '../support/ui.mjs';
 
 const index = (space, tree) => readFileSync(path.join(space, tree, 'index.md'), 'utf8');
@@ -89,13 +90,13 @@ test('library-trees-4 (E79) · archiving asks nothing and moves nothing, keeps t
     await eventually(() => cards(browser), (names) => names.includes('Cuentos'), { message: 'the tree back' });
     await eventually(() => index(space, 'cuentos'), (text) => text === before, { message: 'the file as it was' });
 
-    await press(browser, 'vv-library-trees .vv-seg button', 'Archivados · 2');
+    await press(browser, 'vv-library-trees .vv-seg ki-segment', 'Archivados · 2');
     const away = () => browser.execute(() => [...document.querySelectorAll('vv-archived-trees .row')].map((row) => [row.querySelector('h2').textContent.trim(), row.querySelectorAll('.line')[1].textContent.trim()]));
     assert.deepEqual(await away(), [['Relatos de invierno', 'Archivado el 2 dic'], ['El mapa de sal', 'Archivado el 14 oct']]);
     await press(browser, '[data-tree="el-mapa-de-sal"] ki-button', 'Recuperar');
     await said(browser, 'vuelve a la Biblioteca').catch(() => said(browser, 'El mapa de sal'));
     await eventually(away, (rows) => rows.length === 1, { message: 'one tree left there' });
-    await press(browser, 'vv-library-trees .vv-seg button', 'Tus árboles');
+    await press(browser, 'vv-library-trees .vv-seg ki-segment', 'Tus árboles');
     assert.ok((await cards(browser)).includes('El mapa de sal'));
   });
 });
@@ -140,6 +141,14 @@ test('library-trees-6 (P2) · a tree that could not go stays whole, and the wind
     mkdirSync(trash);
     await press(browser, 'vv-tree-removal ki-button', 'Volver a intentarlo');
     await said(browser, '«Cuentos» está en la Papelera');
+  });
+});
+
+test('library-trees-11 · «Mostrar en el Finder» of a tree that cannot be done is said', async () => {
+  await inLibrary(async (browser) => {
+    await refuseNext(browser, 'reveal_in_finder');
+    await act(browser, 'poemas', 'Mostrar en el Finder');
+    await said(browser, 'No se ha podido mostrar la carpeta en el Finder.');
   });
 });
 

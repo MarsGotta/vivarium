@@ -4,10 +4,10 @@ use std::io::{Read, Write as _};
 
 use git2::{Oid, Repository};
 
-use super::super::super::cloud::RemoteError;
 use super::Asked;
 use super::link::{Link, Service};
 use super::pkt::{self, DELIMITER, FLUSH, Packet};
+use crate::store::remote::RemoteError;
 
 /// The most one answer may bring.
 const LIMIT: u64 = 4 * 1024 * 1024 * 1024;

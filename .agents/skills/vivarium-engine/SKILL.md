@@ -58,7 +58,7 @@ Offsets between Rust, macOS and the editor follow the one unit in `vivarium-arch
 
 ## Watching for outside changes
 
-- **Changes from outside are found by looking.** There is no file watcher: the engine looks at the open work on a timer, compares each text with what it knows and tells the app once the folder is quiet and the author is not typing (`engine/outside_files.rs`).
+- **Changes from outside are found by looking.** There is no file watcher: the engine looks at the open work on a timer, compares each text with what it knows and tells the app once the folder is quiet and the author is not typing (`writing/api/outside_files.rs`).
 - **Suppress the echo of the app's own saves,** using the recorded hash; a save made by Vivarium must not come back as "changed outside".
 - **Ignore `.vivarium/`, `.git/` and Vivarium's temp files** when looking.
 - **After any burst of changes, the index must equal a fresh full scan.** That is the property tests check.

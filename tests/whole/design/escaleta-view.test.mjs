@@ -17,6 +17,7 @@ import { removeSpace } from '../support/space.mjs';
 import { eventually } from '../support/ui.mjs';
 import { inOutline, openEscaleta, outlineSpace, waitForOutline } from '../support/outline.mjs';
 import { measureInApp, measureOnArtboard } from '../support/outline-design.mjs';
+import { segmentWords } from '../support/segments.mjs';
 
 const OUT = process.env.GDD_EVIDENCE_DIR ? path.resolve(process.env.GDD_EVIDENCE_DIR) : mkdtempSync(path.join(tmpdir(), 'vivarium-docs-14-'));
 const TYPE = ['family', 'size', 'weight', 'lineHeight', 'color', 'letterSpacing'];
@@ -86,6 +87,8 @@ for (const [appearance, artboard] of [['light', 'Escaleta'], ['dark', 'OscuroEsc
         writeFileSync(path.join(OUT, `docs-14-${appearance}-app.png`), Buffer.from(await browser.takeScreenshot(), 'base64'));
         t.diagnostic(`screenshots for the reviewer and the person: ${OUT}`);
         compareView(await measureInApp(browser), drawn, `the Escaleta's view in the ${appearance} appearance does not match ${artboard}.dc.html`);
+        // «Recorrido | Tablero | Texto» as the boards draw them: the longest word has the room it takes, the other two share the rest.
+        assert.deepEqual(await browser.execute(segmentWords, 'vv-view-toggle'), { widths: [92, 84, 84], cut: [], out: [] });
       }, { appearance });
     } finally {
       await renderer.close();

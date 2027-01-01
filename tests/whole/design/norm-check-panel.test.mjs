@@ -29,7 +29,19 @@ boards('norm-9 · «Revisar»: what is seen at once, and what the AI can read', 
     await eventually(() => context.browser.execute(() => document.querySelectorAll('vv-review-readings ki-checkbox').length), (count) => count === 3, { message: 'the readings' });
     assert.equal(await context.browser.execute(() => document.querySelector('header.vv-window')?.textContent.includes('Comprobar')), false, 'one button, «Revisar»');
     await checkContrast(context.browser, 'Revisar', ['Al momento', 'Que la lea la IA', 'Ortografía']);
-  }, board: 'Revisar', within: PANEL, drawnWithin: 'aside[aria-label^="Revisar"]', least: 8 },
+  }, board: 'Revisar', within: PANEL, drawnWithin: 'aside[aria-label^="Revisar"]', least: 8,
+    measure: ({ all }) => {
+      const box = (selector) => all(selector)[0].getBoundingClientRect();
+      return { underTheHeading: Math.round(box('h3 ~ [role="group"]').top - box('h3:has(~ [role="group"])').bottom) };
+    } },
+  {
+    // PropBarra:39: «Revisar» stands pressed in the bar while its panel is open.
+    board: 'Revisar', within: 'header', drawnWithin: 'header', least: 4,
+    measure: ({ all }) => {
+      const pressed = getComputedStyle(all('button[aria-pressed="true"]').find((button) => button.textContent.trim() === 'Revisar'));
+      return { pressed: `${pressed.height} ${pressed.padding} ${pressed.borderRadius} ${pressed.backgroundColor}`, wide: parseFloat(pressed.width) };
+    },
+  },
 ]);
 
 const launched = ({ part2, claude: state }) => async (appearance, work) => {

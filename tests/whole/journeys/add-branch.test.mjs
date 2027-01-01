@@ -45,6 +45,23 @@ async function assertReadyToWrite(browser, title) {
   assert.ok(focused.focused, 'the new part is ready to write: the caret is in its editor');
 }
 
+test('the «+» of the tree\'s heading draws its rows in their own letters, not the heading\'s', async () => {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    const letters = await eventually(() => browser.execute(() => [...document.querySelectorAll('.tree-head vv-navigator-add ki-menu-item')].map((row) => {
+      const style = getComputedStyle(row);
+      return `${style.textTransform} ${style.letterSpacing} ${style.fontWeight}`;
+    })), (found) => found.length > 0, { message: 'the rows of the menu' });
+    assert.deepEqual([...new Set(letters)], ['none normal 400']);
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
 test('writing-9 · adding a part to chapter 5 creates "part-3.md", a draft with order 3 and no prose, shown after part 2 and open to write', async () => {
   const space = makeSpace({
     additions: [
@@ -219,6 +236,24 @@ test('writing-9 · variation: with a part that sits directly in an episode open,
     const now = await eventually(() => page(browser, 'rows'), (list) => rowsInside(list, 'Episodio 4').length === 2, { timeout: 5000, message: 'the navigator listing the new part in episode 4' });
     assert.deepEqual(rowsInside(now, 'Episodio 4').map((r) => `${r.label} · ${r.status}`), ['Parte (I) · borrador', 'Parte (II) · borrador'], 'episode 4 lists part 1 and the new part, both marked draft');
     await assertReadyToWrite(browser, 'Parte (II)');
+  } finally {
+    await app.close();
+    removeSpace(space);
+  }
+});
+
+// EstadosNavegador heads what goes beside the open text with that text, not with the branch that will hold the new one.
+test('writing-9 · variation: with a part of chapter 5 open, the menu of «Añadir rama» heads what goes beside it with «Junto a «Parte (II)»»', async () => {
+  const space = makeSpace();
+  const app = await launchApp(space);
+  try {
+    const { browser } = app;
+    await openWork(browser);
+    await openRow(browser, rowsInside(await expandAll(browser), 'Capítulo 5')[1].index);
+    await eventually(() => page(browser, 'editor'), (editor) => editor.title === 'Parte (II)', { message: 'the part open' });
+    await page(browser, 'click', 'Añadir rama', 'navigator');
+    const headings = () => browser.execute(() => [...document.querySelectorAll('vv-navigator-add ki-menu-group')].map((group) => group.label ?? group.getAttribute('label')));
+    assert.deepEqual(await eventually(headings, (list) => list.length > 0, { message: 'the menu of «Añadir rama»' }), ['Junto a «Parte (II)»', 'Dentro de «Parte (II)»']);
   } finally {
     await app.close();
     removeSpace(space);

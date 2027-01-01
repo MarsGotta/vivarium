@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { groupMentions } = await import('../../../ui/src/rules/mention-groups.ts');
-const { MentionLedger } = await import('../../../ui/src/rules/mention-ledger.ts');
-const { SaveScheduler } = await import('../../../ui/src/rules/autosave.ts');
+const { groupMentions } = await import('../../../ui/src/rules/writing/mention-groups.ts');
+const { MentionLedger } = await import('../../../ui/src/rules/writing/mention-ledger.ts');
+const { SaveScheduler } = await import('../../../ui/src/rules/writing/autosave.ts');
 
 const mark = (rootId, blockId, start, end) => ({ rootId, blockId, start, end });
 const shape = (groups) => groups.map((g) => [g.blockId, g.start, g.end, g.marks.map((m) => m.rootId)]);

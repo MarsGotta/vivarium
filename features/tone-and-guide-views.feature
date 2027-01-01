@@ -16,7 +16,7 @@ Feature: The Tono and the Guía de práctica as views (P19, DocTono, DocGuia)
       And the three layers, «Esta obra» current, «Tu voz» and «El oficio» leading to their pages
       And «Distancia» at 3 and «Lo dicho y lo callado» at 8, each with its two ends and its sentence
       And «Ritmo», whose paragraph writes no place, and «Humor», which has no paragraph, empty with «Añadir»
-      And a card for Iris Calloway in the first thread tone with her two lines and her example in quotes, and one for Nora in the second with «Proponer un ejemplo» and «El ejemplo lo propone la IA y lo apruebas tú»
+      And a card for Iris Calloway in the first thread tone with her two lines and her example as it is written, with no marks around it, and one for Nora in the second with «Proponer un ejemplo» and «El ejemplo lo propone la IA y lo apruebas tú»
       And «Sí» with its two rules, and «Nunca» with «1 aviso» beside the rule about straight quotes and no number beside the rule that names no check
       And what the Vista does not recognise stays under «Notas»
 
@@ -26,6 +26,13 @@ Feature: The Tono and the Guía de práctica as views (P19, DocTono, DocGuia)
       When the author drags «Distancia» to 7
       Then "tone.md" holds «(7 de 10)» in place of «(3 de 10)» and every other byte as it was
       And «Añadir» on «Humor» opens a new paragraph in place after the last dial's, and what she writes is saved as «**Humor.** …»
+
+    @brief:tone-and-guide-views @id:tone-view-4
+    Scenario: Pointing at a dial says the author's sentence at that point
+      Given the Tono is open in its Vista
+      When the author points at the track of «Distancia»
+      Then a card says «Distancia», «Pegada a quien mira. Nunca sabe más que ella.» and «3 de 10»
+      And pointing at «Humor», which has no paragraph, says nothing
 
   @assumed
   Rule: A head with no example offers «Proponer un ejemplo»: the AI, through its own run and tool, proposes exactly one paragraph to go right after the head's; anything else is refused and never shown. The card shows the exact text, and «Aceptar» writes it through the store; «Descartar» sets it aside
@@ -67,11 +74,18 @@ Feature: The Tono and the Guía de práctica as views (P19, DocTono, DocGuia)
       Then the dialog shows «Antes de publicar, mírate esto» with the guide's three items and their ticks
       And ticking the second there ticks it in the guide's text, and nothing else changes
 
+    @brief:tone-and-guide-views @id:guide-view-4
+    Scenario: A square of the trace says which entry of the log it is
+      Given the guide is open in its Vista
+      When the author points at a square
+      Then a card says the day of that entry, what it notes and whether «Subtexto en el diálogo» was worked on in it
+      And with the keyboard the arrows go from one square to the next, each with its card
+
   @assumed
-  Rule: Dónde estamos's «Notas» are the shared «Notas» of every view: a double click edits a note in place, saved through the store
+  Rule: Dónde estamos's «Notas» are the shared «Notas» of every view: a press edits a note in place, saved through the store
 
     @brief:tone-and-guide-views @id:where-notes-1
     Scenario: A note of Dónde estamos is edited in place
       Given Cuaderno › Dónde estamos is open
-      When the author double-clicks the note «Una línea suelta que nadie ha marcado.», adds « Y otra más.» and presses Escape
+      When the author presses the note «Una línea suelta que nadie ha marcado.», adds « Y otra más.» and presses ↵
       Then "where-we-are.md" holds the note with those words and every other byte as it was

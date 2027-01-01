@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiButton, KiIcon } from '@kimen/angular';
 import { agree, es, fill } from '../../../copy/es';
 import type { OutlineView } from '../../../engine/bindings';
-import { parseScheme } from '../../../rules/outline-edit';
-import { capitalized, documentName } from '../../../rules/outline-views';
+import { parseScheme } from '../../../rules/documents/outline-edit';
+import { capitalized, documentName } from '../../../rules/documents/outline-views';
 import { Waits } from '../../../shared/waits';
-import { OutlineEditStore } from '../../../state/outline-edit.store';
-import { WorkStore } from '../../../state/work.store';
+import { OutlineEditStore } from '../../../state/documents/outline-edit.store';
+import { OpenWorkStore } from '../../../state/tree/open-work.store';
 
 /**
  * A new work's outline (EscaletaEstados, «Obra nueva»): the first station, or a scheme pasted, which creates the stations
@@ -18,7 +18,7 @@ import { WorkStore } from '../../../state/work.store';
   encapsulation: ViewEncapsulation.None,
   imports: [KiButton, KiIcon, Waits],
   template: `
-    <div class="de-empty-work">
+    <div class="de-empty-work" [class.de-pasting]="pasting()">
       <ki-icon name="list-ordered" aria-hidden="true" />
       <h1>{{ title() }}</h1>
       @if (pasting()) {
@@ -53,28 +53,29 @@ import { WorkStore } from '../../../state/work.store';
   `,
   styles: `
     vv-outline-empty { display: block; }
-    vv-outline-empty .de-empty-work { max-width: 420px; margin: 48px auto; display: grid; gap: 10px; justify-items: start; }
+    vv-outline-empty .de-empty-work { max-width: 300px; margin: 48px auto; display: grid; gap: 8px; justify-items: start; }
+    vv-outline-empty .de-pasting { max-width: 420px; gap: 10px; }
     vv-outline-empty .de-empty-work > ki-icon { width: 20px; height: 20px; color: var(--vv-ink-3); }
-    vv-outline-empty h1 { margin: 0; font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(22px * var(--vv-text-scale, 1)); font-weight: 600; color: var(--vv-ink); }
+    vv-outline-empty h1 { margin: 0; font-size: calc(15px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); font-weight: 600; color: var(--vv-ink); }
     vv-outline-empty p { margin: 0; font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); color: var(--vv-ink-2); }
     vv-outline-empty label { display: grid; gap: 4px; justify-self: stretch; font-size: calc(12px * var(--vv-text-scale, 1)); font-weight: 600; color: var(--vv-ink-2); }
     vv-outline-empty .de-paste { box-sizing: border-box; width: 100%; padding: 10px; border: 1px solid var(--vv-line-2); border-radius: 8px; background: var(--vv-raised); color: var(--vv-ink); font-family: var(--vv-font-prose); font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(19px * var(--vv-text-scale, 1)); font-weight: 400; resize: vertical; }
     vv-outline-empty .de-preview { margin: 0; padding-left: 18px; font-size: calc(13px * var(--vv-text-scale, 1)); line-height: calc(20px * var(--vv-text-scale, 1)); color: var(--vv-ink); }
     vv-outline-empty .de-preview ul { color: var(--vv-ink-2); }
-    vv-outline-empty .de-buttons { display: flex; gap: 6px; }
+    vv-outline-empty .de-buttons { display: flex; gap: 6px; margin-top: 6px; }
   `,
 })
 export class OutlineEmpty {
   readonly outline = input.required<OutlineView>();
   protected readonly copy = es.outlineViews;
   private readonly edit = inject(OutlineEditStore);
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   protected readonly pasting = signal(false);
   protected readonly busy = signal(false);
   protected readonly text = signal('');
   protected readonly scheme = computed(() => parseScheme(this.text()));
   private readonly type = computed(() => this.outline().stationType);
-  protected readonly title = computed(() => fill(this.copy.emptyTitle, { name: capitalized(documentName(this.work.work()?.documents, 'outline')) }));
+  protected readonly title = computed(() => fill(this.copy.emptyTitle, { name: capitalized(documentName(this.openWork.work()?.documents, 'outline')) }));
   protected readonly body = computed(() => fill(agree(this.copy.emptyBody, this.type().gender), { noun: this.type().noun }));
   protected readonly firstLabel = computed(() => fill(agree(this.copy.firstStation, this.type().gender), { noun: this.type().noun }));
   protected readonly hint = computed(() => fill(this.copy.pasteHint, { noun: this.type().noun, units: this.outline().unitType.plural }));

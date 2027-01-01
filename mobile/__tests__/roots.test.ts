@@ -5,24 +5,24 @@ import type {
   RelationScenes,
   RootCatalogue,
   RootMentions,
-  RootRelation,
   RootView,
   Timeline,
   WorkView,
 } from '@engine/bindings';
 
-import { episodeRows, headingOf, reader } from '../src/model/canon';
-import { chipLabel, rangeLine, shortDay, storyBands, tellingGroups, weekdayOf } from '../src/model/chronology';
-import { centres, clampScale, edgeSummary, fitCamera, phoneMap, toneOf, typeChoices, zoomAt } from '../src/model/map';
-import { relationModel } from '../src/model/relation';
-import { appearancesOf } from '../src/model/root-card';
-import { attempt, readCatalogue, readTimeline, type RootsReads } from '../src/model/roots-reads';
-import { rootsList, typePlural } from '../src/model/roots-list';
+import { episodeRows, reader } from '../src/features/material/canon-model';
+import { speak } from '@ui/copy/words';
+import { shortDay } from '@ui/rules/dates';
+import { chipLabel, rangeLine, storyBands, tellingGroups, weekdayOf } from '../src/features/story/chronology-model';
+import { centres, clampScale, edgeSummary, fitCamera, phoneMap, toneOf, typeChoices, zoomAt } from '../src/features/story/maps/map';
+import { relationModel } from '../src/features/roots/relation';
+import { appearancesOf } from '../src/features/roots/root-card';
+import { attempt, readCatalogue, readTimeline, type RootsReads } from '../src/space/roots-reads';
+import { rootsList, typePlural } from '../src/features/roots/roots-list';
 import canonDocs from './payloads/roots/canon-documents.json';
 import canonViews from './payloads/roots/canon-documents-view.json';
 import mapAll from './payloads/roots/map-all.json';
 import mentions from './payloads/roots/root-mentions.json';
-import relations from './payloads/roots/root-relations.json';
 import scenesOf from './payloads/roots/relation-scenes.json';
 import views from './payloads/roots/root-views.json';
 import rootsJson from './payloads/roots/roots.json';
@@ -36,11 +36,9 @@ const map = mapAll as unknown as MapView;
 const timeline = timelineJson as unknown as Timeline;
 const documents = canonDocs as unknown as CanonDocument[];
 const NORA = 'roots/characters/nora.md';
-const IRIS = 'roots/characters/iris.md';
 const NORA_IRIS = 'roots/relationships/nora-e-iris.md';
 
 const rootView = (id: string) => (views as unknown as Record<string, RootView>)[id] as RootView;
-const relationsOf = (id: string) => (relations as unknown as Record<string, RootRelation[]>)[id] ?? [];
 const together = (id: string) => (scenesOf as unknown as Record<string, RelationScenes>)[id] as RelationScenes;
 
 describe('Raíces, the list', () => {
@@ -52,7 +50,7 @@ describe('Raíces, the list', () => {
 
   it('groups the roots by type as the Mac does, with the glyphs of the boards and the people open', () => {
     const people = list.types.find((row) => row.id === 'Character');
-    expect(people).toMatchObject({ label: 'Personajes', icon: 'user', count: 4, open: true });
+    expect(people).toMatchObject({ label: 'Personajes', icon: 'user', count: 5, open: true });
     expect(list.types.find((row) => row.id === 'navigator:Hilos y arcos')).toMatchObject({ icon: 'git-branch', count: 2, open: false });
     expect(list.types.map((row) => row.label)).toEqual(['Personajes', 'Relaciones', 'Lugares', 'Objetos', 'Secretos', 'Hilos y arcos', 'Eventos']);
   });
@@ -81,6 +79,18 @@ describe('a root card', () => {
 
 describe('a relation', () => {
   const model = relationModel({ view: rootView(NORA_IRIS), together: together(NORA_IRIS), nodes: tide.nodes, canon: [], back: 'Relaciones' });
+
+  it.each([
+    ['Entrada', 'Entradas', 'feminine', 'publicada'],
+    ['Tema', 'Temas', 'masculine', 'publicado'],
+  ] as const)('E149 · a published text whose level is «%s» is said as its level', (singular, plural, gender, said) => {
+    speak({ narrative: false, shortTexts: false }, [{ singular, plural, gender }]);
+    const nodes = tide.nodes.map((node) => ({ ...node, firm: true, status: 'published' as const, level: { ...node.level, gender } }));
+    const published = relationModel({ view: rootView(NORA_IRIS), together: together(NORA_IRIS), nodes, canon: [], back: 'Relaciones' });
+    speak(null, []);
+    expect(published.latest.map((scene) => scene.state)).toEqual(published.latest.map(() => said));
+    expect(published.latest.length).toBeGreaterThan(0);
+  });
 
   it('joins the two people with the words between them', () => {
     expect(model.label).toBe('la marea entre ellas');
@@ -135,6 +145,11 @@ describe('the map', () => {
     const fit = fitCamera(all.bounds, { width: 393, height: 560 });
     expect(fit.scale).toBeLessThanOrEqual(1);
     expect(fit.scale).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('draws who tells a chapter apart from the others, as the Mac does', () => {
+    const told = phoneMap({ ...map, narrator: NORA }, { ...choices, mode: 'chapter', centre: null });
+    expect(told.nodes.filter((node) => node.kind === 'centre').map((node) => [node.id, node.w])).toEqual([[NORA, 64]]);
   });
 
   it('gives each person the same tone every time and lists the types to filter', () => {
@@ -192,8 +207,8 @@ describe('the canon', () => {
       ['T1 · Episodio 6', '86 %'],
       ['T1 · Episodio 7', '33 %'],
     ]);
-    expect(headingOf('T1E6')).toBe('Temporada 1 · Episodio 6');
-    expect(headingOf('La noche de las luces')).toBe('La noche de las luces');
+    const named = episodeRows([{ ...(documents[0] as CanonDocument), title: 'La noche de las luces' }]);
+    expect(named[0]?.label).toBe('La noche de las luces');
   });
 
   it('reads a transcript line by line, the line nobody attributed in its own tone', () => {
@@ -213,7 +228,7 @@ describe('the reads', () => {
       roots: () => JSON.stringify(rootsJson),
       workTimeline: () => JSON.stringify(timelineJson),
     } as unknown as RootsReads;
-    expect(readCatalogue(reads, 'tidewater').roots).toHaveLength(15);
+    expect(readCatalogue(reads, 'tidewater').roots).toHaveLength(19);
     expect(readTimeline(reads, 'tidewater').supported).toBe(true);
     expect(attempt(() => readCatalogue({ roots: () => 'not json' } as unknown as RootsReads, 'tidewater'))).toBeNull();
   });

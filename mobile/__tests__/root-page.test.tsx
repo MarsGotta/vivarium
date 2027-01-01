@@ -3,14 +3,15 @@ import { KimenThemeProvider } from '@kimen/react-native/theme';
 import { tokens as button } from '@kimen/react-native/theme/onmars/ki-button';
 import { tokens as icon } from '@kimen/react-native/theme/onmars/ki-icon';
 import type { PropertyView, RootCatalogue } from '@engine/bindings';
-import { rootsList } from '../src/model/roots-list';
-import { ActionSheetIOS, TextInput } from 'react-native';
+import { rootsList } from '../src/features/roots/roots-list';
+import { ActionSheetIOS, AppState, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 
-import { joinedLines } from '@ui/rules/root-page';
+import { joinedLines } from '@ui/rules/roots/root-page';
+import { openRoot } from '../src/space/routes';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
-import { markFresh } from '../src/root/fresh';
+import { markFresh } from '../src/features/roots/page/fresh';
 import { fakeSpace, IRIS, NORA } from '../jest/root-fake';
 import view from './payloads/work-tidewater.json';
 
@@ -27,23 +28,24 @@ jest.mock('expo-router', () => ({
   router: { navigate: jest.fn(), push: (...args: unknown[]) => mockPush(...args), back: jest.fn(), setParams: (params: Record<string, string>) => (mockParams = { ...mockParams, ...params }), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
 }));
-jest.mock('../src/lib/space-context', () => ({
+jest.mock('../src/space/space-context', () => ({
   useSpace: () => ({ space: mockFake.space, reading: mockReading, current: { id: 'tidewater', title: 'Tidewater' }, reload: jest.fn() }),
 }));
-jest.mock('../src/lib/hub-context', () => ({ useHub: () => ({ mac: null }) }));
-jest.mock('../src/lib/ai-context', () => ({ useAi: () => ({ standing: 'ready', queue: [], client: {}, refresh: jest.fn(), flush: jest.fn(), onSent: () => () => undefined }) }));
-jest.mock('../src/screens/RootChat', () => ({ RootChat: () => null }));
+jest.mock('../src/features/phone/hub-context', () => ({ useHub: () => ({ mac: null }) }));
+jest.mock('../src/features/team/ai-context', () => ({ useAi: () => ({ standing: 'ready', queue: [], client: {}, refresh: jest.fn(), flush: jest.fn(), onSent: () => () => undefined }) }));
+jest.mock('../src/features/roots/RootChat', () => ({ RootChat: () => null }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: 852, scale: 2, fontScale: 1 }),
 }));
 const mockReading = { works: [{ id: 'tidewater', title: 'Tidewater' }], views: { tidewater: view }, resumes: {} };
 
-const { NewRoot } = require('../src/screens/NewRoot') as typeof import('../src/screens/NewRoot');
+const { NewRoot } = require('../src/features/roots/NewRoot') as typeof import('../src/features/roots/NewRoot');
 const { NoteWeb } = require('../src/editor/NoteWeb') as typeof import('../src/editor/NoteWeb');
-const { disk } = require('../jest/files-fake') as typeof import('../jest/files-fake');
-const { RootPage } = require('../src/screens/RootPage') as typeof import('../src/screens/RootPage');
-const { Templates } = require('../src/screens/Templates') as typeof import('../src/screens/Templates');
+const { disk, fault } = require('../jest/files-fake') as typeof import('../jest/files-fake');
+const { LeavingKeeper } = require('../src/space/leaving') as typeof import('../src/space/leaving');
+const { RootPage } = require('../src/features/roots/RootPage') as typeof import('../src/features/roots/RootPage');
+const { Templates } = require('../src/features/roots/templates/Templates') as typeof import('../src/features/roots/templates/Templates');
 
 type Tree = renderer.ReactTestRenderer;
 const wrap = (child: React.ReactElement) => (
@@ -155,6 +157,22 @@ test('E136 · a property of her own is made only here, and a name already used o
   expect(lastWrite('changeRootProperty')?.[1]).toEqual({ kind: 'add', name: 'Coartada', holds: 'list' });
 });
 
+test.each([393, 1180])('E162 · «Ponerle fecha» opens the property each time she asks, also over the page that is already open, at %i points', async (width) => {
+  mockWidth = width;
+  const tree = draw(<RootPage />);
+  const ask = () => {
+    openRoot('tidewater', NORA, 'Cómo habla');
+    mockParams = (mockPush.mock.lastCall as [{ params: Record<string, string> }])[0].params;
+    act(() => tree.update(wrap(<RootPage />)));
+  };
+  for (let times = 0; times < 2; times += 1) {
+    ask();
+    expect(byId(tree, 'property-sheet').length).toBeGreaterThan(0);
+    await press(tree, 'property-sheet-close');
+    expect(byId(tree, 'property-sheet')).toHaveLength(0);
+  }
+});
+
 test('E162 · «Ponerle fecha» opens the property that says nothing yet, and writes nothing until she does', () => {
   mockParams = { work: 'tidewater', root: NORA, property: 'Cómo habla' };
   const tree = draw(<RootPage />);
@@ -168,12 +186,29 @@ test('E138 · a value changes from a part on and says what was before', async ()
   await press(tree, 'property-Edad');
   await press(tree, 'change-later');
   await press(tree, 'since-new');
+  // Its chapter is not the last one: the rest of the tree is one press further.
+  await press(tree, 'since-to-more');
   await press(tree, `since-to-${PART}`);
   await type(tree, 'value-text', '20 años');
   expect(lastWrite('changeRootProperty')?.[1]).toMatchObject({ kind: 'put', value: { words: ['20 años'], since: expect.stringContaining('ch-07-iris') } });
   expect(words(tree)).toContain('antes, 19 años');
   // «Cómo cambia» lists it from that part.
   expect(byId(tree, 'card-changes').length).toBeGreaterThan(0);
+});
+
+test('a new value put where another already holds from asks which stays, as on the Mac', async () => {
+  mockFake = fakeSpace({ properties: [property('Edad', 'text', [{ words: ['19 años'] }])] });
+  const tree = draw(<RootPage />);
+  await press(tree, 'property-Edad');
+  await press(tree, 'change-later');
+  await press(tree, 'since-new');
+  await press(tree, 'since-to-always');
+  expect(byId(tree, 'since-clash').length).toBeGreaterThan(0);
+  // «Cambiar ese»: the new one goes, and the one that holds is there to write on.
+  await press(tree, 'clash-change');
+  expect(byId(tree, 'since-clash')).toHaveLength(0);
+  expect(byId(tree, 'value-new')).toHaveLength(0);
+  expect(mockFake.writes).toEqual([]);
 });
 
 test('E140 · a value from a part that is gone stays, says so and waits for her to choose', async () => {
@@ -330,6 +365,28 @@ test('P6 · the free text of a root is written on the phone and saved by the eng
   await press(tree, 'root-writing-close');
   expect(lastWrite('saveRootText')).toEqual([NORA, expect.any(String), [expect.objectContaining({ id: 'b0' })]]);
   expect([...disk.values()].join()).not.toContain('Vuelve al faro.');
+});
+
+test('P6 · text she is writing goes to its file as the app leaves the screen', async () => {
+  disk.clear();
+  const listen = jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as never);
+  const tree = draw(<><LeavingKeeper /><RootPage /></>);
+  await press(tree, 'root-prose');
+  await written(tree, 'Vuelve al faro.');
+  await act(async () => listen.mock.calls.forEach(([, changed]) => (changed as (state: string) => void)('inactive')));
+  expect(lastWrite('saveRootText')).toEqual([NORA, expect.any(String), [expect.objectContaining({ id: 'b0' })]]);
+  listen.mockRestore();
+});
+
+test('P6 · text the device has no room to hold is written all the same, and never taken as written', async () => {
+  disk.clear();
+  const tree = draw(<RootPage />);
+  await press(tree, 'root-prose');
+  fault.at = 'write';
+  await written(tree, 'Vuelve al faro.');
+  await press(tree, 'root-writing-close');
+  fault.at = null;
+  expect(lastWrite('saveRootText')).toEqual([NORA, expect.any(String), [expect.objectContaining({ id: 'b0' })]]);
 });
 
 test('P6 · text whose file moved on waits, is shown, is kept by the device and goes only when she says', async () => {

@@ -67,8 +67,8 @@ export async function openMetrics(browser, craft = false) {
   await openView(browser, 'Métricas');
   if (craft) {
     await eventually(() => browser.execute(() => {
-      const tab = [...document.querySelectorAll('vv-metrics-tabs button')].find((item) => item.textContent.trim() === 'La escritura');
-      tab?.click();
+      const tab = [...document.querySelectorAll('vv-metrics-tabs ki-segment')].find((item) => item.textContent.trim() === 'La escritura');
+      tab?.shadowRoot.querySelector('button').click();
       return Boolean(tab);
     }), Boolean, { message: 'the tab of the writing' });
   }

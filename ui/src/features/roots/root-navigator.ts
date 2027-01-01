@@ -1,15 +1,20 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, output, signal } from '@angular/core';
 import { KiIcon, KiIconButton, KiInput, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
-import { ChatStore } from '../../state/chat.store';
+import { ChatStore } from '../../state/team/chat.store';
 import type { RootContext, RootSummary, RootType } from '../../engine/bindings';
-import { rootGroups } from '../../rules/roots';
-import { TemplatesStore } from '../../state/templates.store';
+import { rootGroups } from '../../rules/roots/roots';
+import { TemplatesStore } from '../../state/roots/templates.store';
 import { NewRootMenu, type MenuStep } from './new-root-menu';
-import { WorkStore } from '../../state/work.store';
+import { RootStore } from '../../state/roots/root.store';
+import { NewRootStore } from '../../state/roots/new-root.store';
+import { RootCatalogueStore } from '../../state/roots/root-catalogue.store';
+import { WorkStore } from '../../state/writing/work.store';
+import { CentreStore } from '../../state/shell/centre.store';
 import { RootContextItems } from './root-context-items';
 import { RootTree } from './root-tree';
 import { Wait } from '../../shared/wait';
+import { MenuKeys } from '../../shared/menu-keys';
 
 interface MenuEntry {
   readonly id: string;
@@ -27,26 +32,25 @@ interface ContextMenu {
 @Component({
   selector: 'vv-root-navigator',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NewRootMenu, KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree, Wait],
+  imports: [MenuKeys, NewRootMenu, KiIcon, KiIconButton, KiInput, KiTooltip, RootContextItems, RootTree, Wait],
   templateUrl: './root-navigator.html',
   styleUrl: './root-navigator.css',
-  host: {
-    '(document:pointerdown)': 'closeOutside($event)',
-    '(document:keydown.escape)': 'closeMenu(true)',
-  },
 })
 export class RootNavigator {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   private readonly work = inject(WorkStore);
+  private readonly centre = inject(CentreStore);
+  private readonly rootStore = inject(RootStore);
+  private readonly form = inject(NewRootStore);
+  protected readonly rootList = inject(RootCatalogueStore);
   private readonly chat = inject(ChatStore);
-  protected readonly roots = this.work.roots;
+  protected readonly roots = this.rootStore;
   protected readonly copy = es.roots;
   protected readonly query = signal('');
   protected readonly groupDraft = signal<string | null>(null);
   protected readonly menu = signal<MenuStep | null>(null);
   protected readonly context = signal<ContextMenu | null>(null);
-  protected readonly catalogue = computed(() => this.roots.catalogue.hasValue() ? this.roots.catalogue.value() : undefined);
+  protected readonly catalogue = computed(() => this.rootList.catalogue.hasValue() ? this.rootList.catalogue.value() : undefined);
   private readonly templates = inject(TemplatesStore);
   protected readonly groups = computed(() => rootGroups(this.catalogue(), this.query(), es.templates.without, this.groupDraft()));
 
@@ -64,6 +68,8 @@ export class RootNavigator {
   });
   protected readonly menuTop = signal(0);
   protected readonly menuLeft = signal(0);
+  /** The «+» the menu of new roots hangs from. */
+  protected readonly adder = signal<HTMLElement | null>(null);
 
   /** Whether the «+» that adds a root is there: a blank one can always be made. */
   readonly canAdd = computed(() => this.catalogue() !== undefined);
@@ -77,17 +83,13 @@ export class RootNavigator {
     const open = this.menu() === null;
     this.closeMenu();
     if (!open) return;
-    const button = this.element.nativeElement.querySelector<HTMLElement>('.root-add')?.getBoundingClientRect();
+    this.adder.set(this.element.nativeElement.querySelector<HTMLElement>('.root-add'));
+    const button = this.adder()?.getBoundingClientRect();
     if (button) {
       this.menuTop.set(button.bottom + 4);
       this.menuLeft.set(Math.max(8, Math.min(button.right + 2 - 246, window.innerWidth - 254)));
     }
-    this.showMenu('add');
-  }
-
-  protected showMenu(menu: MenuStep): void {
-    this.menu.set(menu);
-    this.focusMenu();
+    this.menu.set('add');
   }
 
   /** A new root of a template, or a blank one. */
@@ -104,7 +106,7 @@ export class RootNavigator {
   protected prepare(kind: RootType, groupId: string | null): void {
     this.closeMenu();
     void this.work.enterRoots(() => {
-      this.roots.prepare(kind, groupId);
+      this.form.prepare(kind, groupId);
       return Promise.resolve();
     });
   }
@@ -114,13 +116,13 @@ export class RootNavigator {
 
   protected open(id: string): void {
     this.closeMenu();
-    void this.work.openMentionRoot(id).then(() => this.opened.emit());
+    void this.work.openMentionRoot(id).then((opened) => opened && this.opened.emit());
   }
 
   protected async alias(id: string): Promise<void> {
     this.closeMenu();
     await this.work.openMentionRoot(id);
-    if (this.roots.view()?.summary.id === id) this.roots.aliasRequest.set(id);
+    if (this.roots.view()?.summary.id === id) this.roots.askAlias(id);
   }
 
   protected askAbout(root: RootSummary): string {
@@ -144,7 +146,7 @@ export class RootNavigator {
       { ...separator, id: 'separator' },
       root.deprecated
         ? { id: 'reactivate', label: this.copy.reactivateMenu }
-        : { id: 'retire', label: this.copy.obsoleteMenu, danger: true },
+        : { id: 'retire', label: this.copy.obsoleteMenu },
       { id: 'delete', label: this.copy.deleteMenu, danger: true },
     ];
   }
@@ -181,17 +183,17 @@ export class RootNavigator {
 
   protected relate(root: RootSummary): void {
     this.closeMenu();
-    this.roots.dialog.set({ kind: 'relation', first: root.id, open: true });
+    this.roots.showDialog({ kind: 'relation', first: root.id, open: true });
   }
 
   protected retire(root: RootSummary): void {
     this.closeMenu();
-    this.roots.dialog.set({ kind: 'obsolete', root });
+    this.roots.showDialog({ kind: 'obsolete', root });
   }
 
   protected remove(root: RootSummary): void {
     this.closeMenu();
-    this.roots.dialog.set({ kind: 'delete', root });
+    this.roots.showDialog({ kind: 'delete', root });
   }
 
   protected async reactivate(root: RootSummary): Promise<void> {
@@ -201,7 +203,7 @@ export class RootNavigator {
 
   protected onMap(root: RootSummary): void {
     this.closeMenu();
-    this.work.showOnMap(root.id);
+    void this.centre.goTo({ kind: 'view', view: 'map', root: root.id });
   }
 
   protected ask(root: RootSummary): void {
@@ -224,41 +226,18 @@ export class RootNavigator {
 
   protected rename(root: RootSummary): void {
     this.closeMenu();
-    this.roots.renameTarget.set(root);
+    this.roots.askRename(root);
   }
 
   protected rootMenu(root: RootSummary, trigger: HTMLElement): void {
     this.closeMenu();
     const row = trigger.getBoundingClientRect();
-    this.context.set({ root, trigger, left: Math.min(row.left + 60, window.innerWidth - 250),
+    this.context.set({ root, trigger, left: Math.min(row.left + 60, window.innerWidth - 298),
       top: Math.min(row.bottom, window.innerHeight - 100) });
-    this.focusMenu();
   }
 
-  private focusMenu(): void {
-    afterNextRender(() => this.element.nativeElement.querySelector<HTMLElement>('.vv-mi')?.focus(), { injector: this.injector });
-  }
-
-  protected closeMenu(restoreFocus = false): void {
-    const context = this.context();
-    if (this.menu() && restoreFocus) this.element.nativeElement.querySelector<HTMLElement>('.root-add')?.focus();
+  protected closeMenu(): void {
     this.menu.set(null);
     this.context.set(null);
-    if (restoreFocus) context?.trigger.focus();
-  }
-
-  protected closeOutside(event: Event): void {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    if (!target.closest('.root-nav-head, .root-context')) this.closeMenu();
-  }
-
-  protected moveFocus(event: KeyboardEvent, selector: string): void {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    const items = [...this.element.nativeElement.querySelectorAll<HTMLElement>(selector)];
-    const at = items.findIndex((item) => item === event.target);
-    if (at < 0) return;
-    event.preventDefault();
-    items[at + (event.key === 'ArrowUp' ? -1 : 1)]?.focus();
   }
 }

@@ -1,14 +1,16 @@
-// The quiet mark in the margin of a sentence that was kept in a root, and what a selection gives «Añadir a una raíz».
+// The mark in the margin of a sentence that was kept in a root, with its card, and what a selection gives «Añadir a una raíz».
 import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, PluginKey, NodeSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { onceWhole } from './half-written';
 
-/** A sentence that was kept, and what its mark says on hover. */
+/** A sentence that was kept: what its mark is called, and the root and what of it its card shows. */
 export interface RootMark {
   readonly words: string;
   readonly label: string;
+  readonly name: string;
+  readonly kept: string;
 }
 
 export interface RootSelection {
@@ -25,16 +27,53 @@ function flat(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
-function glyph(label: string): HTMLElement {
+/** The card beside a mark (AnadirRaizHecho). Its mark's name already says it to whoever cannot see it. */
+function noteOf({ name, kept }: RootMark): HTMLElement {
+  const note = document.createElement('span');
+  note.className = 'vv-pop vv-root-note';
+  note.setAttribute('aria-hidden', 'true');
+  const [root, words] = [document.createElement('b'), document.createElement('span')];
+  root.textContent = name;
+  words.textContent = kept;
+  note.append(root, words);
+  return note;
+}
+
+/**
+ * Shows the card of `mark` while the pointer or the focus is on it, and only then, so that its words are never among those of
+ * the text. It stands under the mark where the margin has no room for it.
+ */
+function showsNote(mark: HTMLElement, said: RootMark): void {
+  let note: HTMLElement | null = null;
+  const show = (): void => {
+    if (note) return;
+    note = noteOf(said);
+    mark.append(note);
+    const edge = mark.closest('main')?.getBoundingClientRect().left ?? 0;
+    note.toggleAttribute('data-under', note.getBoundingClientRect().left < edge);
+  };
+  const hide = (): void => {
+    if (mark.matches(':hover, :focus')) return;
+    note?.remove();
+    note = null;
+  };
+  mark.addEventListener('pointerenter', show);
+  mark.addEventListener('focus', show);
+  mark.addEventListener('pointerleave', hide);
+  mark.addEventListener('blur', hide);
+}
+
+function glyph(said: RootMark): HTMLElement {
   const mark = document.createElement('span');
   mark.className = 'vv-root-mark';
   mark.contentEditable = 'false';
+  mark.tabIndex = 0;
   mark.setAttribute('role', 'img');
-  mark.setAttribute('aria-label', label);
-  mark.title = label;
+  mark.setAttribute('aria-label', said.label);
   const icon = document.createElement('ki-icon');
   icon.setAttribute('name', 'network');
   mark.append(icon);
+  showsNote(mark, said);
   return mark;
 }
 
@@ -47,7 +86,7 @@ function marksIn(doc: ProseNode, marks: readonly RootMark[]): DecorationSet {
   return DecorationSet.create(doc, marks.flatMap((mark) => {
     const wanted = flat(mark.words);
     const found = places.find((place) => wanted && (place.text.includes(wanted) || wanted.startsWith(place.text) && place.text.length > 20));
-    return found ? [Decoration.widget(found.pos, () => glyph(mark.label), { side: -1, key: mark.label })] : [];
+    return found ? [Decoration.widget(found.pos, () => glyph(mark), { side: -1, key: mark.label, stopEvent: () => true })] : [];
   }));
 }
 

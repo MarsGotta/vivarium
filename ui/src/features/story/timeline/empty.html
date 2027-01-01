@@ -1,0 +1,12 @@
+@if (composed()) {
+  <ki-empty-state class="message vv-empty" [heading]="copy.emptyTitle" role="status"><ki-icon slot="media" name="milestone" />{{ detail() }}</ki-empty-state>
+} @else if (kind() === 'failed') {
+  <div class="message" role="status">
+    <p>{{ copy.failed }}</p>
+    <ki-button size="sm" variant="secondary" (click)="retry.emit()">{{ copy.retry }}</ki-button>
+  </div>
+} @else if (kind() === 'scope') {
+  <p class="message vv-meta" role="status">{{ copy.emptyScope }}</p>
+} @else {
+  <vv-wait class="waiting" shape="log" [label]="copy.loading" (retry)="retry.emit()" />
+}

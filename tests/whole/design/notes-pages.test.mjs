@@ -58,7 +58,7 @@ async function drawn(browser, expected) {
 }
 
 const PLAIN = (space) => {
-  note(space, 'muelle', 'title: El muelle vacío\nx-vivarium-date: 2026-12-14\n', 'Lo que nadie dice en el muelle.\n\n- Iris llega antes.\n- Theo no lleva farol.\n');
+  note(space, 'muelle', 'title: El muelle vacío\nx-vivarium-date: 2026-12-14\n', 'Lo que nadie dice en el muelle.\n\n- Iris llega antes.\n- Theo **no** lleva farol.\n\n> La red no *miente*.\n');
   note(space, 'sospecha', 'title: La sospecha de Theo\nx-vivarium-date: 2026-12-12\nx-vivarium-conversation: gone\n', '**Tú**\n\n¿Y si Theo lo oye?\n\n**Claude**\n\nFunciona.\n\n**Propuesta para Parte (II) · la aceptaste**\n\nNora pensó en el farol.\n');
 };
 
@@ -76,9 +76,13 @@ for (const appearance of ['light', 'dark']) {
       'vv-note-view .title': { 'font-size': '26px', 'line-height': '34px', 'font-weight': '500' },
       'vv-note-view .ProseMirror p': { 'font-size': '17px', 'line-height': '28px', 'margin-bottom': '12px', color: '--vv-ink' },
       'vv-note-view .ProseMirror li': { 'margin-bottom': '4px' },
+      'vv-note-view .ProseMirror strong': { 'font-weight': '600' },
+      'vv-note-view .ProseMirror blockquote': { height: '28px', 'margin-bottom': '12px', 'padding-left': '14px', 'border-left-width': '2px', 'border-left-color': '--vv-line-2', 'font-style': 'normal', color: '--vv-ink-2' },
+      'vv-note-view .ProseMirror blockquote em': { 'font-style': 'italic' },
     });
     await page(browser, 'selectWord', 0, 'nadie');
     await eventually(() => browser.execute(() => [...document.querySelectorAll('vv-selection-bar ki-button')].map((button) => button.textContent.trim())), (words) => words.join() === 'Añadir a una raíz,Preguntar a la IA', { message: 'the bar of a note' });
+    assert.equal(await browser.execute(() => document.querySelectorAll('vv-selection-bar .divider').length), 0, 'NotasEstados «Dar forma» draws no line in the bar');
   }));
 
   test(`notes-design-2 · NotasConversacion, as drawn, in ${appearance}`, () => inNotes(appearance, PLAIN, async (browser) => {
@@ -92,6 +96,10 @@ for (const appearance of ['light', 'dark']) {
       'vv-note-view .proposal': { 'border-top-width': '1px', 'border-top-left-radius': '10px', 'border-top-color': '--vv-line' },
       'vv-note-view .proposal .ProseMirror p': { 'font-size': '17px', 'line-height': '26px' },
     });
+    assert.equal(await browser.execute(() => {
+      const [proposal, answer] = ['.proposal', '.message:has(+ .proposal) vv-note-text'].map((selector) => document.querySelector(`vv-note-view ${selector}`).getBoundingClientRect());
+      return Math.round(proposal.top - answer.bottom);
+    }), 8, 'NotasEstados «Con una propuesta dentro»: the proposal is part of the answer');
   }));
 
   test(`notes-design-3 · NotasVacia and NotaNueva, as drawn, in ${appearance}`, () => inNotes(appearance, () => undefined, async (browser) => {
@@ -122,12 +130,32 @@ for (const appearance of ['light', 'dark']) {
     }
   }));
 
+  test(`notes-design-6 · a note that cannot be read stands in the column of the notes, as drawn, in ${appearance}`, () => inNotes(appearance, (space) => {
+    PLAIN(space);
+    writeFileSync(path.join(space, NOTES, 'rota.md'), Buffer.from([0x2d, 0x2d, 0x2d, 0xff, 0xfe]));
+  }, async (browser) => {
+    const placeOf = (selector) => browser.execute((selector) => {
+      const { left, top } = document.querySelector(selector).getBoundingClientRect();
+      return [Math.round(left), Math.round(top)];
+    }, selector);
+    await openRowOf(browser, 'El muelle vacío');
+    await eventually(() => browser.execute(() => document.querySelector('vv-note-view .title')?.value), (title) => title === 'El muelle vacío', { message: 'the note' });
+    const title = await placeOf('vv-note-view .title');
+    await openRowOf(browser, 'rota');
+    await drawn(browser, {
+      'vv-notes-page .unreadable p': { 'font-size': '13px', 'line-height': '20px', color: '--vv-ink-2' },
+      'vv-notes-page .unreadable-ways': { 'margin-top': '10px', 'margin-left': '-8px', 'column-gap': '4px' },
+    });
+    assert.deepEqual(await placeOf('vv-notes-page .unreadable p'), title, 'where the title of a note stands');
+    assert.deepEqual(await browser.execute(() => [...document.querySelectorAll('vv-notes-page .unreadable ki-button')].map((button) => [button.textContent.trim(), button.size])), [['Volver a intentarlo', 'xs'], ['Ver en Salud', 'xs']]);
+  }));
+
   test(`notes-design-5 · ChatGuardarNota and the menu of a conversation, as drawn, in ${appearance}`, () => withConversations({ appearance }, async (browser) => {
     await enlarge(browser);
     assert.deepEqual(await rowAction(browser, 'La noche del faro'), ['Cambiar el nombre', 'Fijar arriba', 'Guardar como nota en el Cuaderno', 'Eliminar…']);
     await rowAction(browser, 'La noche del faro', 'Guardar como nota en el Cuaderno');
     await eventually(() => browser.execute(() => {
-      const toast = document.querySelector('vv-applied-notice ki-toast');
+      const toast = document.querySelector('vv-notices ki-toast');
       return toast ? [toast.textContent.replace(/\s+/g, ' ').trim(), toast.querySelector('ki-icon')?.name] : null;
     }), (now) => now?.[0] === 'Conversación guardada en Notas Deshacer' && now[1] === 'check', { message: 'the notice' });
   }));

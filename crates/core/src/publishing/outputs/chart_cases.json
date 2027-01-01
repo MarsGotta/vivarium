@@ -1,0 +1,20 @@
+{
+  "fences": {
+    "grafica": "grafica",
+    "Grafica": "grafica",
+    "GRAFICA ancha": "grafica",
+    "Vista": "vista",
+    "rust": ""
+  },
+  "charts": [
+    { "say": "rows with a comma for decimals", "fence": "tipo: barras\ntitulo: Redes\ndatos:\n  Nora: 3\n  Theo: 1,5", "rows": [["Nora", "3"], ["Theo", "1,5"]], "unread": false },
+    { "say": "a row with no number yet", "fence": "tipo: barras\ndatos:\n  Enero: 2\n  Marzo:", "rows": [["Enero", "2"]], "unread": false },
+    { "say": "a row with no name", "fence": "tipo: barras\ndatos:\n  : 5\n  Iris: 2", "rows": [["Iris", "2"]], "unread": false },
+    { "say": "the title after the data", "fence": "tipo: lineas\ndatos:\n  Enero: 2\ntitulo: Visitas", "rows": [["Enero", "2"]], "unread": false },
+    { "say": "numbers under zero", "fence": "tipo: barras\ndatos:\n  Lonja: -3\n  Muelle: 4", "rows": [["Lonja", "-3"], ["Muelle", "4"]], "unread": false },
+    { "say": "a name with a colon, and breaks of two characters", "fence": "tipo: barras\r\ndatos:\r\n  Turno de las 10:30: 4\r\n", "rows": [["Turno de las 10:30", "4"]], "unread": false },
+    { "say": "a value that is no number", "fence": "tipo: barras\ndatos:\n  Nora: 3\n  Theo: muchas", "rows": [["Nora", "3"]], "unread": true },
+    { "say": "a line no chart has", "fence": "tipo: barras\nfuente: el puerto\ndatos:\n  Nora: 3", "rows": [["Nora", "3"]], "unread": true },
+    { "say": "a row that is not indented", "fence": "tipo: barras\ndatos:\n  Nora: 3\nTheo: 4", "rows": [["Nora", "3"]], "unread": true }
+  ]
+}

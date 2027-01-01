@@ -1,7 +1,7 @@
-import { toBase64, fromBase64 } from '../src/lib/base64';
-import { attemptsFor, parsePairingCode, problemOfError, readingOf, routeOf, type SavedMac } from '../src/model/link';
-import { meet } from '../src/model/meet';
-import { stateText } from '../src/model/status';
+import { toBase64, fromBase64 } from '../src/platform/base64';
+import { attemptsFor, parsePairingCode, problemOfError, readingOf, routeOf, type SavedMac } from '../src/features/phone/link';
+import { meet } from '../src/features/phone/meet';
+import { stateText } from '../src/features/phone/status';
 
 const NOW = 1_800_000_000;
 

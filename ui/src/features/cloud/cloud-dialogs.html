@@ -11,16 +11,13 @@
     }
     @if (github.available()) { <p class="policy">{{ copy.github.policy }}</p> }
     <div slot="footer" class="vv-dlg-f">
-      <ki-button variant="primary" size="sm" autofocus (click)="connect.sends.set(false)">{{ copy.sends.ok }}</ki-button>
+      <ki-button variant="primary" autofocus (click)="connect.sends.set(false)">{{ copy.sends.ok }}</ki-button>
     </div>
   </ki-dialog>
 }
 @if (connect.disconnecting()) {
-  <ki-dialog open class="vv-dlg" [heading]="copy.disconnect_.title" (ki-close)="connect.disconnecting.set(false)">
+  <vv-question-dialog class="leave" alert cautious size="md" [heading]="copy.disconnect_.title" [cancel]="copy.disconnect_.cancel"
+    [confirm]="copy.disconnect_.confirm" (kept)="connect.disconnecting.set(false)" (confirmed)="disconnect()">
     <p>{{ cloud.status().github ? copy.github.disconnectBody : copy.disconnect_.body }}</p>
-    <div slot="footer" class="vv-dlg-f">
-      <ki-button variant="secondary" size="sm" autofocus (click)="connect.disconnecting.set(false)">{{ copy.disconnect_.cancel }}</ki-button>
-      <ki-button variant="primary" size="sm" (click)="disconnect()">{{ copy.disconnect_.confirm }}</ki-button>
-    </div>
-  </ki-dialog>
+  </vv-question-dialog>
 }

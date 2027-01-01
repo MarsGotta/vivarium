@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { inMonth, seasonsOf } = await import('../../../ui/src/rules/seasons.ts');
+const { inMonth, seasonsOf } = await import('../../../ui/src/rules/story/seasons.ts');
 
 const end = (month, year = null) => ({ year, beforeEra: false, month, day: null });
 const date = (from, to = from, approximate = false) => ({ kind: 'date', from, to, approximate, era: 'a. C.', epoch: false });

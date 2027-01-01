@@ -4,15 +4,12 @@
     <div class="said">
       <b>{{ state.title }}</b>
       <small>{{ state.detail }}</small>
-      @if (progress(); as done) {
-        <ki-progress size="sm" [value]="done.done" [max]="done.total || 1" [label]="copy.connectFlow.uploading" />
-      }
-      <small role="alert" [hidden]="!moveFailed()">{{ copy.state.moveFailed }}</small>
+      <small role="alert" [hidden]="!notMoved()">{{ notMoved() }}</small>
     </div>
     @if (state.wayOut === null || state.wayOut === 'retry' || state.wayOut === 'goOn') {
       <ki-button variant="secondary" size="sm" [loading]="cloud.status().state.type === 'catchingUp'" (click)="cloud.catchUp()">{{ state.wayOut === 'goOn' ? copy.bring.resume : state.wayOut === 'retry' ? copy.state.retry : copy.catchUp }}</ki-button>
     }
-    @if (cloud.connected() && !cloud.status().cut) {
+    @if (cloud.connected() && whole()) {
       <ki-icon-button id="cloud-more" variant="quaternary" size="sm" [label]="copy.more" aria-haspopup="menu"><ki-icon name="ellipsis" /></ki-icon-button>
       <ki-menu anchor="cloud-more" placement="bottom-end" [label]="copy.more" (ki-select)="selected($event)">
         <ki-menu-group [label]="account()">
@@ -39,14 +36,21 @@
     </div>
   </div>
 }
+@if (progress(); as done) {
+  <ki-progress size="sm" [value]="done.done" [max]="done.total || 1" [label]="copy.connectFlow.uploading" />
+}
 @for (big of leftOut(); track big.title) {
   <div class="state" data-quiet>
     <ki-icon name="file-x" aria-hidden="true" />
     <div class="said">
       <b>{{ big.title }}</b>
-      @for (file of big.files; track file.path) {
-        <small>{{ file.why }} <ki-button variant="ghost" size="xs" (click)="reveal(file.path)">{{ copy.reveal }}</ki-button></small>
-      }
+      <small>{{ big.files[0]?.why }}</small>
     </div>
+    @for (file of big.files; track file.path) {
+      <div class="outs">
+        <small [hidden]="$first">{{ file.why }}</small>
+        <ki-button variant="quaternary" size="sm" [attr.aria-label]="big.files.length > 1 ? copy.reveal + '. ' + file.why : null" (click)="reveal(file.path)">{{ copy.reveal }}</ki-button>
+      </div>
+    }
   </div>
 }

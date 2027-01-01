@@ -11,11 +11,13 @@ use vivarium_core::{
 
 use super::memory::{FILE as MEMORY, Memory, Noted, stamp};
 use super::{ensure_index, file, log_path, put, put_from, read, record};
-use crate::engine::compose_markdown;
-use crate::error::EngineError;
+use crate::base::error::EngineError;
+use crate::base::trouble_log::Heeded;
 use crate::kit::VoiceKind;
-use crate::payload::{BlockEdit, TraitAt, VoiceAction};
 use crate::store::{Directory, Store};
+use crate::text::blocks::compose_markdown;
+use crate::text::payload::BlockEdit;
+use crate::voice::payload::{TraitAt, VoiceAction};
 
 /// The most steps ⌘Z goes back.
 const STEPS: usize = 60;
@@ -57,22 +59,45 @@ impl Steps {
     /// Puts back what the newest step changed, if nothing changed those files since. Whether there
     /// was one.
     pub(crate) fn undo(&mut self, store: &mut Store, root: &Path) -> Result<bool, EngineError> {
-        let Some(step) = self.0.pop() else {
+        let Some(step) = self.0.last() else {
             return Ok(false);
         };
         let space = Directory::open(root)?;
-        for (path, _, after) in &step.files {
-            if read(&space, path)?.as_deref() != Some(after.as_str()) {
-                self.0.clear();
-                return Err(EngineError::Invalid(
-                    "the voice changed outside since that step".to_owned(),
-                ));
+        if !step.untouched(&space)? {
+            self.0.clear();
+            return Err(EngineError::Invalid(
+                "the voice changed outside since that step".to_owned(),
+            ));
+        }
+        step.put_back(store, &space)?;
+        // Forgotten only once written: a refused undo can be asked again.
+        self.0.pop();
+        Ok(true)
+    }
+}
+
+impl Undo {
+    /// Whether every file still says what the step left in it.
+    fn untouched(&self, space: &Directory) -> Result<bool, EngineError> {
+        for (path, _, after) in &self.files {
+            if read(space, path)?.as_deref() != Some(after.as_str()) {
+                return Ok(false);
             }
         }
-        for (path, before, after) in &step.files {
-            put_from(store, &space, path, before, after)?;
-        }
         Ok(true)
+    }
+
+    /// Writes what each file said before the step, in all of them or in none.
+    fn put_back(&self, store: &mut Store, space: &Directory) -> Result<(), EngineError> {
+        for (at, (path, before, after)) in self.files.iter().enumerate() {
+            if let Err(error) = put_from(store, space, path, before, after) {
+                for (path, before, after) in &self.files[..at] {
+                    put_from(store, space, path, after, before).noted("voice", "undo-half-made");
+                }
+                return Err(error);
+            }
+        }
+        Ok(())
     }
 }
 
@@ -165,7 +190,7 @@ impl Session<'_> {
         let next = format!("{}\n{body}", new_file("current", &self.kind.name));
         self.write_new_current(&next)?;
         for found in trait_items(&next) {
-            self.log("added", &found.item.name)?;
+            self.log("added", &found.item.name);
         }
         Ok(())
     }
@@ -213,7 +238,8 @@ impl Session<'_> {
             }
             VoiceAction::RemovePassage { index, text } => {
                 self.passage(index, &text, remove_passage)?;
-                self.log("removed", &text)
+                self.log("removed", &text);
+                Ok(())
             }
             VoiceAction::ReplacePassage { index, text, with } => {
                 self.passage(index, &text, |source, at| {
@@ -282,12 +308,19 @@ impl Session<'_> {
         Ok((source, item))
     }
 
-    fn log(&mut self, kind: &str, text: &str) -> Result<(), EngineError> {
-        record(self.store, &self.space, self.date, kind, text)
+    /// The line of the log goes in after her words: one that cannot be written does not say that they were not.
+    fn log(&mut self, kind: &str, text: &str) {
+        record(self.store, &self.space, self.date, kind, text).noted("voice", "log-not-written");
     }
 
-    /// Remembers what a trait says now as the outcome of `what`, and tells the log when it is new.
-    fn note(
+    /// Remembers what a trait says now as the outcome of `what`, and tells the log when it is new. It comes after the trait is
+    /// written, so it does not fail the change.
+    fn note(&mut self, what: &str, item: &TraitItem, source: &str, was: Option<&str>) {
+        self.noted_version(what, item, source, was)
+            .noted("voice", "version-not-kept");
+    }
+
+    fn noted_version(
         &mut self,
         what: &str,
         item: &TraitItem,
@@ -307,7 +340,7 @@ impl Session<'_> {
         let new = memory.note(&noted)?;
         memory.save(self.store, &self.space)?;
         if new {
-            self.log(what, &item.item.name)?;
+            self.log(what, &item.item.name);
         }
         Ok(())
     }
@@ -342,7 +375,8 @@ impl Session<'_> {
             .nth(at.index as usize)
             .ok_or_else(gone)?;
         let was = (old.item.name != now.item.name).then_some(old.item.name.as_str());
-        self.note("changed", &now, &next, was)
+        self.note("changed", &now, &next, was);
+        Ok(())
     }
 
     fn name_trait(&mut self, at: &TraitAt, name: &str) -> Result<(), EngineError> {
@@ -399,7 +433,8 @@ impl Session<'_> {
         let next = insert_trait(&source, count, &item);
         self.write_new_current(&next)?;
         let added = trait_items(&next).into_iter().nth(count).ok_or_else(gone)?;
-        self.note("added", &added, &next, None)
+        self.note("added", &added, &next, None);
+        Ok(())
     }
 
     fn write_new_current(&mut self, next: &str) -> Result<(), EngineError> {
@@ -423,14 +458,16 @@ impl Session<'_> {
         let next = insert_chunk(&source, place, &source[old.span]);
         self.write_current(&next, &source)?;
         let copy = trait_items(&next).into_iter().nth(place).ok_or_else(gone)?;
-        self.note("added", &copy, &next, None)
+        self.note("added", &copy, &next, None);
+        Ok(())
     }
 
     fn remove(&mut self, at: &TraitAt) -> Result<(), EngineError> {
         let (source, old) = self.at(at)?;
         let next = remove_trait(&source, at.index as usize).ok_or_else(gone)?;
         self.write_current(&next, &source)?;
-        self.note("removed", &old, &source, None)
+        self.note("removed", &old, &source, None);
+        Ok(())
     }
 
     /// Writes a version over the trait it is of, or back into the list when the trait is gone. It is
@@ -462,7 +499,8 @@ impl Session<'_> {
         let index = found.unwrap_or(items.len());
         let now = trait_items(&next).into_iter().nth(index).ok_or_else(gone)?;
         let was = (now.item.name != name).then_some(name.as_str());
-        self.note("restored", &now, &next, was)
+        self.note("restored", &now, &next, was);
+        Ok(())
     }
 
     fn declare(&mut self, was: &str, edits: Vec<BlockEdit>) -> Result<(), EngineError> {
@@ -485,6 +523,8 @@ impl Session<'_> {
             &source,
         )?;
         self.log_declared(&text, &old)
+            .noted("voice", "log-not-written");
+        Ok(())
     }
 
     /// One line a day for what the author declares, saying what it says last.

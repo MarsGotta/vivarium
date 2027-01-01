@@ -1,5 +1,5 @@
 // The record of what goes wrong: a save that fails leaves its line, with nothing she wrote; the start after a crash says the
-// run before did not close; and «Ayuda» shows the file in the Finder.
+// run before did not close; a second copy of the app does not write in it; and «Ayuda» shows the file in the Finder.
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -63,6 +63,28 @@ test('a save that fails leaves its line, the start after a crash says so, and «
   } finally {
     chmodSync(chapter, 0o755);
     await app?.close();
+    removeSpace(space);
+    rmSync(logs, { recursive: true, force: true });
+  }
+});
+
+test('a second copy of the app ends by itself, and the first goes on as the one that runs', async () => {
+  const space = makeSpace();
+  const logs = mkdtempSync(path.join(tmpdir(), 'vivarium-record-'));
+  const env = { VIVARIUM_DEBUG_LOG_DIR: logs };
+  let first;
+  let second;
+  try {
+    first = await launchApp(space, { env });
+    second = await launchApp(space, { env }).catch((error) => error);
+    assert.match(String(second), /the app exited \(0\)/, 'the second copy ends without having opened');
+    const text = recordOf(logs);
+    assert.equal(text.match(/INFO app start · /g).length, 1, `one run in the record:\n${text}`);
+    assert.ok(!text.includes('last-run-did-not-close'), `the first is not said to have failed:\n${text}`);
+    assert.ok(existsSync(path.join(logs, 'running')), 'a crash of the first would still be known the next time');
+  } finally {
+    await second?.close?.();
+    await first?.close();
     removeSpace(space);
     rmSync(logs, { recursive: true, force: true });
   }

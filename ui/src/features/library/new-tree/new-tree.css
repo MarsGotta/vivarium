@@ -1,0 +1,39 @@
+.details { padding: 56px 24px 48px; border-top: 1px solid var(--vv-line); background: var(--vv-paper); }
+.details .wizard-column { max-width: 640px; }
+.conversation-bar { height: auto; min-height: 52px; flex-wrap: wrap; gap: 8px; padding-right: 12px; font-size: 13px; }
+.conversation-bar strong { font-weight: 600; }
+.conversation-bar .vv-controls-slot { margin-right: 16px; }
+.slash { color: var(--vv-ink-3); }
+.step { color: var(--vv-ink-2); overflow-wrap: anywhere; }
+.conversation { flex: 1 1 auto; min-height: 0; display: flex; border-top: 1px solid var(--vv-line); }
+.dialogue { flex: 999 1 560px; min-width: 0; background: var(--vv-paper); display: flex; flex-direction: column; }
+/* The turns take the height of what they hold, not that of the thread: that is how it is known that they grew. */
+.thread { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; justify-content: center; align-items: flex-start; padding: 40px 32px 16px; }
+.turns { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 22px; font-size: 15px; line-height: 24px; }
+.turns p { flex: none; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn-list {
+  display: block; flex: none; font-size: 15px; line-height: 24px; --ki-typography-weight-body-normal: 400;
+  --ki-conversation-gap: 22px; --ki-conversation-max-width: none;
+  --ki-message-user-bg: var(--vv-sunk); --ki-message-radius: 14px; --ki-layout-conversation-bubble-end-radius: 14px;
+  --ki-layout-conversation-user-max-width: 440px; --ki-message-padding: 12px 14px;
+}
+.turn-list ki-message::part(avatar) { display: none; }
+.turn-list ki-message::part(message) { grid-template-columns: minmax(0, 1fr); }
+.composer-wrap { flex: none; display: flex; justify-content: center; padding: 8px 32px 24px; }
+.composer {
+  width: 100%; max-width: 650px; display: block;
+  --ki-prompt-input-editor-padding-inline: 0px; --ki-prompt-input-editor-padding-block: 0px; --ki-prompt-input-action-gap: 4px;
+}
+.composer::part(field) {
+  background: var(--vv-raised); border: 1px solid var(--vv-line-2); border-radius: 14px; padding: 12px 12px 10px 16px;
+}
+.composer::part(textarea) { font-size: 15px; line-height: 24px; color: var(--vv-ink); }
+.foot { flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+
+.manual-seed { display: flex; flex-direction: column; border: 1px solid rgba(var(--vv-ink-rgb), 0.09); background: var(--vv-paper); border-radius: 12px; padding: 24px; gap: 14px; }
+.manual-seed .wizard-actions { gap: 6px; }
+.manual-seed p { margin: 0; color: var(--vv-ink-2); font-size: 13px; line-height: 20px; }
+@media (max-width: 830px) {
+  .dialogue { flex-basis: 55%; }
+  .thread, .composer-wrap { padding-inline: 16px; }
+}

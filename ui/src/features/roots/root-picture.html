@@ -33,7 +33,7 @@
   <input #coverFile data-pick="cover" type="file" class="pick" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml" (change)="picked($event, 'cover')" />
 </div>
 @if (describing()) {
-  <ki-dialog open [heading]="describeTitle()" (ki-close)="describing.set(false)">
+  <ki-dialog open class="vv-board-dlg vv-roots-dlg" [heading]="describeTitle()" (ki-close)="describing.set(false)">
     <div class="content">
       <p class="vv-meta">{{ copy.describeHelp }}</p>
       <ki-input size="sm" [attr.label]="copy.describeLabel" [label]="copy.describeLabel" [value]="words()" (input)="typed($event)" (keydown.enter)="saveWords()" />

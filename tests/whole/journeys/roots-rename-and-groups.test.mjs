@@ -19,6 +19,8 @@ test('rename-1, rename-2, rename-6 · former names are continuity comments and p
       .replace('\r\n---\r\n', '\r\nx-vivarium-former-names: ["Rose"]\r\n---\r\n');
     assert.equal(text(space, ROSE), expected);
     await eventually(() => page(browser, 'shownText', 'editor'), (value) => value.includes('El texto todavía dice «Rose» 6 veces'));
+    // The notice names the comments as the panel does, after their reading (E25, Story).
+    assert.ok((await page(browser, 'shownText', 'editor')).includes('Cada aparición está marcada como comentario de historia para que la revises en su sitio.'));
     await page(browser, 'click', 'Ver los 6 comentarios', 'editor');
     await eventually(() => browser.execute(() => [...document.querySelectorAll('.tiptap .vv-leaf')].map((leaf) => leaf.textContent)),
       (marks) => marks.length === 6 && marks.every((mark) => mark === 'Rose'), { message: 'six marked occurrences' });

@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, comput
 import { KiButton, KiInput } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { RootSummary } from '../../engine/bindings';
-import { WorkStore } from '../../state/work.store';
+import { RootStore } from '../../state/roots/root.store';
+import { WorkStore } from '../../state/writing/work.store';
 import { Waits } from '../../shared/waits';
 
 @Component({
@@ -10,11 +11,12 @@ import { Waits } from '../../shared/waits';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [KiButton, KiInput, Waits],
   templateUrl: './root-name-dialog.html',
-  styleUrl: './root-name-dialog.css',
+  styleUrl: '../../shared/native-dialog.css',
 })
 export class RootNameDialog {
   readonly target = input.required<RootSummary>();
   private readonly work = inject(WorkStore);
+  private readonly roots = inject(RootStore);
   private readonly modal = viewChild.required<ElementRef<HTMLDialogElement>>('modal');
   protected readonly copy = es.roots;
   protected readonly title = computed(() => fill(this.copy.renameTitle, { name: this.target().name }));
@@ -36,7 +38,7 @@ export class RootNameDialog {
 
   protected close(event?: Event): void {
     event?.preventDefault();
-    if (!this.busy()) this.work.roots.renameTarget.set(null);
+    if (!this.busy()) this.roots.renameDone();
   }
 
   protected async confirm(): Promise<void> {
@@ -44,16 +46,9 @@ export class RootNameDialog {
     if (!name || name === this.target().name || this.busy()) return;
     this.busy.set(true);
     this.failed.set(false);
-    try {
-      await this.work.enterRoots(async () => {
-        await this.work.roots.rename(this.target(), name);
-        this.work.roots.renameTarget.set(null);
-      });
-      this.failed.set(this.work.roots.renameTarget() !== null);
-    } catch {
-      this.failed.set(true);
-    } finally {
-      this.busy.set(false);
-    }
+    const renamed = await this.work.enterRoots(() => this.roots.rename(this.target(), name)).catch(() => false);
+    this.busy.set(false);
+    if (renamed) this.roots.renameDone();
+    else this.failed.set(true);
   }
 }

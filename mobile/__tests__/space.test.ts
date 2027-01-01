@@ -25,7 +25,8 @@ jest.mock('expo-file-system', () => {
       this.path = [directory.uri.replace('file://', ''), ...parts].join('/');
     }
     create() {}
-    write(text: string) {
+    // `write` would be done some time after the engine opens the folder.
+    writeSync(text: string) {
       mockWritten.set(this.path.split('/').slice(3).join('/'), text);
     }
   }
@@ -40,7 +41,7 @@ function prepare(flag: string | undefined): string {
   else process.env.EXPO_PUBLIC_E2E = flag;
   let folder = '';
   jest.isolateModules(() => {
-    folder = (require('../src/lib/space') as typeof import('../src/lib/space')).prepareSpace();
+    folder = (require('../src/space/space') as typeof import('../src/space/space')).prepareSpace();
   });
   if (before === undefined) delete process.env.EXPO_PUBLIC_E2E;
   else process.env.EXPO_PUBLIC_E2E = before;
@@ -63,7 +64,7 @@ describe('the author space on first launch', () => {
   });
 
   it('keeps the fixture behind the flag in the source, so a normal build leaves it out of the bundle', () => {
-    const source = readFileSync(join(__dirname, '../src/lib/space.ts'), 'utf8');
+    const source = readFileSync(join(__dirname, '../src/space/space.ts'), 'utf8');
     const reads = source.split('\n').filter((line) => line.includes('e2e/fixture'));
     expect(reads).toHaveLength(1);
     expect(source).toContain("process.env.EXPO_PUBLIC_E2E === '1'");

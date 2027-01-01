@@ -6,26 +6,16 @@ import { say } from './words';
 export const notebookCopy = {
   notebook: {
     name: 'Cuaderno',
-    open: 'Abrir el Cuaderno',
     intro: 'La memoria de trabajo de la obra: lo que decidiste, lo que revisaste y lo que cada uno sabe. No es lo que el texto nombra, así que no cuenta como raíz.',
-    help: 'Qué es el Cuaderno',
-    helpTip: 'Cuaderno · Lo que la obra recuerda para ti: decisiones, notas de revisión, ideas sueltas. Son archivos de Markdown en la carpeta «notebook».',
     sections: {
       decision: { name: 'Decisiones', hint: 'Lo que ya está decidido, para no volver a discutirlo. La IA también lo respeta.', get empty() { return say('Aún no hay decisiones. Apunta una cuando cambies algo de [=story:el|la] {=story}.'); } },
       revision: { name: 'Revisiones', hint: 'Qué rehiciste y por qué. El cambio se apunta solo; el motivo lo pones tú.', empty: 'Aún no hay revisiones. Aparecen cuando rehaces algo que ya habías publicado.' },
       note: { name: 'Notas', hint: 'Ideas sueltas. Aquí no se decide nada.', empty: 'Aún no hay notas. Escribe una, o guarda aquí una conversación del chat.' },
     },
     emptyKit: 'Aún no hay entradas.',
-    /** The eyebrow of a page of one section: the Cuaderno it belongs to. */
-    eyebrow: 'Cuaderno',
     /** The filter of the decisions by state, and what each shows. */
     filter: {
       label: 'Filtrar las decisiones por estado',
-      all: 'Todas',
-      pending: 'Por llevar al texto',
-      decided: 'Decididas',
-      retired: 'Retiradas',
-      none: 'Ninguna decisión está en este estado.',
     },
     /** What a closed decision says about where it stands and where it touches the work. */
     standing: {
@@ -107,7 +97,6 @@ export const notebookCopy = {
     retry: 'Reintentar',
     list: 'Entradas de {section}',
     entry: {
-      open: 'Abrir',
       title: 'Título',
       date: 'Fecha',
       dateNone: 'Elegir el día',
@@ -147,14 +136,6 @@ export const notebookCopy = {
       conflict: 'El archivo cambió fuera de Vivarium. Descarta tus cambios para ver la versión de ahora.',
       legacy: 'Esta decisión sigue guardada como raíz, en «roots». Sigue funcionando igual.',
       closeEntry: 'Cerrar la entrada',
-    },
-    ledger: {
-      heading: 'Secretos y quién los sabe',
-      help: 'Esto se guarda en la raíz de cada secreto. Ábrelo para cambiar quién lo sabe.',
-      knows: 'Lo saben: {names}',
-      since: '{name} (desde {since})',
-      unaware: 'No lo saben: {names}',
-      open: 'Abrir «{name}»',
     },
   },
 } as const;

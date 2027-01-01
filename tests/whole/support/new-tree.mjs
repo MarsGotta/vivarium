@@ -12,6 +12,8 @@ export function authorSession(state = 'signedOut') {
   const fake = fakeClaude({ state, review: 'new-tree' });
   return {
     setConnection: (connection) => fake.set(connection, 'new-tree'),
+    resume: fake.resume,
+    finish: fake.finish,
     launch: (picked, folder, appearance) => launchApp(folder, { appearance, env: {
       ...fake.env,
       VIVARIUM_DEBUG_SPACE_SETTINGS: path.join(settings, 'author.json'),

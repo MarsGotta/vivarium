@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { SETTINGS_FILE, openSettings } from '../support/appearance.mjs';
 import {
-  PILL, caretAtEnd, dictationApp, makePartSpace, modelFolder, openPart, pressShortcut, serveModel,
+  PILL, WORDS, caretAtEnd, dictationApp, makePartSpace, modelFolder, openPart, pressShortcut, serveModel,
 } from '../support/dictation.mjs';
-import { savedSettings } from '../support/settings.mjs';
+import { goToSection, savedSettings } from '../support/settings.mjs';
 import { removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, page, waitForLibrary } from '../support/ui.mjs';
 
@@ -135,4 +136,20 @@ test('dictation-settings-5 · a shortcut without a modifier, or one that the app
   await press(browser, { code: 'Escape' });
   await eventually(() => panel(browser), (text) => !text.includes('Pulsa el nuevo atajo'));
   assert.ok(!existsSync(path.join(space, SETTINGS_FILE)) || !savedSettings(space).dictation, 'nothing was kept');
+});
+
+test('dictation-settings-7 · what she dictates in the text is not written in the window of Ajustes as well', async (t) => {
+  const { browser } = await launch(t);
+  const main = await openDictationSettings(browser);
+  await goToSection(browser, 'Ortografía', 'Ortografía');
+  const newWord = () => browser.execute(() => document.querySelector('vv-spelling-settings ki-input').shadowRoot.querySelector('input').value);
+  await browser.execute(() => document.querySelector('vv-spelling-settings ki-input').shadowRoot.querySelector('input').focus());
+  assert.equal(await newWord(), '');
+  await browser.switchToWindow(main);
+  await openPart(browser);
+  await dictateWithButton(browser);
+  await eventually(() => lastBlock(browser), (text) => text.endsWith(` ${WORDS}`), { message: 'the words in the text' });
+  await browser.switchToWindow('settings');
+  await sleep(300);
+  assert.equal(await newWord(), '', 'the field of Ajustes where the caret was');
 });

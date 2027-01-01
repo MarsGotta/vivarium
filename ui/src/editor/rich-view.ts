@@ -1,7 +1,7 @@
 // A heading, list, quote, table or code block drawn to be read, as the editor draws it, with nothing to edit: the version
 // a reader shows and what two versions differ in. Plain TypeScript over the DOM; the engine's block is all it needs.
 import type { RichBlock, RichItem, Run } from '../engine/bindings';
-import { drawnKind } from '../rules/rich';
+import { drawnKind } from '../rules/writing/rich';
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);

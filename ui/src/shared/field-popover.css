@@ -1,0 +1,42 @@
+:host {
+  display: contents;
+}
+
+/* Keep the drawn alignment when it fits. The top layer lets the calendar overhang the editor. */
+.popover {
+  /* The popover is not part of the small line it opens from: it reads in the full ink. */
+  color: var(--vv-ink);
+  font-size: var(--vv-text-ui);
+  white-space: normal;
+  --field-width: 318px;
+  position: fixed;
+  position-anchor: var(--vv-field-anchor);
+  inset: auto;
+  top: calc(anchor(bottom) + 8px);
+  left: min(anchor(left), calc(100% - var(--field-width) - 8px));
+  box-sizing: border-box;
+  width: var(--field-width);
+  margin: 0;
+  border: 0;
+  padding: 14px;
+  flex-direction: column;
+  gap: 10px;
+  line-height: 20px;
+  --ki-button-primary-neutral-disabled-fg: var(--vv-ink-2);
+  --ki-button-quaternary-neutral-disabled-fg: var(--vv-ink-2);
+}
+
+.popover:popover-open {
+  display: flex;
+}
+
+.popover-title {
+  font-size: var(--vv-text-ui);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -1,0 +1,79 @@
+<div class="vv-window workspace" [class.focus-mode]="focused()" [class.quiet]="focused() && quiet()" [attr.inert]="covered()">
+  <vv-title-bar [hidden]="focused()" [navigatorShown]="lateralShown()" [panelShown]="panelOpen()" [canForward]="canForward()" (toggleNavigator)="toggleLateral()" (togglePanel)="togglePanel()" [placeMore]="placeMore()" [work]="title()" [trail]="trail()" [rootActions]="rootOpen()" [documentActions]="documentShown()" [notebookActions]="notebookPage()" [partActions]="!viewOpen() && !roots.active()" (askAi)="askAboutPlace()" (newEntry)="newNotebookEntry()" (back)="goBack()" (forward)="goForward()" />
+  @if (focused()) {
+    <div class="focus-top" data-tauri-drag-region>
+      <span class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></span>
+      <span class="vv-meta focus-title">{{ session.current()?.label }}</span>
+      <ki-icon-button variant="quaternary" size="sm" [label]="focusCopy.leave" (click)="leaveFocus()">
+        <ki-icon name="minimize-2" />
+      </ki-icon-button>
+    </div>
+  }
+  <div class="row" [class.searching]="search.strip() !== null" vvColumnsRoom [navigator]="!navigatorHidden()" [panel]="panelOpen()" [style.--vv-navigator-width]="layout.custom('navigator') ? layout.widths().navigator + 'px' : null" [style.--vv-panel-width]="layout.custom('panel') ? layout.widths().panel + 'px' : null">
+    <vv-search-strip class="strip" [strip]="search.strip()" (back)="openSearch()" (stepped)="search.step($event)" (left)="search.leave()" />
+    <vv-navigator [hidden]="navigatorHidden()" (view)="openView($event)" (opened)="closeViewsForPlace()" />
+    <vv-column-handle column="navigator" [hidden]="navigatorHidden()" />
+    <!-- The views open in the centre, with the lateral beside them; the writing stays under them, with its text and what is not saved yet. -->
+    <div class="centre" [hidden]="viewOpen()">
+      @if (roots.notebookOpen()) {
+        <vv-notebook-pane />
+      } @else if (roots.templates()) {
+        <vv-templates-page />
+      } @else if (roots.active()) {
+        <vv-root-pane />
+      } @else {
+        <vv-editor-pane [focusedMode]="focused()" (focusRequested)="enterFocus()" />
+      }
+      <vv-dictation-pill />
+      <vv-place-wait />
+    </div>
+    <!-- The views take the same place, the centre column: whatever they hold, the lateral and the panel keep their widths. -->
+    <div class="views" [hidden]="!viewOpen()">
+    <vv-dictation-pill />
+    <vv-author-page [framed]="true" />
+    @if (openWork.work(); as work) {
+      @if (centre.view() === 'canon') {
+        <vv-canon [workId]="work.id" (openRoot)="openViewRoot($event)" (openPart)="openViewPart($event)" />
+      }
+      <vv-story-views [workId]="work.id" [current]="session.current()?.id ?? null"
+        (openRoot)="openViewRoot($event)" (openPart)="openTimelinePart($event)" (openMention)="openTimelineMention($event)"
+        (openMetricsPart)="openMetricsPart($event)" (openOutline)="openOutlineDocument()" />
+    }
+    @if (cycleClose(); as target) {
+      <vv-cycle-close [workId]="target.workId" [branch]="target.branch" [justPublished]="target.justPublished" [run]="runClose"
+        (closed)="centre.uncover()" (ready)="closeReady.set($event)" />
+    }
+    <vv-tree-settings-view />
+    <vv-whole-chat (leave)="leaveChat()" />
+    <vv-search-view (opened)="search.opened($event)" />
+    <vv-calendar-view [workId]="calendarWork()" (openPart)="openCalendarPart($event)" (openChanges)="openCalendarChanges($event)" (approve)="approveFromCalendar($event)" />
+    </div>
+    <!-- What other programs changed is told over the foot of the centre, whatever stands there; in focus mode it waits. -->
+    <div class="outside" [hidden]="focused()"><vv-cloud-foot [hidden]="viewOpen()" /><vv-outside-card (openText)="openOutside($event)" (openList)="listOutside()" /></div>
+    <!-- The panel stands beside the editor, the resume included (owner decision 2026-12-11), and beside the map, which puts the detail of what is chosen there (PropModelo). The other places open without it until the author opens it. -->
+    @if (panelAllowed()) {
+      <vv-column-handle column="panel" [hidden]="!panelOpen()" />
+      <vv-panel [hidden]="!panelOpen()" (openText)="openOutside($event)" />
+    }
+  </div>
+  <vv-status-bar [hidden]="focused()" [unseen]="focused()" [closingCycle]="cycleClose() !== null" [closeReady]="closeReady()" (openPlace)="openPlace($event)" />
+  @if (focused()) {
+    <vv-focus-assistant [(open)]="assistantOpen" [(quiet)]="quiet" (leave)="leaveFocus()" (toPanel)="openInPanel()" />
+    <div class="focus-bottom"><span class="vv-kbd">{{ focusCopy.escape }}</span> {{ assistantOpen() && !chat.noAi() ? focusCopy.closeAssistant : focusCopy.back }}</div>
+  }
+</div>
+@if (publication(); as target) {
+  <vv-publication-dialogs [workId]="target.workId" [branch]="target.branch" [outputsOnly]="target.outputsOnly" (closed)="closePublish()" (published)="closePublish(); openCycleClose(true)" (review)="reviewInstead()" />
+} @else if (drafts.requestDialog()) {
+  <vv-draft-dialog />
+} @else if (branchDialogs.open(); as dialog) {
+  <vv-branch-dialog [dialog]="dialog" />
+} @else if (session.conflict()) {
+  <vv-conflict-dialog />
+} @else if (roots.renameTarget(); as target) {
+  <vv-root-name-dialog [target]="target" />
+} @else if (roots.dialog(); as dialog) {
+  <vv-root-dialog [dialog]="dialog" />
+}
+<vv-add-to-root />
+<vv-template-dialogs />

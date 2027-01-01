@@ -94,7 +94,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
     await waitForLibrary(browser);
     await openSection(browser, 'Voz', 'Exportar tu voz como skill');
     const drawn = await board.evaluate(measure, { which: 'line', selector: '.st-cell:nth-child(1) .st-line' });
-    const actual = await browser.execute(measure, { which: 'line', selector: 'vv-voice-settings .line' });
+    const actual = await browser.execute(measure, { which: 'line', selector: 'vv-voice-settings .line:has(.export-hint)' });
     assert.deepEqual(actual, drawn, 'the export line');
   });
 }

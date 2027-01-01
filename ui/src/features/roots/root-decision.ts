@@ -2,15 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, re
 import { KiButton } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { CloseDecision, ReviewStage, RetiredPlace } from '../../engine/bindings';
-import { EngineError } from '../../engine/client';
+import { EngineError } from '../../engine/error';
 import { Engine } from '../../engine/engine.service';
-import { opensInWindow } from '../../rules/notebook';
+import { opensInWindow } from '../../rules/notebook/notebook';
 import { DecisionChanges } from './decision-changes';
 import { DecisionPlaces } from './decision-places';
-import { ConnectionsStore } from '../../state/connections.store';
-import { ModelsStore } from '../../state/models.store';
-import { RootStore } from '../../state/root.store';
-import { type PlaceRequest, WorkStore } from '../../state/work.store';
+import { ConnectionsStore } from '../../state/team/connections.store';
+import { ModelsStore } from '../../state/team/models.store';
+import { CloseStore } from '../../state/review/close.store';
+import { RootStore } from '../../state/roots/root.store';
+import { type PlaceRequest, WorkStore } from '../../state/writing/work.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { Thinking } from '../../shared/thinking';
 
 /**
@@ -36,7 +38,9 @@ export class RootDecision {
   readonly named = input<((place: RetiredPlace) => string) | null>(null);
   private readonly engine = inject(Engine);
   private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly roots = inject(RootStore);
+  private readonly runs = inject(CloseStore);
   protected readonly copy = es.decisions.view;
   protected readonly connected = inject(ConnectionsStore).anyConnected;
   protected readonly models = inject(ModelsStore);
@@ -50,7 +54,7 @@ export class RootDecision {
   protected readonly saving = signal(false);
 
   private readonly params = computed(() => {
-    const work = this.work.work()?.id;
+    const work = this.openWork.id();
     const view = this.roots.view();
     const revision = this.revision() ?? (view && !view.summary.malformed ? view.revision : null);
     return work && revision ? { work, root: this.rootId(), revision, tick: this.tick() } : undefined;
@@ -114,10 +118,10 @@ export class RootDecision {
     this.opening(place, block).catch(() => this.notice.set(this.copy.openFailed));
   }
 
-  private opening(place: RetiredPlace, block: number | null): Promise<void> {
+  private opening(place: RetiredPlace, block: number | null): Promise<unknown> {
     if (place.kind === 'root') return this.work.openMentionRoot(place.id);
     if (place.kind === 'entry') return this.work.openNotebook(place.id);
-    const work = this.work.work();
+    const work = this.openWork.work();
     if (work && !opensInWindow(place, { nodes: work.nodes, documents: work.documents })) return this.engine.revealInFinder({ kind: 'work', workId: work.id });
     return this.openPart(place, block);
   }
@@ -130,13 +134,15 @@ export class RootDecision {
   }
 
   protected async propose(): Promise<void> {
-    const work = this.work.work()?.id;
+    const work = this.openWork.id();
     if (!work || this.running()) return;
     this.notice.set(null);
     this.stage.set(null);
     this.running.set(true);
     try {
-      this.stage.set(await this.engine.runPropagation(work, this.rootId()));
+      const ended = await this.runs.propagate(work, this.rootId());
+      // One she stopped has nothing to say: the page is at rest.
+      this.stage.set(ended === 'cancelled' ? null : ended);
     } catch {
       this.stage.set('error');
     } finally {
@@ -146,13 +152,18 @@ export class RootDecision {
     }
   }
 
+  /** «Parar»: the run ends and the decision is at rest again. */
+  protected stop(): void {
+    void this.runs.stop();
+  }
+
   protected async choose(id: string, choice: CloseDecision): Promise<void> {
-    const work = this.work.work()?.id;
+    const work = this.openWork.id();
     if (!work || this.saving()) return;
     this.notice.set(null);
     this.saving.set(true);
     try {
-      await this.engine.decidePropagation(work, this.rootId(), id, choice);
+      await this.runs.decidePropagation(work, this.rootId(), id, choice);
     } catch (error) {
       this.notice.set(error instanceof EngineError && error.code === 'externalEditConflict' ? this.copy.stale : this.copy.decisionFailed);
     } finally {

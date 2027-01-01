@@ -197,7 +197,7 @@ test('settings-3 · a review saved for Codex goes with Claude when Codex is not 
 test('settings-4 · the text takes the chosen font, width and size at once, and keeps them', async () => {
   const space = makeReviewSpace();
   const original = bytes(space, PART_2);
-  const marked = (browser) => browser.execute(() => [...document.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent.trim()));
+  const marked = (browser) => browser.execute(() => [...document.querySelectorAll('ki-segment.chosen')].map((segment) => segment.textContent.trim()));
   // Since 29 December (the author's decision) the size zooms the whole window: at 110 % the page draws the text at its own 18 and
   // column, and the window's zoom makes them 20 points and a column that much wider.
   const georgia = (now) => now.family.includes('Georgia') && Math.abs(Number.parseFloat(now.size) * now.zoom - 20) < 0.05 && now.width === 'min(100%, clamp(680px, 85%, 1040px))';

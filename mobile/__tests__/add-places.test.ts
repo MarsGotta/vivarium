@@ -1,7 +1,7 @@
 // Where the «+» of Ramas puts a new branch, in an invented bread guide.
 import { newBranchLabel } from '@ui/rules/phrases';
 
-import { addPlaces } from '../src/model/add-places';
+import { addPlaces } from '../src/features/tree/add-places';
 
 const block = { id: 'bloque', noun: 'bloque', gender: 'masculine' };
 const topic = { id: 'tema', noun: 'tema', gender: 'masculine' };

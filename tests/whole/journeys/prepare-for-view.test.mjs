@@ -6,7 +6,7 @@
 // for «Texto» first, as the author does.
 import '../support/ts-source.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -17,9 +17,10 @@ import { inView, showText } from '../support/document-views.mjs';
 import { makeSpace, removeSpace, snapshot, snapshotDiff } from '../support/space.mjs';
 import { eventually, openWork, page, typeAtEnd } from '../support/ui.mjs';
 
-const { paragraphChange } = await import('../../../ui/src/rules/view-marks.ts');
+const { paragraphChange } = await import('../../../ui/src/rules/documents/view-marks.ts');
 
 const ZEED = 'tidewater/zeed.md';
+const WAITING = 'tidewater/.vivarium/paragraph-proposals.json';
 const PREPARE = 'vv-prepare-for-view';
 const FIRST = 'La marea manda en el pueblo. Nadie sale cuando sube.';
 const FIRST_MARKED = '**La marea manda en el pueblo (decidido).** Nadie sale cuando sube.';
@@ -31,8 +32,12 @@ const authorFiles = (space) => Object.fromEntries(Object.entries(snapshot(space)
 const seed = (space) => readFileSync(path.join(space, ZEED), 'utf8');
 
 /** The prepared space, the fake Claude Code in `review` mode (or signed out), the app, and the Semilla open. */
-async function inSeed(run, { review = 'view-marks', state = 'connected' } = {}) {
+async function inSeed(run, { review = 'view-marks', state = 'connected', waiting } = {}) {
   const space = makeSpace({ additions: [['view-marks/tidewater', 'tidewater']] });
+  if (waiting !== undefined) {
+    mkdirSync(path.dirname(path.join(space, WAITING)), { recursive: true });
+    writeFileSync(path.join(space, WAITING), waiting);
+  }
   const fake = fakeClaude({ state, review });
   let app;
   try {
@@ -77,10 +82,10 @@ const shown = (browser) => browser.execute((selector) => {
 
 /** Presses «Vista» on the document open in the centre, back from its text. */
 const showVista = (browser) => eventually(() => browser.execute(() => {
-  const button = [...document.querySelectorAll('vv-view-toggle button')].find((item) => item.getClientRects().length && item.textContent.trim() === 'Vista');
-  if (!button) return false;
-  if (button.getAttribute('aria-pressed') !== 'true') button.click();
-  return button.getAttribute('aria-pressed') === 'true';
+  const segment = [...document.querySelectorAll('vv-view-toggle ki-segment')].find((item) => item.getClientRects().length && item.textContent.trim() === 'Vista');
+  if (!segment) return false;
+  if (!segment.classList.contains('chosen')) segment.shadowRoot.querySelector('button').click();
+  return segment.classList.contains('chosen');
 }), Boolean, { message: 'the document showing its Vista' });
 
 /** Presses a button of the card whose new text is `text`. */
@@ -205,6 +210,12 @@ test('prepare-view-5 · a running preparation shows a quiet line, never blocks t
   assert.equal(snapshotDiff(before, authorFiles(space)), '');
   assert.ok(!fake.saw('view-marks-results'), 'nothing was proposed');
 }, { review: 'view-marks-hold' }));
+
+test('what waits for the author and cannot be read is said, and its file stays as it is', () => inSeed(async ({ browser, space }) => {
+  const now = await eventually(() => shown(browser), (state) => state.lines.some((line) => line.startsWith('No se pueden leer las propuestas')), { message: 'the unreadable proposals said', timeout: 15_000 });
+  assert.equal(now.cards.length, 0);
+  assert.equal(readFileSync(path.join(space, WAITING), 'utf8'), '{"proposals": [{}]}');
+}, { waiting: '{"proposals": [{}]}' }));
 
 test('prepare-view-6 · the pieces of a change give each raw text back exactly, with only the marks as added', () => {
   const change = paragraphChange(FIRST, FIRST_MARKED);

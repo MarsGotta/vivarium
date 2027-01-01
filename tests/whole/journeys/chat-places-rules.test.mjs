@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import '../support/ts-source.mjs';
 
-const { screenOf } = await import('../../../ui/src/rules/screen.ts');
-const { asksToGo } = await import('../../../ui/src/rules/ask-to-go.ts');
-const { findQuote } = await import('../../../ui/src/rules/find-quote.ts');
-const { citationsOf, firstWords, linkedPlace } = await import('../../../ui/src/rules/chat-places.ts');
+const { screenOf } = await import('../../../ui/src/rules/shell/screen.ts');
+const { asksToGo } = await import('../../../ui/src/rules/shell/ask-to-go.ts');
+const { findQuote } = await import('../../../ui/src/rules/writing/find-quote.ts');
+const { citationsOf, firstWords, linkedPlace } = await import('../../../ui/src/rules/team/chat-places.ts');
 
 const PART = 'branches/ep3/part-2.md';
 const nowhere = { page: null, view: null, notebook: false, root: null, newRoot: false, branch: PART, document: null };

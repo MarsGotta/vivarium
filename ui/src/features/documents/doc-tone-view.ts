@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject
 import { KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es, fill } from '../../copy/es';
 import type { ToneView } from '../../engine/bindings';
-import { savedDay } from '../../rules/document-views';
-import { firstName } from '../../rules/tone-guide';
-import { AuthorPages } from '../../state/author-pages';
-import { SpaceStore } from '../../state/space.store';
-import { WorkStore } from '../../state/work.store';
+import { savedDay } from '../../rules/documents/document-views';
+import { firstName } from '../../rules/documents/tone-guide';
+import { AuthorPages } from '../../state/shell/author-pages';
+import { SpaceStore } from '../../state/library/space.store';
+import { OpenWorkStore } from '../../state/tree/open-work.store';
 import { DocNotes } from './doc-notes';
 import { ToneHeads } from './tone-heads';
 import { ToneDial, ToneLists } from './tone-parts';
@@ -16,7 +16,7 @@ import { ToneQuotes } from './tone-quotes';
  * The Tono's Vista, as DocTono draws it: how the work sounds, its three layers (this work, the author's voice and the craft;
  * the one above wins), its four dials with the author's sentence under each, a card per head that tells the work with its
  * example, and the lists of what it does and never does, with what Revisar finds of each «nunca» rule that names one of its
- * checks. Every part is the author's own paragraph: a double click edits it in place, and what the text does not say shows
+ * checks. Every part is the author's own paragraph: a press writes in it where it is, and what the text does not say shows
  * empty with «Añadir». Its inputs are the API the frame calls it with: the work, the document and the view's data.
  */
 @Component({
@@ -67,9 +67,9 @@ export class DocToneView {
   readonly updatedAt = input(0);
   protected readonly copy = es.toneView;
   protected readonly pages = inject(AuthorPages);
-  private readonly work = inject(WorkStore);
+  private readonly openWork = inject(OpenWorkStore);
   private readonly space = inject(SpaceStore);
-  protected readonly title = computed(() => this.work.work()?.title ?? '');
+  protected readonly title = computed(() => this.openWork.work()?.title ?? '');
   protected readonly updated = computed(() => fill(this.copy.updated, { day: savedDay(this.updatedAt(), Date.now() / 1000) }));
   protected readonly voiceLine = computed(() => {
     const status = this.space.status();

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { KiAlert, KiButton, KiCard, KiIcon, KiIconButton, KiTooltip } from '@kimen/angular';
 import { es } from '../../copy/es';
-import { ConnectionsStore } from '../../state/connections.store';
-import { AddTreeStore } from '../../state/add-tree.store';
+import { fromHome } from '../../rules/library/library';
+import { ConnectionsStore } from '../../state/team/connections.store';
+import { AddTreeStore } from '../../state/bring-in/add-tree.store';
 
 /** The library of a space with no trees yet: how to start one or bring one in, and the note when no AI is connected. */
 @Component({
@@ -14,6 +15,7 @@ import { AddTreeStore } from '../../state/add-tree.store';
 })
 export class LibraryEmpty {
   readonly path = input.required<string>();
+  protected readonly shown = computed(() => fromHome(this.path()));
   readonly newTree = output();
   protected readonly connections = inject(ConnectionsStore);
   protected readonly adding = inject(AddTreeStore);

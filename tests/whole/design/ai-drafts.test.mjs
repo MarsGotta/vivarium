@@ -94,7 +94,7 @@ for (const [appearance, prefix] of [['light', ''], ['dark', 'Oscuro']]) {
         await waitForText(browser, 'Has llegado al límite de uso de Claude', 'editor');
         const actual = await browser.execute(limit, 'vv-draft-limit .limit');
         assert.deepEqual(actual, { ...expected, actions: expected.actions.filter(([name]) => name !== 'Usar Codex esta vez') });
-        assert.equal(await browser.execute(() => [...document.querySelectorAll('vv-draft-notice *')].some((node) => node.textContent.includes('límite de uso'))), false, 'no second notice');
+        assert.equal(await browser.execute(() => [...document.querySelectorAll('vv-notices *')].some((node) => node.textContent.includes('límite de uso'))), false, 'no second notice');
         await page(browser, 'click', 'Esperar', 'editor');
         assert.equal(await browser.execute(() => document.querySelector('vv-draft-limit .limit')), null);
       }, { appearance, review: 'draft-limit' });

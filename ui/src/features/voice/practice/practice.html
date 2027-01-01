@@ -1,0 +1,58 @@
+@if (!framed()) {
+  <header class="bar" data-tauri-drag-region>
+    <div class="vv-controls-slot" aria-hidden="true" data-tauri-drag-region></div>
+    <ki-icon-button variant="quaternary" size="sm" [label]="upLabel" (click)="practice.hide()"><ki-icon name="chevron-left" /></ki-icon-button>
+    <button type="button" class="crumb-home" [attr.aria-label]="copy.back" (click)="practice.hide()">{{ author() }}</button>
+    <span class="crumb-separator">/</span>
+    <span class="crumb-here">{{ title() }}</span>
+    <div class="grow" data-tauri-drag-region></div>
+    @if (mode(); as current) {
+      @if (practice.view()?.exists) {
+        <vv-view-toggle [look]="current" (changed)="chooseMode($event)" />
+      }
+    }
+  </header>
+}
+<main [class.framed]="framed()">
+  <div class="content" [class.vista]="vista()">
+    <!-- The guide's Vista draws its own head (DocGuia); its text and the log keep the page's line. -->
+    <p class="vv-doc-eyebrow eyebrow" [class.aside]="vista()">{{ author() }} · {{ title() }}</p>
+    @if (practice.failed()) {
+      <p class="vv-meta" role="status">{{ copy.failed }}</p>
+    }
+    @if (practice.conflict()) {
+      <section class="outside" role="alert">
+        <span>{{ isLog() ? copy.outsideLog : copy.outside }}</span>
+        <ki-button variant="primary" size="sm" (click)="practice.followOutside()">{{ copy.followOutside }}</ki-button>
+        <ki-button variant="secondary" size="sm" (click)="practice.keepMine()">{{ copy.keepMine }}</ki-button>
+      </section>
+    }
+    @if (practice.view(); as view) {
+      @if (!view.exists) {
+        <!-- Only an empty guide says what it is for: once written, the page is the author's text alone, as PropEstados draws it. -->
+        <p class="intro-line">{{ isLog() ? copy.logIntro : copy.intro }}</p>
+        <section class="missing">
+          <h2>{{ copy.missingTitle }}</h2>
+          <p>{{ copy.missingBody }}</p>
+          @if (view.canCreate) {
+            <ki-button variant="primary" size="sm" (click)="practice.create()">{{ copy.create }}</ki-button>
+          }
+        </section>
+      } @else {
+        <!-- The document is written in the editor of every document: real headings, no Markdown to read. -->
+        <!-- Under the guide's Vista its text stays in its editor, out of sight: the editor shows and hides its own host as it loads. -->
+        <div class="prose-frame" [hidden]="vista()">
+          <div #host class="prose-host" [attr.data-stands-for]="practice.document()" [attr.aria-label]="isLog() ? copy.logField : copy.field"></div>
+        </div>
+        @if (vista()) {
+          <vv-document-frame kind="guide" documentId="practiceGuide" [host]="guideParagraphs" />
+        }
+        @if (!isLog() && view.logExists) {
+          <button type="button" class="link" (click)="practice.switchTo('practiceLog')">{{ copy.openLog }}</button>
+        } @else if (isLog()) {
+          <button type="button" class="link" (click)="practice.switchTo('practiceGuide')">{{ copy.openGuide }}</button>
+        }
+      }
+    }
+  </div>
+</main>

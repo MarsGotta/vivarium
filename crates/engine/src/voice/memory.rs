@@ -5,7 +5,8 @@
 use serde::{Deserialize, Serialize};
 use vivarium_core::TraitItem;
 
-use crate::error::EngineError;
+use crate::base::error::EngineError;
+use crate::base::random;
 use crate::store::review::space_file;
 use crate::store::{self, Directory, Store};
 
@@ -87,7 +88,7 @@ impl Memory {
             }
         }
         self.versions.push(Version {
-            id: crate::random::uuid()?,
+            id: random::uuid()?,
             date: noted.date.to_owned(),
             kind: noted.kind.to_owned(),
             what: noted.what.to_owned(),

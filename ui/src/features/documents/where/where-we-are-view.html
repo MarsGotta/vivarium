@@ -1,30 +1,43 @@
-@if (view(); as v) {
-  <div class="dw-wrap">
-    <p class="vv-meta bar"><ki-icon class="pin" name="map-pin" aria-hidden="true" />{{ eyebrow }}<span class="last">{{ lastClose() }}</span></p>
-    <!-- The day heads the view; the document's own title, its page's h1, follows below with the text. -->
-    <h2 class="day">{{ heading() }}</h2>
-    @if (v.todayPart || v.season) {
-      <div class="dw-hero" [class.single]="!v.todayPart || !v.season">
-        <vv-where-next [part]="v.todayPart" [together]="v.together" />
-        <vv-where-season [view]="v" [heading]="seasonHeading()" [unit]="unit()" />
+<div class="dw-page">
+  @if (view(); as v) {
+    <div class="dw-wrap">
+      <p class="vv-meta bar"><ki-icon class="pin" name="map-pin" aria-hidden="true" />{{ eyebrow }}<span class="last">{{ lastClose() }}</span></p>
+      <!-- The day heads the view; the document's own title, its page's h1, follows below with the text. -->
+      <h2 class="day">{{ heading() }}</h2>
+      @if (v.todayPart || v.season) {
+        <div class="dw-hero" [class.single]="!v.todayPart || !v.season">
+          <vv-where-next [part]="v.todayPart" [together]="v.together" />
+          <vv-where-season [view]="v" [heading]="seasonHeading()" [unit]="unit()" />
+        </div>
+      }
+      @if (v.plan; as plan) {
+        <vv-where-calendar [plan]="plan" [today]="v.today" [unit]="unit()" [chosen]="chosen()" (picked)="chosen.set($event)" (opened)="open($event)" />
+      }
+      @if (halves().any) {
+        <div class="dw-grid" [class.single]="!halves().both">
+          <vv-where-since [view]="v" [unit]="unit()" />
+          <vv-where-pending [things]="pending()" [note]="v.note" [chosen]="chosen()" (picked)="chosen.set($event)" (opened)="open($event)" />
+        </div>
+      }
+      <vv-doc-notes [notes]="v.notes" />
+    </div>
+  } @else if (data.error()) {
+    <div class="dw-wrap state" role="status">
+      <p class="vv-meta">{{ copy.failed }}</p>
+      <ki-button variant="secondary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
+    </div>
+  } @else if (data.isLoading()) {
+    <vv-wait class="dw-wrap" shape="today" [label]="copy.loading" (retry)="reload()" />
+  }
+</div>
+@if (detail(); as thing) {
+  <vv-side [over]="thing.where" [heading]="thing.title" (closed)="chosen.set(null)">
+    <p>{{ thing.line }}</p>
+    @for (quote of thing.quotes; track $index) { <p class="quote">«{{ quote | markdownLine }}»</p> }
+    @if (thing.ways.length) {
+      <div class="ways">
+        @for (way of thing.ways; track $index) { <ki-button variant="secondary" size="sm" (click)="go(way.to)">{{ way.label }}</ki-button> }
       </div>
     }
-    @if (v.plan; as plan) {
-      <vv-where-calendar [plan]="plan" [today]="v.today" [unit]="unit()" />
-    }
-    @if (halves().any) {
-      <div class="dw-grid" [class.single]="!halves().both">
-        <vv-where-since [view]="v" [unit]="unit()" />
-        <vv-where-pending [view]="v" [early]="found.early()" />
-      </div>
-    }
-    <vv-doc-notes [notes]="v.notes" />
-  </div>
-} @else if (data.error()) {
-  <div class="dw-wrap state" role="status">
-    <p class="vv-meta">{{ copy.failed }}</p>
-    <ki-button variant="secondary" size="sm" (click)="reload()">{{ copy.retry }}</ki-button>
-  </div>
-} @else if (data.isLoading()) {
-  <vv-wait class="dw-wrap" shape="today" [label]="copy.loading" (retry)="reload()" />
+  </vv-side>
 }

@@ -149,7 +149,7 @@ async fn a_part_or_a_group_that_cannot_be_read_is_told_and_takes_nothing_with_it
     let (dir, space) = opened()?;
     let branches = dir.path().join("tidewater/branches");
     let cases = [
-        ("ep4-the-storm/ch-08-nora/part-2.md", "Capítulo 8 (II)"),
+        ("ep4-the-storm/ch-08-nora/part-2.md", "8 (II)"),
         ("ep4-the-storm/ch-08-nora/branch.md", "Capítulo 8"),
         ("ep4-the-storm/branch.md", "4 · El temporal"),
     ];

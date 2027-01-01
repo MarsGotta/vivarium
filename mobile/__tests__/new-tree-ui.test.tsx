@@ -8,13 +8,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import renderer, { act } from 'react-test-renderer';
 import type { KitChoice, NewTreeOptions, TreeDraft } from '@engine/bindings';
 
-import type { Queued, Standing } from '../src/model/ai';
-import { useNewTree, type NewTreeController } from '../src/lib/use-new-tree';
-import { NewTree } from '../src/screens/NewTree';
+import type { Queued, Standing } from '../src/features/team/ai';
+import { useNewTree, type NewTreeController } from '../src/features/library/new-tree/use-new-tree';
+import { NewTree } from '../src/features/library/new-tree/NewTree';
 import { selectVivariumTheme, vivariumGroup } from '../src/theme/vivarium-theme';
 import answeredPayload from './payloads/new-tree/answered.json';
 import optionsPayload from './payloads/new-tree/options.json';
-import { FreeTree } from '../src/screens/tree/free-tree';
+import { FreeTree } from '../src/features/library/new-tree/free-tree';
 import queuedPayload from './payloads/new-tree/queued.json';
 
 const answered = answeredPayload as unknown as TreeDraft;
@@ -42,11 +42,11 @@ const mockSpace = {
 };
 const mockSpaceState = { space: mockSpace, reading: null, reload: jest.fn() };
 const mockClient = { submit: mockSubmit, discard: jest.fn(), askAgain: jest.fn() };
-jest.mock('../src/lib/space-context', () => ({ useSpace: () => mockSpaceState }));
-jest.mock('../src/lib/ai-context', () => ({
+jest.mock('../src/space/space-context', () => ({ useSpace: () => mockSpaceState }));
+jest.mock('../src/features/team/ai-context', () => ({
   useAi: () => ({ queue: mockQueue, standing: mockStanding, client: mockClient, refresh: jest.fn(), flush: jest.fn(), onSent: () => () => undefined }),
 }));
-jest.mock('../src/screens/PairingSheet', () => ({ PairingSheet: () => null }));
+jest.mock('../src/features/phone/PairingSheet', () => ({ PairingSheet: () => null }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: mockWidth, height: mockWidth > 1000 ? 820 : 852, scale: 2, fontScale: 1 }),
@@ -135,6 +135,17 @@ describe('the iPhone', () => {
     expect(JSON.parse(call)).toMatchObject({ type: 'discussTree', id: '', question: '¿Y el faro?', draft: { id: answered.id } });
     expect(branch).toBe('');
     expect(mockSaved.length).toBeGreaterThan(0);
+  });
+
+  it('leaves her words in the field when her turn cannot be kept for the Mac', async () => {
+    mockSubmit.mockImplementationOnce(() => {
+      throw new Error('the queue is full');
+    });
+    const tree = draw();
+    act(() => byId(tree, 'tree-input')[0]?.props.onChangeText('¿Y el faro?'));
+    await act(async () => byId(tree, 'tree-send')[0]?.props.onPress());
+    expect(byId(tree, 'tree-input')[0]?.props.value).toBe('¿Y el faro?');
+    expect(texts(tree)).toContain('La respuesta se cortó. Puedes volver a enviarla.');
   });
 
   it('asks nothing and keeps nothing when «Cancelar» leaves an empty conversation', () => {

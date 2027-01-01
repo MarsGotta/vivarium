@@ -38,7 +38,7 @@ test('focus-assistant-1 (E17) · only the text and the mark are left, and the ma
   await inFocus({ review: 'chat-thinking' }, async (browser) => {
     for (const region of ['navigator', 'panel', 'titleBar', 'statusBar']) assert.equal(await page(browser, 'shownText', region), null, region);
     const calm = await seen(browser, ({ mark }) => mark.opacity > 0.5, 'the mark at rest');
-    assert.deepEqual([calm.mark.name, calm.mark.dot, calm.card, calm.foot], ['Hablar con Claude', false, null, 'para volver']);
+    assert.deepEqual([calm.mark.name, calm.mark.dot, calm.card, calm.foot], ['Hablar con Claude', false, null, 'esc para volver']);
     await typeAtEnd(browser, 0, ' La linterna se apagó.');
     await seen(browser, ({ mark }) => mark.opacity < 0.3, 'the mark while she types');
     await browser.execute(() => document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })));
@@ -54,7 +54,7 @@ test('focus-assistant-2 (E76) · the card opens beside the text without moving i
     assert.deepEqual(await placesOf(browser), places, 'the text stays where it was');
     const text = await browser.execute(() => document.querySelector('.vv-prose').getBoundingClientRect().right);
     assert.ok(card.at.left > text, 'the card covers no text');
-    assert.equal(foot, 'para cerrar el asistente');
+    assert.equal(foot, 'esc para cerrar el asistente');
     for (const words of ['Lee esta parte y tus raíces. No cambia el texto por su cuenta.', '¿Cómo sigo desde aquí?', '¿Qué sabe Nora en este momento?', 'Dame otra palabra']) assert.ok(card.words.includes(words), words);
     assert.equal(card.hint, 'Pregunta sobre esta parte…');
     // A question to start from is written for her, and she sends it.
@@ -82,6 +82,7 @@ test('focus-assistant-3 (E76) · with a phrase selected the question is about it
     assert.equal(source(), before, 'nothing enters by itself');
     await clickIn(browser, 'Aplicar');
     await eventually(source, (text) => text === before.replace(QUOTE, PROPOSED), { message: 'the change in the file' });
+    await eventually(() => browser.execute(() => document.querySelector('.tiptap').textContent), (text) => text.includes(PROPOSED), { message: 'the change in the text' });
     // Back in the text, ⌘Z takes it out.
     await escape(browser);
     await press(browser, { key: 'z', code: 'KeyZ', metaKey: true });
@@ -145,7 +146,7 @@ test('focus-assistant-7 (E76) · with no AI the mark is an outline that says so 
     assert.equal(mark.drawn, 'sin');
     await press(browser, TALK);
     const { offer, card, foot } = await seen(browser, ({ offer }) => offer !== null, 'the way to connect one');
-    assert.deepEqual([offer, card, foot], ['Escribes sin IA. Conectar', null, 'para volver']);
+    assert.deepEqual([offer, card, foot], ['Escribes sin IA. Conectar', null, 'esc para volver']);
     assert.equal(fake.saw('pid'), false, 'no model ran');
   });
 });

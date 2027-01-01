@@ -4,22 +4,22 @@ import { memo } from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { say } from '@ui/copy/words';
 
-import { SpaceProvider, useSpace } from '../src/lib/space-context';
+import { SpaceProvider, useSpace } from '../src/space/space-context';
 
 const topic = { id: 'tema', singular: 'Tema', plural: 'Temas', gender: 'masculine', numbered: true };
 const lesson = { id: 'leccion', singular: 'Lección', plural: 'Lecciones', gender: 'feminine', numbered: true };
 const mockLevels: Record<string, unknown[]> = { bread: [topic], garden: [lesson] };
 
 jest.mock('vivarium-bridge', () => ({
-  Space: { open: () => ({ species: (id: string) => JSON.stringify({ id: 'free', own: true, levels: mockLevels[id] }) }) },
+  Space: { open: () => ({ species: (id: string) => JSON.stringify({ id: 'free', own: true, narrative: false, levels: mockLevels[id] }) }) },
   zoneAt: () => 0,
 }));
-jest.mock('../src/lib/space', () => ({ prepareSpace: () => '/space', prepareDeviceFolder: () => '/device' }));
-jest.mock('../src/lib/space-writes', () => ({ watchWrites: (space: unknown) => space }));
-jest.mock('../src/model/reading', () => ({
+jest.mock('../src/space/space', () => ({ prepareSpace: () => '/space', prepareDeviceFolder: () => '/device' }));
+jest.mock('../src/space/space-writes', () => ({ watchWrites: (space: unknown) => space }));
+jest.mock('../src/space/reading', () => ({
   readSpace: () => ({ works: [{ id: 'bread' }, { id: 'garden' }], views: { bread: { types: [] }, garden: { types: [] } } }),
 }));
-jest.mock('../src/model/library', () => ({ treeInProgress: (works: unknown[]) => works[0] ?? null }));
+jest.mock('../src/space/trees', () => ({ treeInProgress: (works: unknown[]) => works[0] ?? null }));
 
 let space!: ReturnType<typeof useSpace>;
 const Shown = memo(function Shown() {

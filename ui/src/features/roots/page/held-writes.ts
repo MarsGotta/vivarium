@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { heldLine } from '../../../rules/root-page';
-import { RootPageStore } from '../../../state/root-page.store';
-import { RootPropertiesStore } from '../../../state/root-properties.store';
+import { heldLine } from '../../../rules/roots/root-page';
+import { RootPageStore } from '../../../state/roots/root-page.store';
+import { RootPropertiesStore } from '../../../state/roots/root-properties.store';
 
 /**
  * What she wrote and the file did not take, because somebody else changed the same thing: her words stay in sight beside

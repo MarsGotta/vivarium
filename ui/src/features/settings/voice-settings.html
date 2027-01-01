@@ -1,8 +1,16 @@
 <div class="panel">
   <h2 class="panel-title">{{ copy.voiceSection }}</h2>
   @if (voice.view(); as view) {
-    <ki-switch [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
-      [helpText]="copy.polishHint" (change)="togglePolish($event)">{{ voiceCopy.polish }}</ki-switch>
+    <div class="line">
+      <span class="line-label">{{ voiceCopy.polish }}</span>
+      <ki-switch size="sm" [attr.aria-label]="voiceCopy.polish" [checked]="view.polish" [disabled]="voice.busy() || view.blocked"
+        (change)="togglePolish($event)" />
+    </div>
+    <span class="vv-meta">{{ copy.polishHint }}</span>
+    <div class="line">
+      <span class="line-label">{{ copy.voiceOwnPage }}</span>
+      <ki-button variant="secondary" size="xs" (click)="openVoice()">{{ copy.voiceOpen }}</ki-button>
+    </div>
     <div class="line">
       <span class="line-label">
         {{ copy.voiceExport }}

@@ -3,8 +3,8 @@
 // each cell) one after the other, joined by one line break. Offsets are UTF-16 code units of that text, the
 // engine's unit. The one place that turns such an offset into a position of the document and back.
 import type { Node as ProseNode } from '@tiptap/pm/model';
-import { PARAGRAPH } from '../rules/blocks';
-import { BULLET_LIST, CODE_BLOCK, DETAILS, HEADING, ORDERED_LIST, QUOTE, TABLE, TASK_LIST } from '../rules/rich';
+import { PARAGRAPH } from '../rules/writing/blocks';
+import { BULLET_LIST, CODE_BLOCK, DETAILS, HEADING, ORDERED_LIST, QUOTE, TABLE, TASK_LIST } from '../rules/writing/rich';
 
 /** The top-level blocks that hold more than one text. */
 const CONTAINERS: ReadonlySet<string> = new Set([BULLET_LIST, ORDERED_LIST, TASK_LIST, QUOTE, TABLE, DETAILS]);
